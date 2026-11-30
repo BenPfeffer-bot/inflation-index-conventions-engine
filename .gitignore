@@ -1,0 +1,25 @@
+# build
+build/
+out/
+cmake-build-*/
+_skbuild/
+*.so
+*.dylib
+*.dll
+*.pyd
+compile_commands.json
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+# editors / os
+.vscode/
+.idea/
+.DS_Store
+# raw downloads (official sources are fetched locally, normalized fixtures are committed)
+data/raw/
