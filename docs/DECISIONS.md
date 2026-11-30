@@ -86,3 +86,18 @@ covers keep the API value and are listed as not attested. Values are never enter
 Consequences: golden tests that use issuer-derived fixings still test interpolation, rounding
 chains, ratios and rebasing, but not the fixing values themselves. Cross-checking between issuers
 (Finanzagentur against MEF, and later AFT) provides that independent check.
+
+## ADR-0011 — An ambiguous convention can be settled by discriminating official figures
+Status: Accepted (2026-11-30).
+Context: the Bund ILB terms round "the value of the reference index" and divide "the value of
+the reference index" by the Basisindex. The formula is printed as an image, so it is unclear
+whether the rounded or the raw reference index is divided (`ratio_inputs`).
+Decision: a field may be marked `VERIFIED` when (1) an official text supports the reading and
+(2) the issuer's own published figures *discriminate* between the alternatives, meaning at least
+one published row matches only one reading and no row contradicts it. The field's `note` names the
+evidence, and the check is a reproducible script in the repository. If the figures don't
+discriminate, the field stays `UNVERIFIED`.
+Applied to DBR€i/OBL€i `ratio_inputs = rounded_ref`: out of 18,702 published index ratios, all
+18,699 that can be computed match `rounded_ref`. On the 35 rows where the two readings differ,
+`raw_ref` is wrong all 35 times (`python -m iice.golden.ratio_inputs`). The 3 rows dated
+2027-01-01 were skipped because the November 2026 fixing is not yet published.

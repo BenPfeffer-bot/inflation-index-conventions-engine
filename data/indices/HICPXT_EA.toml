@@ -1,0 +1,32 @@
+# HICP all-items excluding tobacco, euro area. Schema: SPEC §4.2.
+# Sources: eurostat-hicp-api (series keys), eurostat-hicp-info (base 2025=100 from the January 2026
+# data: « With the release of 2026 data, the indices have been re-referenced to the common index
+# reference period 2025 »; the flash estimate list does not include all-items excluding tobacco).
+id = "HICPXT_EA"
+name = "HICP all-items excluding tobacco, euro area (changing composition)"
+publisher = "EUROSTAT"
+series = { dataset = "prc_hicp_minr", key = "M.I25.TOT_X_TBC.EA" }   # SDMX 2.1, ECOICOP ver. 2
+published_decimals = 2
+current_base = "2025=100"
+in_flash = false
+
+[[bases]]
+id = "2015=100"
+series_key = "M.I15.TOT_X_TBC.EA"   # still fed in prc_hicp_minr
+
+[[bases]]
+id = "2025=100"
+series_key = "M.I25.TOT_X_TBC.EA"
+valid_from_ref_month = "2026-01"
+
+# bund-ilb-page: « Der Wert des HVPI für Dezember 2025 auf Basis 2015 = 100 wurde mit 128,89
+# bekanntgegeben. Der entsprechende Wert auf Basis 2025 = 100 wurde am 25.02.2026 von Eurostat
+# veröffentlicht: 100,61. » 128.89 is the first publication; Eurostat now serves 128.91 (revised,
+# stored as revision 1 in data/fixings/HICPXT_EA.csv, ADR-0010).
+[[rebasings]]
+from_base = "2015=100"
+to_base = "2025=100"
+link_month = "2025-12"
+old_value = "128.89"
+new_value = "100.61"
+source = "bund-ilb-page"

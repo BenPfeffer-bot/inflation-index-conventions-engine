@@ -1,0 +1,90 @@
+# Inflation-linked Bunds and Bobls (DBR€i / OBL€i), Finanzagentur. Schema: SPEC §4.4.
+# Each field: { value, source, status }, plus `extract` (verbatim from the source, same extracts as
+# docs/CONVENTIONS.md §DBR€i / OBL€i) and `note` (free text). Both are documentation, carried into
+# the trace. Scope: bund-ilb-2015 are the terms dated 2 Jun 2015; terms of earlier issues were not read.
+id = "DBR_EI"
+kind = "bond"
+
+[index]
+value = "HICPXT_EA"
+source = "bund-ilb-2015"
+status = "VERIFIED"
+extract = "der unrevidierte Harmonisierte Verbraucherpreisindex (HVPI) in der Euro-Zone – Gesamtindex ohne Tabak"
+
+[lag_months]
+value = 3
+source = "bund-ilb-2015"
+status = "VERIFIED"
+extract = "der Wert des Referenzindexes des dritten Monats vor dem Monat [...] in den der Zinszahlungstag fällt."
+
+[interpolation]
+value = "daily_linear"
+source = "bund-ilb-2015"
+status = "VERIFIED"
+extract = "HVPIM-3 + (dtM −1)/DM (HVPIM-2 − HVPIM-3)"
+note = "Formula printed as an image in the terms, read visually."
+
+[anchor_day]
+value = 1
+source = "bund-ilb-2015"
+status = "VERIFIED"
+extract = "vom ersten Tag des Monats bis zum Zinszahlungstag (jeweils einschließlich)"
+
+[interpolation_daycount]
+value = "actual_days_between_anchors"
+source = "bund-ilb-2015"
+status = "VERIFIED"
+extract = "DM: die tatsächliche Anzahl der Tage des Monats, in den der Zinszahlungstag fällt"
+
+[ref_index_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "bund-ilb-2015"
+status = "VERIFIED"
+extract = "Der Wert des Referenzindexes am Zinszahlungstag t und die Index-Verhältniszahl werden erforderlichenfalls bis auf die sechste Dezimalstelle gekürzt und auf die nächstliegende fünfte Dezimalstelle gerundet."
+note = "Tie mode of « nächstliegende » not defined: HalfUp per SPEC §13 Q5, checked by the golden tests."
+
+[index_ratio_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "bund-ilb-2015"
+status = "VERIFIED"
+extract = "Der Wert des Referenzindexes am Zinszahlungstag t und die Index-Verhältniszahl werden erforderlichenfalls bis auf die sechste Dezimalstelle gekürzt und auf die nächstliegende fünfte Dezimalstelle gerundet."
+note = "Tie mode of « nächstliegende » not defined: HalfUp per SPEC §13 Q5, checked by the golden tests."
+
+[ratio_inputs]
+value = "rounded_ref"
+source = "bund-ilb-2015"
+status = "VERIFIED"
+extract = "Wert des Referenzindexes am Zinszahlungstag_t / Basisindex"
+note = "Formula printed as an image; the text rounds the value of the reference index and divides that value. Settled by the issuer's figures (ADR-0011): all 18,699 computable published index ratios match rounded_ref; on the 35 rows where the readings differ, raw_ref is wrong every time. Reproduce: python -m iice.golden.ratio_inputs"
+
+[deflation_floor]
+value = "principal_at_maturity"
+source = "bund-ilb-2015"
+status = "VERIFIED"
+extract = "Sollte der danach ermittelte Rückzahlungsbetrag niedriger sein als der Gesamtnennbetrag, dann entspricht der Rückzahlungsbetrag dem Gesamtnennbetrag."
+
+[coupon_floor]
+value = "none"
+source = "bund-ilb-page"
+status = "VERIFIED"
+extract = "kann die Zinszahlung geringer ausfallen als das Produkt aus Kupon und Nennwert."
+
+[fixing_policy]
+value = "FirstPublication"
+source = "bund-ilb-2015"
+status = "VERIFIED"
+extract = "Eine Überarbeitung oder Änderung des Referenzindexes nach seiner Erstveröffentlichung bleibt ohne Auswirkungen auf die Ermittlung des jeweils zahlbaren Zinsbetrages"
+
+[rebasing_rule]
+value = "published_base_index"
+switches = [{ from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]
+source = "bund-ilb-page"
+status = "VERIFIED"
+extract = "Die Basis-Indizes aller umlaufenden inflationsindexierten Bundeswertpapiere werden per 02.03.2026 angepasst, um die Umstellung des HVPI auf das neue Index-Referenzjahr 2025=100 abzubilden."
+note = "General rule, bund-ilb-2015 p.3: « dass die Index-Verhältniszahl nach der Basisjahrrevision derjenigen vor der Basisjahrrevision entspricht. » The rescaled Basisindex is published per ISIN (data/instruments); its rounding is not stated and is outside the convention (see iice.ingest.validate). Consistent with the archives: bj2015 runs to 2026-03-01, bj2025 starts on 2026-03-01 with the same index ratios."
+
+[missing_fixing]
+value = "error"
+source = "project-policy"
+status = "VERIFIED"
+note = "Issuer substitute eHVPI exists (bund-ilb-2015 §2(4): « berechnet die Berechnungsstelle einen Ersatzreferenzindex („eHVPIp“) »), but its formula is an image not read. ADR-0007: substitutes are data, never computed automatically."

@@ -1,0 +1,234 @@
+"""Eurostat HICP ingestion (SDMX 2.1 REST, SDMX-CSV format, no key).
+
+Series (dataset `prc_hicp_minr`, dimensions freq.unit.coicop18.geo):
+  - `M.I15.TOT_X_TBC.EA`: HICP all-items excluding tobacco, euro area, 2015=100
+  - `M.I25.TOT_X_TBC.EA`: same, 2025=100 (current base since the January 2026 data)
+
+Response layout (header + one line per month), as observed on 2026-11-30:
+
+    DATAFLOW,LAST UPDATE,freq,unit,coicop18,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG,CONF_STATUS
+    ESTAT:PRC_HICP_MINR(1.0),18/11/26 11:00:00,M,I25,TOT_X_TBC,EA,2026-10,104.78,,
+
+`OBS_VALUE` is kept as the published string. `OBS_FLAG` (`b` = break in series, `d` = definition
+differs) has no column in the fixings contract and is not stored. `LAST UPDATE` is the dataset
+update time, not the publication date of a month, so `published_on` stays empty.
+
+First publications (ADR-0010). The API serves current values only. For DBR€i/OBL€i the
+Finanzagentur reference index on the 1st of month M *is* the fixing of M-3 as first published
+(interpolation weight 0). Read from the normalized golden files (data/golden/finanzagentur), each
+such value must be exact at Eurostat precision (2 decimals: the published 5-decimal string ends in
+"000"), otherwise the run stops and lists the cases. It is stored as `vintage=final, revision=0,
+publisher=EUROSTAT, source_key=<archive key>`; a differing current API value follows as
+`vintage=revised, revision=1`. When both agree, a single API row is kept. Months no archive covers
+keep the API value alone (revision 0, first publication not attested) and are listed.
+
+Usage:
+    python -m iice.ingest.eurostat --out data/fixings [--raw data/raw/eurostat] [--offline]
+        [--golden data/golden/finanzagentur]
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import io
+import re
+import sys
+from pathlib import Path
+
+from iice.ingest.common import (
+    Fixing,
+    download,
+    merge_fixings,
+    read_fixings,
+    repo_root,
+    today,
+    write_fixings,
+)
+
+API = "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/{dataset}/{key}?format=SDMX-CSV"
+DATASET = "prc_hicp_minr"
+INDEX_ID = "HICPXT_EA"
+PUBLISHER = "EUROSTAT"
+SOURCE_KEY = "eurostat-hicp-api"
+
+# unit code -> base id used in the fixings store and data/indices/HICPXT_EA.toml
+SERIES = {
+    "M.I15.TOT_X_TBC.EA": "2015=100",
+    "M.I25.TOT_X_TBC.EA": "2025=100",
+}
+
+_MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+_VALUE = re.compile(r"^-?\d+(\.\d+)?$")
+EXPECTED_HEADER = ["DATAFLOW", "LAST UPDATE", "freq", "unit", "coicop18", "geo", "TIME_PERIOD", "OBS_VALUE"]
+
+
+def raw_filename(key: str) -> str:
+    return f"{DATASET}_{key}.csv"
+
+
+def parse_sdmx_csv(text: str, key: str, retrieved_on: str) -> list[Fixing]:
+    """Parse one SDMX-CSV response into fixings for series `key`."""
+    base = SERIES[key]
+    freq, unit, coicop, geo = key.split(".")
+    reader = csv.reader(io.StringIO(text))
+    header = next(reader, None)
+    if header is None or header[: len(EXPECTED_HEADER)] != EXPECTED_HEADER:
+        raise ValueError(f"unexpected SDMX-CSV header: {header}")
+    col = {name: i for i, name in enumerate(header)}
+    out: list[Fixing] = []
+    seen: set[str] = set()
+    for row in reader:
+        if not row:
+            continue
+        if (row[col["freq"]], row[col["unit"]], row[col["coicop18"]], row[col["geo"]]) != (freq, unit, coicop, geo):
+            raise ValueError(f"row does not belong to series {key}: {row}")
+        month = row[col["TIME_PERIOD"]]
+        value = row[col["OBS_VALUE"]]
+        if not _MONTH.match(month):
+            raise ValueError(f"bad TIME_PERIOD {month!r}")
+        if value == "":
+            continue  # not published (no observation)
+        if not _VALUE.match(value):
+            raise ValueError(f"bad OBS_VALUE {value!r} for {month}")
+        if month in seen:
+            raise ValueError(f"duplicate month {month} in {key}")
+        seen.add(month)
+        out.append(Fixing(INDEX_ID, month, base, value, "final", 0, PUBLISHER, "", SOURCE_KEY, retrieved_on))
+    out.sort(key=lambda f: f.ref_month)
+    return out
+
+
+LAG_MONTHS = 3  # DBR€i/OBL€i: Ref(1st of M) = HICPxT(M-3), data/conventions/DBR_EI.toml lag_months
+EUROSTAT_DECIMALS = 2
+
+
+def _month_minus(d: dt.date, n: int) -> str:
+    y, m = divmod(d.year * 12 + (d.month - 1) - n, 12)
+    return f"{y:04d}-{m + 1:02d}"
+
+
+def attested_first_publications(golden_dir: Path, retrieved_on: str) -> list[Fixing]:
+    """Fixings implied by issuer reference indices on the 1st of each month (ADR-0010)."""
+    out: dict[tuple[str, str], Fixing] = {}
+    errors = []
+    for path in sorted(Path(golden_dir).glob("archiv_*.csv")):
+        with open(path, newline="", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                if row["quantity"] != "ref_index":
+                    continue
+                d = dt.date.fromisoformat(row["date"])
+                if d.day != 1:
+                    continue
+                exp, base = row["expected"], row["base"]
+                if base not in SERIES.values():
+                    errors.append(f"{path.name} {row['date']}: unknown base {base!r}")
+                    continue
+                whole, _, frac = exp.partition(".")
+                extra = frac[EUROSTAT_DECIMALS:]
+                if extra.strip("0") != "":
+                    errors.append(f"{path.name} {row['date']} ({base}): {exp} not exact at {EUROSTAT_DECIMALS} decimals")
+                    continue
+                value = whole + ("." + frac[:EUROSTAT_DECIMALS] if EUROSTAT_DECIMALS else "")
+                month = _month_minus(d, LAG_MONTHS)
+                f = Fixing(INDEX_ID, month, base, value, "final", 0, PUBLISHER, "", row["source_key"], retrieved_on)
+                prev = out.get((month, base))
+                if prev is not None and prev.value != value:
+                    errors.append(f"{month} {base}: archives disagree ({prev.value} vs {value})")
+                out.setdefault((month, base), f)
+    if errors:
+        raise ValueError("attested first publications rejected:\n  " + "\n  ".join(errors))
+    return sorted(out.values(), key=lambda f: (f.base, f.ref_month))
+
+
+def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixing], set[tuple[str, str, str]], list[tuple[str, str]]]:
+    """Ordered snapshot for merge_fixings: attested first publication, then a differing API value.
+
+    Returns (snapshot, keys of attested rows, months not attested)."""
+    att = {(f.ref_month, f.base): f for f in attested}
+    snap: list[Fixing] = []
+    att_keys: set[tuple[str, str]] = set()
+    not_attested = []
+    api_keys = set()
+    for f in api:
+        k = (f.ref_month, f.base)
+        api_keys.add(k)
+        a = att.get(k)
+        if a is None:
+            not_attested.append(k)
+        elif a.value != f.value:
+            snap.append(a)
+            att_keys.add((k[0], k[1], a.source_key))
+        snap.append(f)
+    for k, a in att.items():  # attested month the API no longer serves
+        if k not in api_keys:
+            snap.append(a)
+            att_keys.add((k[0], k[1], a.source_key))
+    return snap, att_keys, not_attested
+
+
+def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offline: bool = False,
+                   retrieved_on: str | None = None, golden_dir: str | Path | None = None) -> dict:
+    """Fetch both bases (unless `offline`), add attested first publications from `golden_dir`
+    (default data/golden/finanzagentur, skipped if absent), merge into `<out_dir>/HICPXT_EA.csv`."""
+    out_dir = Path(out_dir)
+    raw_dir = Path(raw_dir) if raw_dir else repo_root() / "data" / "raw" / "eurostat"
+    retrieved_on = retrieved_on or today()
+    snapshot: list[Fixing] = []
+    for key in SERIES:
+        raw = raw_dir / raw_filename(key)
+        if not offline:
+            download(API.format(dataset=DATASET, key=key), raw)
+        snapshot += parse_sdmx_csv(raw.read_text(encoding="utf-8"), key, retrieved_on)
+    golden_dir = Path(golden_dir) if golden_dir else repo_root() / "data" / "golden" / "finanzagentur"
+    attested = attested_first_publications(golden_dir, retrieved_on) if golden_dir.exists() else []
+    api_count = len(snapshot)
+    snapshot, att_keys, not_attested = build_snapshot(snapshot, attested)
+    path = out_dir / f"{INDEX_ID}.csv"
+    merged, stats = merge_fixings(read_fixings(path), snapshot, first_publication_keys=att_keys)
+    write_fixings(path, merged)
+    stats["rows"] = len(merged)
+    stats["snapshot"] = api_count
+    stats["attested"] = len(attested)
+    stats["attested_differs"] = len(att_keys)
+    stats["not_attested"] = not_attested
+    return stats
+
+
+def _ranges(months: list[str]) -> list[str]:
+    """['2020-01','2020-02','2020-05'] -> ['2020-01..2020-02', '2020-05']"""
+    def idx(m: str) -> int:
+        return int(m[:4]) * 12 + int(m[5:]) - 1
+    out, start, prev = [], months[0], months[0]
+    for m in months[1:] + [None]:
+        if m is not None and idx(m) == idx(prev) + 1:
+            prev = m
+            continue
+        out.append(start if start == prev else f"{start}..{prev}")
+        if m is not None:
+            start = prev = m
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--out", default=str(repo_root() / "data" / "fixings"))
+    p.add_argument("--raw", default=None, help="raw download dir (default data/raw/eurostat)")
+    p.add_argument("--offline", action="store_true", help="parse the raw files already on disk")
+    p.add_argument("--retrieved-on", default=None, help="override retrieved_on (YYYY-MM-DD)")
+    p.add_argument("--golden", default=None, help="issuer golden dir (default data/golden/finanzagentur)")
+    a = p.parse_args(argv)
+    stats = update_fixings(a.out, a.raw, a.offline, a.retrieved_on, a.golden)
+    print(f"{INDEX_ID}: api={stats['snapshot']} attested={stats['attested']} "
+          f"(differs from API: {stats['attested_differs']}) new={stats['new']} unchanged={stats['unchanged']} "
+          f"revised={stats['revised']} total_rows={stats['rows']}")
+    na = stats["not_attested"]
+    for base in sorted({b for _, b in na}):
+        months = sorted(m for m, b in na if b == base)
+        print(f"not attested ({base}): {len(months)} months: {', '.join(_ranges(months))}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

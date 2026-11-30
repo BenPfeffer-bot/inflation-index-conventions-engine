@@ -1,0 +1,50 @@
+# Bibliography: every `source` key used in data/ -> document, URL, section, retrieved_on.
+
+[eurostat-hicp-api]
+document = "Eurostat SDMX 2.1 REST API, dataset prc_hicp_minr, series M.I15.TOT_X_TBC.EA and M.I25.TOT_X_TBC.EA (SDMX-CSV)"
+url = "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/prc_hicp_minr/M.I25.TOT_X_TBC.EA?format=SDMX-CSV"
+section = "OBS_VALUE per TIME_PERIOD"
+retrieved_on = "2026-11-30"
+
+[eurostat-hicp-info]
+document = "Eurostat, HICP information on data (ECOICOP ver. 2, base 2025=100, data release)"
+url = "https://ec.europa.eu/eurostat/web/hicp/information-data"
+section = "Indices and rates of change; Data release"
+retrieved_on = "2026-11-30"
+
+[bund-ilb-2015]
+document = "Finanzagentur, Emissionsbedingungen für inflationsindexierte Bundeswertpapiere, 2 Jun 2015"
+url = "https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionelle-investoren/emissionsbedingungen/de/Emissionsbedingungen_ILB_2015_dt.pdf"
+section = "§2(3)-(4) p.2-4, §3(2) p.5"
+retrieved_on = "2026-11-30"
+
+[bund-ilb-page]
+document = "Finanzagentur, Inflationsindexierte Bundeswertpapiere (web page)"
+url = "https://www.deutsche-finanzagentur.de/bundeswertpapiere/bundeswertpapierarten/inflationsindexierte-bundeswertpapiere/"
+section = "Rebasierung Referenzindex; Kuponzahlung"
+retrieved_on = "2026-11-30"
+note = "the former URL .../de/institutionelle-investoren/bundeswertpapiere/inflationsindexierte-bundeswertpapiere/ redirects here (HTTP 301)"
+
+[finanzagentur-archiv-bj2015]
+document = "Finanzagentur, Archiv Täglicher Referenzindex und Indexverhältniszahlen, Basisjahr 2015 (XLSX)"
+url = "https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionelle-investoren/indexverhaeltnis/archiv_referenzindex_bj2015_dt.xlsx"
+section = "sheet Deutsch: header rows (Basisindex, dates), daily rows"
+retrieved_on = "2026-11-30"
+
+[finanzagentur-archiv-bj2025]
+document = "Finanzagentur, Archiv Täglicher Referenzindex und Indexverhältniszahlen, Basisjahr 2025 (XLSX)"
+url = "https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionelle-investoren/indexverhaeltnis/archiv_referenzindex_bj2025_dt.xlsx"
+section = "sheet Deutsch: header rows (Basisindex, dates), daily rows"
+retrieved_on = "2026-11-30"
+
+[isda-rebase-2026]
+document = "ISDA Market Practice Note, inflation rebasing guidance, rev. 12 Mar 2026"
+url = "https://www.isda.org/a/pECgE/Inflation-Rebasing-Market-Guidance-022626.pdf"
+section = "Annex I"
+retrieved_on = "2026-11-30"
+
+[project-policy]
+document = "iice project policy (docs/DECISIONS.md)"
+url = "docs/DECISIONS.md"
+section = "ADR-0005, ADR-0007"
+retrieved_on = "2026-11-30"
