@@ -35,7 +35,7 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | `mef-btpei` | MEF Dipartimento del Tesoro, BTP€i page, §2.1–2.5 | https://www.dt.mef.gov.it/it/debito_pubblico/titoli_di_stato/quali_sono_titoli/btpei/ |
 | `mef-rebase-2025` | MEF, Nota sul ribasamento dell'indice IAPC 2025=100 | https://www.dt.mef.gov.it/export/sites/sitodt/modules/documenti_it/debito_pubblico/coefficienti_indicizzazione/BTPi-Nota-sul-ribasamento-dellIndice-IAPC-2025100.pdf |
 | `bund-ilb-2015` | Finanzagentur, Emissionsbedingungen ILB, 2 Jun 2015 | https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionelle-investoren/emissionsbedingungen/de/Emissionsbedingungen_ILB_2015_dt.pdf |
-| `bund-ilb-page` | Finanzagentur, inflation-linked Bunds page | https://www.deutsche-finanzagentur.de/de/institutionelle-investoren/bundeswertpapiere/inflationsindexierte-bundeswertpapiere/ |
+| `bund-ilb-page` | Finanzagentur, inflation-linked Bunds page | https://www.deutsche-finanzagentur.de/de/institutionelle-investoren/bundeswertpapiere/bundeswertpapierarten/inflationsindexierte-bundeswertpapiere/ |
 | `boe-es-2036` | Orden ECM/1019/2024 (BOE-A-2024-19284), ES 1,15 % 2036 | https://boe.es/boe/dias/2024/09/25/pdfs/BOE-A-2024-19284.pdf |
 | `bde-1432` | Banco de España, Comunicación 32/14 | https://www.bde.es/f/webbde/INF/MenuVertical/MercadoDeDeudaPublica/Comunicaciones/2014/comu1432.pdf |
 | `isda-rebase-2026` | ISDA MPN, inflation rebasing guidance, rev. 12 Mar 2026 | https://www.isda.org/a/pECgE/Inflation-Rebasing-Market-Guidance-022626.pdf |

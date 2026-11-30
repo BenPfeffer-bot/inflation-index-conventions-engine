@@ -221,11 +221,13 @@ All endpoints were opened on 2026-11-30. "Key needed" means an API key, not a pa
 | `UKCPIH` | ONS | `L522` / `MM23` | CSV/JSON generator, no key | 1 | 2015=100 |
 | `JPCPI_XFF` | Statistics Bureau | e-Stat `0004052037`, `cdCat01=0161`, `cdArea=00000` | e-Stat API (appId needed) or free CSV `zmi2025aa.csv` | **1 official**, 3 "reference values" | base 2025 since Aug 2026, 2020-base published in parallel until Dec 2026 |
 
-**Vintage history is a real limit.** These APIs serve current values only, so a first-publication
-history can't be rebuilt from them. The ingester therefore snapshots on every run (a changed
-value becomes a new row with `revision + 1`, never an overwrite). For past months, the issuers'
-own files are the cross-check: the reference index an issuer publishes for the 1st of a month
-*is* the fixing it used contractually.
+**Vintage history is a real limit (ADR-0010).** These APIs serve current values only: for HICPxT,
+51 of 132 months checked differ from the first publication the linkers use (December 2025,
+2015=100: 128.89 first published, 128.91 now). The ingester therefore (1) derives first
+publications from issuer archives (the reference index for the 1st of a month is the fixing for
+m − lag), checked for exactness and written as revision 0 with the archive as source, (2) records
+differing current values as `revised` rows, and (3) snapshots on every run (a changed value becomes
+a new row, never an overwrite).
 
 ### 4.7 Calendars
 

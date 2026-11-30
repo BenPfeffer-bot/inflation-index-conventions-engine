@@ -69,3 +69,20 @@ the (nj − 1) numerator is unconfirmed for France. The DBR€i conventions are 
 the Finanzagentur golden files are downloadable.
 Decision: build the end-to-end slice (HICPxT + DBR€i/OBL€i + golden tests) first; OAT€i follows
 on the same code path once the AFT files are retrieved.
+
+## ADR-0010 — First-publication fixings attested by issuer archives
+Status: Accepted (2026-11-30).
+Context: Eurostat's API serves current values only. For HICPxT, 51 of the 132 months checked
+against the Finanzagentur archives differ from the first publication that the linkers use
+contractually: 0.02–0.25 on 2015-12..2018-12, after the July 2026 revision of the sub-aggregates,
+and 0.01 on 13 scattered months. One example is December 2025 (2015=100): 128.89 at first
+publication, 128.91 today. The first publications cannot be rebuilt from the API.
+Decision: when an issuer publishes the reference index for the 1st of a month, that value *is*
+the first-published fixing for month m − lag (the interpolation weight is 0). The ingestion script
+derives it, checks that it is exact at the publisher's precision, and writes it as
+`vintage = final, revision = 0, publisher = EUROSTAT` with the issuer archive as `source_key`.
+A differing current API value becomes `vintage = revised, revision = 1`. Months that no archive
+covers keep the API value and are listed as not attested. Values are never entered by hand.
+Consequences: golden tests that use issuer-derived fixings still test interpolation, rounding
+chains, ratios and rebasing, but not the fixing values themselves. Cross-checking between issuers
+(Finanzagentur against MEF, and later AFT) provides that independent check.
