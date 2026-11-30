@@ -1,0 +1,214 @@
+# Conventions table
+
+Every value below is backed by a verbatim extract from an official document, or marked
+`UNVERIFIED` with the reason. Sources were retrieved on 2026-11-30. "Formula read from image"
+means the formula is printed as an image in the official PDF and was read visually or rebuilt
+from the published variable definitions and worked examples; this is stated row by row.
+
+Status meanings:
+- `VERIFIED`: extract read in an official document (issuer, debt agency, statistics office,
+  central bank, ISDA).
+- `UNVERIFIED`: not found, ambiguous, secondary source only, or the site blocks automated access.
+  The engine refuses to compute with an `UNVERIFIED` field unless `allow_unverified=True`
+  (ADR-0005).
+
+Rounding notation: `T6→R5` = truncate to 6 decimals, then round to 5. The tie-breaking mode of
+"round" (half-up vs half-even) is only defined explicitly by the UK DMO (half-up). Elsewhere the
+mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5).
+
+## Sources
+
+| Key | Document | URL |
+|---|---|---|
+| `cfr-356` | 31 CFR Part 356 (eCFR, as of 2026-11-25), §356.2, §356.30, App. B §I.B, App. D | https://www.ecfr.gov/current/title-31/subtitle-B/chapter-II/subchapter-A/part-356 |
+| `td-cpi-2601` | TreasuryDirect, Ref CPI and Index Ratios for January 2026 | https://www.treasurydirect.gov/instit/annceresult/tipscpi/2025/CPI_20251218.pdf |
+| `dmo-formulae` | UK DMO, Formulae for Calculating Gilt Prices from Yields, 4th ed., 18 Dec 2024 | https://www.dmo.gov.uk/media/334d05fo/yldeqns_v4.pdf |
+| `dmo-im-2026` | UK DMO, Information Memorandum, 10 Mar 2026 | https://www.dmo.gov.uk/media/zj2p0lab/infmemadd100326.pdf |
+| `dmo-prosp-2031` | UK DMO, prospectus 0⅛% IL Treasury Gilt 2031 (auction 1 Jul 2026) | https://www.dmo.gov.uk/media/qd2kimrk/prosp240626a.pdf |
+| `hmt-rpi-2020` | HMT/UKSA response on RPI reform, 25 Nov 2020 | https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/938008/RPI_Response_FINAL_VERSION_.pdf |
+| `mof-jgbi` | MoF Japan, 10-year JGBi product page | https://www.mof.go.jp/english/policy/jgbs/topics/bond/10year_inflation/index.htm |
+| `mof-coef` | MoF Japan, Ref Index and Indexation Coefficient | https://www.mof.go.jp/english/policy/jgbs/topics/bond/10year_inflation/coefficient.htm |
+| `mof-notice-77` | 財務省告示第七十七号 (as amended) | https://www.mof.go.jp/jgbs/reference/laws/KO-20040218-0077-14.pdf |
+| `jo-oatei-2038` | Arrêté du 25 mai 2022, OAT€i 0,10 % 25 juillet 2038 | https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000045836816 |
+| `jo-oatei-2026` | Arrêté du 12 juin 2020, OAT€i 0,10 % 1er mars 2026 | https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000041996348 |
+| `jo-oatei-2015` | Arrêté du 29 octobre 2004, OAT€i 1,60 % 2015, art. 3 | https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000002264600 |
+| `mef-btpei` | MEF Dipartimento del Tesoro, BTP€i page, §2.1–2.5 | https://www.dt.mef.gov.it/it/debito_pubblico/titoli_di_stato/quali_sono_titoli/btpei/ |
+| `mef-rebase-2025` | MEF, Nota sul ribasamento dell'indice IAPC 2025=100 | https://www.dt.mef.gov.it/export/sites/sitodt/modules/documenti_it/debito_pubblico/coefficienti_indicizzazione/BTPi-Nota-sul-ribasamento-dellIndice-IAPC-2025100.pdf |
+| `bund-ilb-2015` | Finanzagentur, Emissionsbedingungen ILB, 2 Jun 2015 | https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionelle-investoren/emissionsbedingungen/de/Emissionsbedingungen_ILB_2015_dt.pdf |
+| `bund-ilb-page` | Finanzagentur, inflation-linked Bunds page | https://www.deutsche-finanzagentur.de/de/institutionelle-investoren/bundeswertpapiere/inflationsindexierte-bundeswertpapiere/ |
+| `boe-es-2036` | Orden ECM/1019/2024 (BOE-A-2024-19284), ES 1,15 % 2036 | https://boe.es/boe/dias/2024/09/25/pdfs/BOE-A-2024-19284.pdf |
+| `bde-1432` | Banco de España, Comunicación 32/14 | https://www.bde.es/f/webbde/INF/MenuVertical/MercadoDeDeudaPublica/Comunicaciones/2014/comu1432.pdf |
+| `isda-rebase-2026` | ISDA MPN, inflation rebasing guidance, rev. 12 Mar 2026 | https://www.isda.org/a/pECgE/Inflation-Rebasing-Market-Guidance-022626.pdf |
+| `isda-rescale-2016` | ISDA market guidance, rescaling FR CPIxT / EU HICPxT, 4 Mar 2016 | https://www.isda.org/a/XS7gE/ISDA-Market-Guidance-for-Rescaling-FR-CPIxT-EU-HICPxT-IT-CPI-UK-HICP-and-NLG-CPI-030416.pdf |
+| `isda-cpiu-2023` | ISDA guidance, delayed publication of Sep 2023 CPI-U | https://www.isda.org/a/j07gE/ISDA-Guidance-for-Delayed-Publication-of-CPI-U-Published-Guidance.pdf |
+| `isda-cpiu-2025` | ISDA MPN, initial reference index for new CPI-U trades, 25 Nov 2025 | https://www.isda.org/a/RARgE/CPI-U_Fixing_Market_Practice_Notice_25-11-2025.pdf |
+
+## Summary
+
+| Family | Index | Lag | Interpolation (anchor) | Ref index rounding | Ratio rounding | Principal floor | Revised fixing | Status |
+|---|---|---|---|---|---|---|---|---|
+| OAT€i | HICPxT EA | 3m (m-3 → m-2) | daily linear (1st) | T6→R5 | T6→R5 | yes (≥ 1 €) | first publication | formula numerator UNVERIFIED (JO image) |
+| OATi | FR CPI ex tobacco | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | **all UNVERIFIED** (aft.gouv.fr 403, no OATi decree read) |
+| BTP€i | HICPxT EA | 3m | daily linear (1st), (d-1)/gg | T6→R5 | T6→R5 | yes (CI < 1) | pre-revision index | VERIFIED |
+| DBR€i/OBL€i | HICPxT EA (unrevised) | 3m | daily linear (1st), (d-1)/D | T6→R5 | T6→R5 | yes | first publication | VERIFIED |
+| SPGB€i | HICPxT EA | 3m | daily linear (1st), (d-1)/dd | T6→R5 | T6→R5 | yes (CI < 1) | revisions ignored | VERIFIED; 2025 rebasing method UNVERIFIED |
+| US TIPS | CPI-U NSA | 3m | daily linear (1st), (t-1)/D | T6→R5 | T6→R5 | yes (par) | first publication | VERIFIED |
+| UK IL gilt, 3m | RPI | 3m | daily linear (1st), (t-1)/D | R5 half-up | R5 half-up | **no** | first publication | VERIFIED |
+| UK IL gilt, 8m | RPI | 8m | none, monthly | UNVERIFIED | UNVERIFIED | UNVERIFIED | first publication (cash flows) | partly UNVERIFIED |
+| JGBi | JP CPI ex fresh food | 3m | daily linear (**10th**) | R3 | R5 | issued ≥ 2013 only | UNVERIFIED | mostly VERIFIED |
+| ZC swap EUR HICPxT | HICPxT EA | UNVERIFIED | UNVERIFIED | rebasing: 10 dp (ISDA example), 5 dp (LCH/Eurex) | UNVERIFIED | n/a | UNVERIFIED | 2008 ISDA Definitions are paywalled |
+| ZC swap FRCPI | FR CPI ex tobacco | UNVERIFIED | UNVERIFIED | as above | UNVERIFIED | n/a | UNVERIFIED | same |
+| ZC swap US CPI | CPI-U NSA | UNVERIFIED | UNVERIFIED | 5 dp half-up (§1.13(a)(ii), quoted by ISDA) | 10 dp (§1.13(a)(iii)) | n/a | non-revised index | lag/interpolation UNVERIFIED |
+| ZC swap UK RPI | RPI | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | n/a | UNVERIFIED | all UNVERIFIED |
+
+## OAT€i (France, AFT)
+
+| Field | Value | Source | Extract | Status |
+|---|---|---|---|---|
+| Index | HICPxT euro area, first Eurostat publication | `jo-oatei-2015` art. 3; `jo-oatei-2038` art. 3 | « l'indice harmonisé des prix à la consommation, hors tabac, de la zone euro du mois m - 3 » / « est le premier publié par EUROSTAT, quelles que soient les révisions ultérieures possibles. » | VERIFIED |
+| Lag | ref on 1st of m = index of m-3 | `jo-oatei-2015` art. 3 | « la référence quotidienne d'inflation applicable au premier jour d'un mois m est l'indice harmonisé [...] du mois m - 3 » | VERIFIED |
+| Interpolation | daily linear between m-3 and m-2 | `jo-oatei-2015` art. 3 | « calculée par interpolation linéaire entre l'indice [...] du mois m - 3 et l'indice [...] du mois m - 2 » | VERIFIED |
+| Formula | variables NJm (days in m), nj (day number); formula itself is an image, numerator (nj-1) not read | `jo-oatei-2038` art. 3 | « NJm : nombre de jours du mois m ; nj : numéro du jour du mois » | UNVERIFIED (needs the authenticated JO PDF) |
+| Ref index rounding | T6→R5 | `jo-oatei-2038` art. 3 | « arrondie au plus près à cinq décimales, après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale. » | VERIFIED |
+| Index ratio | ref(settlement) / ref at first-issue dated date | `jo-oatei-2038` art. 4 | « la référence de base est la référence quotidienne d'inflation à la date de jouissance de l'OAT lors de sa première émission » | VERIFIED |
+| Ratio rounding | T6→R5 | `jo-oatei-2038` art. 4 | « arrondi au plus près à cinq décimales [...] après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale. » | VERIFIED |
+| Principal floor | redemption ≥ 1 € per 1 € nominal | `jo-oatei-2038` art. 1 | « en tout état de cause, pour un montant au moins égal à 1 €. » | VERIFIED |
+| Coupon floor | none stated | `jo-oatei-2038` art. 2 | — | UNVERIFIED (inferred from silence) |
+| Missing fixing | substitute index if not published by end of following month; formula is an image | `jo-oatei-2038`, `jo-oatei-2015` art. 3 | « Dans le cas où l'indice d'un mois n'est pas publié à la fin du mois suivant, il est retenu un indice de substitution » | trigger VERIFIED, formula UNVERIFIED |
+| Rebasing rule | chain so the ratio's normal evolution is unchanged | `jo-oatei-2038` art. 6 | « s'effectue de manière à ne pas modifier l'évolution normale du coefficient d'indexation. » | VERIFIED |
+| Rebasing 2015→2025 | AFT notice (switch on 2 Mar 2026, per search summary) | aft.gouv.fr node/13675 | — | UNVERIFIED (403) |
+
+## OATi (France, INSEE CPI ex tobacco)
+
+All fields are `UNVERIFIED`: aft.gouv.fr returns 403 (Cloudflare) to automated clients, and no
+OATi creation decree has been read. OAT€i values must **not** be transposed without a source.
+To read: a recent OATi decree on Légifrance with its authenticated JO PDF, and AFT pages node/545
+and node/13670.
+
+## BTP€i (Italy, MEF)
+
+| Field | Value | Source | Extract | Status |
+|---|---|---|---|---|
+| Index | HICPxT euro area (Eurostat) | `mef-btpei` §2.1 | « Indice Armonizzato dei Prezzi al Consumo dell'Area euro – con esclusione del tabacco » | VERIFIED |
+| Lag | m-3 and m-2 | `mef-btpei` §2.2 | « IE m-3 è l'Indice Eurostat che precede di 3 mesi [...] IE m-2 [...] di 2 mesi » | VERIFIED |
+| Formula | IR(d,m) = IE(m-3) + (d-1)/gg × (IE(m-2) − IE(m-3)) | `mef-btpei` §2.2 | « IR d,m = IE m-3 + d - 1 / gg * (IE m-2 - IE m-3 ) » (HTML lost the parentheses; consistent with the constant daily step in the MEF CSV) | VERIFIED |
+| Day count | gg = actual days of month m | `mef-btpei` §2.2 | « gg è il numero di giorni effettivi del mese m. » | VERIFIED |
+| Ref index rounding | T6→R5 | `mef-btpei` §2.2 | « troncato alla sesta cifra decimale e arrotondato alla quinta. » | VERIFIED |
+| Index ratio | IR / IR at dated date (godimento) | `mef-btpei` §2.1 | « per inflazione base si intende il valore dell'inflazione di riferimento alla data di godimento del titolo. » | VERIFIED |
+| Ratio rounding | T6→R5 | `mef-btpei` §2.1 | « troncato alla sesta cifra decimale e arrotondato alla quinta. » | VERIFIED |
+| Principal floor | CI < 1 at maturity → par (early redemption: ≤ 1) | `mef-btpei` §2.5 | « Qualora il valore del coefficiente [...] sia minore dell'unità, l'importo del capitale da rimborsare sarà pari al valore nominale » | VERIFIED |
+| Coupon floor | none stated | `mef-btpei` | — | UNVERIFIED |
+| Missing fixing | substitute index (Is), not adjusted later; formula not extracted | `mef-btpei` §2.4 | « si utilizzerà l'Indice Sostitutivo (Is) [...] non sono rettificati. » | trigger VERIFIED, formula UNVERIFIED |
+| Revised fixing | pre-revision index kept | `mef-btpei` §2.3 | « si continuerà ad utilizzare l'indice pubblicato prima della revisione. » | VERIFIED |
+| Rebasing 2015→2025 | CRB = IE Dec 2025 (2025=100) / IE Dec 2025 (2015=100, 128.89), unrounded; base IR × CRB then T6→R5; new CIs from 1 Mar 2026 | `mef-rebase-2025` §1–3 | « CRB è la chiave di ribasamento [...] presa senza arrotondamenti » / « ottenuto troncando il risultato alla sesta cifra decimale e arrotondando alla quinta cifra. » | VERIFIED |
+
+## DBR€i / OBL€i (Germany, Finanzagentur)
+
+| Field | Value | Source | Extract | Status |
+|---|---|---|---|---|
+| Index | unrevised HICP euro area ex tobacco | `bund-ilb-2015` §2(3) | « der unrevidierte Harmonisierte Verbraucherpreisindex (HVPI) in der Euro-Zone – Gesamtindex ohne Tabak » | VERIFIED |
+| Lag | M-3 and M-2 of the payment month | `bund-ilb-2015` p.3 | « der Wert des Referenzindexes des dritten Monats vor dem Monat [...] in den der Zinszahlungstag fällt. » | VERIFIED |
+| Formula | HVPI(M-3) + (d−1)/D × (HVPI(M-2) − HVPI(M-3)) | `bund-ilb-2015` p.3 (formula read from image) | « HVPIM-3 + (dtM −1)/DM (HVPIM-2 − HVPIM-3) » | VERIFIED |
+| Day count | D = actual days of the month | `bund-ilb-2015` p.3 | « DM: die tatsächliche Anzahl der Tage des Monats, in den der Zinszahlungstag fällt » | VERIFIED |
+| Ref index and ratio rounding | T6→R5 | `bund-ilb-2015` p.3 | « bis auf die sechste Dezimalstelle gekürzt und auf die nächstliegende fünfte Dezimalstelle gerundet. » | VERIFIED |
+| Index ratio | Referenzindex(t) / Basisindex | `bund-ilb-2015` p.2 (image) | « Wert des Referenzindexes am Zinszahlungstag_t / Basisindex » | VERIFIED |
+| Principal floor | redemption ≥ nominal | `bund-ilb-2015` §3(2) | « dann entspricht der Rückzahlungsbetrag dem Gesamtnennbetrag. » | VERIFIED |
+| Coupon floor | none | `bund-ilb-page` | « kann die Zinszahlung geringer ausfallen als das Produkt aus Kupon und Nennwert. » | VERIFIED |
+| Missing fixing | substitute eHVPI from HVPI(P-1), HVPI(P-13); formula is an image | `bund-ilb-2015` §2(4) | « berechnet die Berechnungsstelle einen Ersatzreferenzindex („eHVPIp“) » | trigger VERIFIED, formula UNVERIFIED |
+| Revised fixing | first publication, revisions ignored | `bund-ilb-2015` p.3–4 | « Eine Überarbeitung [...] nach seiner Erstveröffentlichung bleibt ohne Auswirkungen » | VERIFIED |
+| Rebasing 2015→2025 | base indices rescaled on 2 Mar 2026 by 100.61/128.89; index ratios unchanged | `bund-ilb-page` | « Der Wert des HVPI für Dezember 2025 auf Basis 2015 = 100 wurde mit 128,89 bekanntgegeben. [...] 100,61. » | VERIFIED. Check: 99.15592 × 100.61/128.89 = 77.399931 → published Basisindex 77.39993 (DE0001030559) |
+
+## SPGB€i (Spain, Tesoro Público)
+
+| Field | Value | Source | Extract | Status |
+|---|---|---|---|---|
+| Index | HICPxT euro area | `boe-es-2036` 3.g | « Índice de Precios de Consumo armonizado ex-tabaco para la zona euro » | VERIFIED |
+| Lag | m-3 and m-2 | `boe-es-2036` 3.g | « IPCm-3 es el Índice [...] del tercer mes anterior a la fecha de cálculo » | VERIFIED |
+| Formula | IR = IPC(m-3) + (IPC(m-2) − IPC(m-3)) × (d-1)/dd | `boe-es-2036` 3.g | « IRd,m = IPCm-3 + (IPCm-2 – IPCm-3)*(d-1)/dd » | VERIFIED |
+| Day count | dd = days of the month | `boe-es-2036` 3.g | « dd es el número de días del mes de la fecha de cálculo. » | VERIFIED |
+| Ref index and ratio rounding | T6→R5 | `boe-es-2036` 3.g | « se truncarán al sexto decimal y se redondearán al quinto decimal. » | VERIFIED |
+| Index ratio | IR / Índice Base (IR at first coupon accrual start) | `boe-es-2036` 3.g | « El Índice Base es el Índice de Referencia en la fecha de inicio de devengo del primer cupón. » | VERIFIED |
+| Principal floor | CI < 1 at maturity → par | `boe-es-2036` 3.e | « sea inferior a uno, las Obligaciones se amortizarán a la par. » | VERIFIED (2014 wording is on IR < base: may differ at a rounding tie) |
+| Coupon floor | none | `bde-1432` §2.3 | « El valor del cupón pagadero podrá ser menor, igual o superior al cupón real » | VERIFIED |
+| Missing fixing | IS = IPC(t-1) × (IPC(t-1)/IPC(t-13))^(1/12), if not published 15 days before payment | `boe-es-2036` 3.j | « ISt = IPCt-1*(IPCt-1/IPCt-13)1/12 » | VERIFIED |
+| Revised fixing | revisions ignored | `boe-es-2036` 3.h | « no podrán dar lugar a revisiones en los Índices de Referencia publicados » | VERIFIED |
+| Rebasing rule | transition without altering the ratio's evolution | `boe-es-2036` 3.k | « se efectuará de modo que no se altere la evolución normal del Coeficiente de Indexación. » | VERIFIED |
+| Rebasing 2015→2025 method | not found | tesoro.es | — | UNVERIFIED |
+
+## US TIPS (TreasuryDirect)
+
+| Field | Value | Source | Extract | Status |
+|---|---|---|---|---|
+| Index | CPI-U NSA, US City Average, All Items | `cfr-356` §356.2 | « the monthly non-seasonally adjusted U.S. City Average All Items Consumer Price Index for All Urban Consumers » | VERIFIED |
+| Lag | Ref CPI on 1st of M = CPI of M-3 | `cfr-356` App. B §I.B.3 | « The Ref CPI for the first day of any calendar month is the CPI for the third preceding calendar month. » | VERIFIED |
+| Formula | RefCPI_M + (t−1)/D × (RefCPI_{M+1} − RefCPI_M); formula image rebuilt from definitions and the published example | `cfr-356` App. B §I.B.3 | « This value truncated to six decimals is 154.633333; rounded to five decimals it is 154.63333. » | VERIFIED |
+| Day count | D = days in month, t = calendar day | `cfr-356` App. B §I.B.3(i) | « D = the number of days in the month in which Date falls / t = the calendar day corresponding to Date » | VERIFIED |
+| Ref CPI and ratio rounding | T6→R5 | `cfr-356` App. B §I.B.3 | « we truncate calculations with regard to the Ref CPI and the Index Ratio for a specific date to six decimal places, and round to five decimal places » | VERIFIED |
+| Index ratio | RefCPI(date) / RefCPI(original dated date) | `cfr-356` §356.2 | « the Reference CPI of a particular date divided by the Reference CPI of the original dated date. » | VERIFIED |
+| Principal floor | par guaranteed at maturity | `cfr-356` §356.30(b)(1)(ii) | « we will pay an additional amount so that the additional amount plus the inflation-adjusted principal equals the par amount. » | VERIFIED |
+| Coupon floor | none | `cfr-356` §356.30(b)(2) | « we will base the final interest payment on the inflation-adjusted principal at maturity. » | VERIFIED |
+| Revised fixing | unrevised CPI kept | `cfr-356` App. B §I.B.4(i) | « we will continue to use the previously reported (unrevised) CPI » | VERIFIED |
+| Missing fixing | Treasury announces a substitute from the last 12-month change; final | `cfr-356` App. B §I.B.4(iv); `isda-cpiu-2025` | « we will announce an index number based on the last available twelve-month change in the CPI [...] We will not replace it with the actual CPI when it is reported » | VERIFIED. Real case: Oct 2025 = 325.604 (`td-cpi-2601`) |
+| Substitute rounding | 3 dp observed in `td-cpi-2601`, recommended by ISDA; no written Treasury rule | `isda-cpiu-2025` p.3 | « Although the TIPS Fallback Methodology does not specify a rounding convention » | UNVERIFIED |
+| Rebasing | keep the base in effect at first issue while published | `cfr-356` App. B §I.B.4(i) | « we will continue to use the CPI based on the base reference period in effect when the security was first issued » | VERIFIED |
+
+## UK index-linked gilts, 3-month lag (DMO)
+
+| Field | Value | Source | Extract | Status |
+|---|---|---|---|---|
+| Index | RPI | `dmo-im-2026` §27 | « The “Index” means the United Kingdom General Index of Retail Prices (RPI) » | VERIFIED |
+| Lag | Ref on 1st of M = RPI of M-3 | `dmo-im-2026` §29 | « The Reference Index for the first calendar day of any calendar month shall be the Index figure for the calendar month falling three calendar months earlier. » | VERIFIED |
+| Formula | Ref_M + (t−1)/D × (Ref_{M+1} − Ref_M); equation rebuilt from the DMO example | `dmo-formulae` Annex B p.25 | « the reference RPI for 20 July 2001 [...] = 173.77419, when rounded to the nearest 5th decimal place. » | VERIFIED |
+| Ref index rounding | nearest 5 dp, half-up | `dmo-im-2026` §29; `dmo-formulae` p.3 | « round the sixth decimal place up by one if the seventh decimal place is five or above, and then truncate » | VERIFIED |
+| Ratio | Ref(date) / Ref(first issue date), nearest 5 dp | `dmo-im-2026` §28 | « divided by the Reference Index applicable to the first issue date of the Gilt [...] rounded to the nearest 5th decimal place. » | VERIFIED |
+| Floor | none, principal or coupons | `dmo-im-2026` §34 | « No deflation floor will be applied when calculating the redemption payment of the Gilt » | VERIFIED |
+| Missing fixing | ONS substitute, else DMO nominates; no later adjustment | `dmo-im-2026` §36 | « [the DMO] shall nominate in good faith a substitute Index figure [...] No subsequent adjustment » | VERIFIED |
+| Revised fixing | first publication | `dmo-formulae` note 3 p.28 | « Dividends Use first publication [...] Accrued Interest Use first publication » | VERIFIED |
+| Rebasing | notional index = index × old base / new base; unrounded notional figures used | `dmo-im-2026` §35 | « The un-rounded notional Index figures will then be used » | VERIFIED |
+| RPI reform 2030 | CPIH methods in RPI from Feb 2030; no compensation | `hmt-rpi-2020` §12, §16 | « The government will not offer compensation to the holders of index-linked gilts. » | VERIFIED (as of 2020) |
+
+## UK index-linked gilts, 8-month lag (DMO): 4⅛% IL 2030, 2% IL 2035
+
+| Field | Value | Source | Extract | Status |
+|---|---|---|---|---|
+| Lag | index for a month = RPI of 8 months earlier | `dmo-im-2026` §15, §22 | « the Index figure issued seven months prior to the relevant month and relating to the month before that prior month » | VERIFIED |
+| Interpolation | none, one ratio per month | `dmo-im-2026` §15 | « the Index ratio applicable to any month will be equal to the Index figure applicable to that month divided by the Base Index figure » | VERIFIED |
+| Base RPI | RPI 8 months before the month of first issue | `dmo-formulae` p.14–15 | « if the gilt is first issued in November then its Base RPI is the RPI for March » | VERIFIED |
+| Index / ratio rounding | no clause found; only cash flows are rounded | `dmo-im-2026` §14, §21 | — | UNVERIFIED |
+| Cash-flow rounding | 2030: 4 dp rounded down; 2035: nearest 6 dp | `dmo-im-2026` §14, §21 | « (a) 4⅛% IL 2030: rounded down to 4 decimal places » | VERIFIED |
+| Floor | no clause found (absence is not proof) | `dmo-im-2026` §13–25 | — | UNVERIFIED |
+| Revised fixing | first publication for cash flows | `dmo-formulae` note 3 | — | VERIFIED |
+| Rebasing | notional index = index × old base / new base | `dmo-im-2026` §17, §24 | « by multiplying the actual Index figure [...] by the Index figure on the old base [...] and dividing the product by the new base figure » | VERIFIED |
+
+## JGBi (MoF Japan)
+
+| Field | Value | Source | Extract | Status |
+|---|---|---|---|---|
+| Index | Japan CPI, all items less fresh food | `mof-coef` note [1] | « the general consumer price index excluding fresh food. » | VERIFIED |
+| Lag | Ref on the **10th** of m = CPI of m-3 | `mof-coef` | « (1) If n=10, CPI [1] for the (m-3) th month » | VERIFIED |
+| Interpolation | daily linear between consecutive 10ths, actual days (n<10 uses the 10th of m-1 → 10th of m) | `mof-coef` | « the number of days from the 11 th day of the (m−1) th month to the n th day of the m th month » | VERIFIED |
+| Ref index rounding | 3 dp (四捨五入, half-up) | `mof-coef`; `mof-notice-77` art. 2 | « 小数点以下第三位未満の端数があるときは、これを四捨五入する » | VERIFIED |
+| Coefficient rounding | 5 dp (四捨五入, half-up) | `mof-coef`; `mof-notice-77` art. 1 | « 小数点以下第五位未満の端数があるときは、これを四捨五入するものとする » | VERIFIED |
+| Coefficient | Ref(n) / Ref(10th of issue month; original issue for reopenings) | `mof-coef` note [2] | « calculated by dividing Ref index for the day by Ref index at the time of issuance (specifically, the 10th day of the issue month). » | VERIFIED |
+| Principal floor | issues from 2013 only | `mof-jgbi` | « The principal amount of JGBi issued in and after 2013 will be guaranteed at maturity (deflation floor). » | VERIFIED |
+| Coupon floor | none | `mof-jgbi` | « Deflation Floor has no effect on interests » | VERIFIED |
+| Pre-2016 coefficient rounding | 3 dp (seen only in a search summary) | — | — | UNVERIFIED |
+| Missing / revised fixing | not found | — | — | UNVERIFIED |
+| Rebasing 2020→2025 | chained by ratio of Ref Index on 10 Sep 2026; values already computed unchanged | `mof-coef`; `mof-notice-77` | « Ref Index and Indexation Coefficient before 10 th September 2026 which was already calculated based on old base CPI will not be modified » | VERIFIED |
+| Official status of MoF files | indicative only | `mof-coef` | « These figures are offered for your information only. » | VERIFIED |
+
+## Zero-coupon inflation swaps
+
+The 2008 ISDA Inflation Derivatives Definitions are paywalled, so **lag and interpolation are
+`UNVERIFIED` for all four swap conventions**. Public ISDA notes give only the following:
+
+| Field | Value | Source | Extract | Status |
+|---|---|---|---|---|
+| Index names (EUR, FR) | « EUR-Excluding Tobacco-Non-revised Consumer Price Index »; « FRC - Excluding Tobacco-Non-Revised Consumer Price Index » | `isda-rebase-2026` p.1 | « as defined in Annex A to the 2008 ISDA Inflation Derivatives Definitions » | VERIFIED |
+| Daily / interpolated index rounding | nearest 5 dp | §1.13(a)(ii) quoted in `isda-cpiu-2023` note 4 | « such indices shall be rounded, if necessary, to the nearest one hundred-thousandth » | VERIFIED (as quoted by ISDA) |
+| Index quotient rounding | nearest 10 dp | §1.13(a)(iii) quoted in `isda-cpiu-2023` | « rounded, if necessary, to the nearest one hundred-millionth of a percentage point » | VERIFIED (as quoted) |
+| Rebased index rounding | 10 dp (ISDA); LCH and Eurex round to 5 dp | §1.13(a)(i) quoted in `isda-cpiu-2023`; `isda-rebase-2026` note 1 | « Note that LCH and Eurex have communicated that they will round to 5dp » | VERIFIED |
+| Rebasing 2015→2025 keys | EUR HICPxT 100.61/128.89 = 0.780588098378462; FR CPIxT 99.95/119.76 = 0.834585838343353 | `isda-rebase-2026` Annex I | « Eurostat 100.61 128.89 0.780588098378462 » | VERIFIED (non-binding MPN) |
+| Missing fixing (US CPI) | Related Bond / Fallback Bond first, else Base × Latest/Reference | `isda-cpiu-2023` §3 | « Substitute Index Level = Base Level x (Latest Level/Reference Level) » | VERIFIED (ISDA summary of §2.1) |
+| Cleared vs bilateral | cleared trades follow the CCP's rules | `isda-rebase-2026` p.2 | « market participants should refer to the contractual terms of the applicable clearing house » | VERIFIED |
+| Lag, interpolation, formula (all four) | — | 2008 Definitions | — | UNVERIFIED (paywalled) |
