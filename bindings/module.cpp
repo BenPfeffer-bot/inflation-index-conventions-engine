@@ -1,0 +1,342 @@
+// pybind11 module iice._core (SPEC §6.2). Values cross the boundary as
+// decimal.Decimal built from the exact decimal string; C++ error values become
+// Python exceptions named after their ErrorCode, subclasses of iice.Error,
+// carrying the structured payload as attributes.
+
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
+
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "iice/engine.hpp"
+#include "iice/fixings/fixing_store.hpp"
+
+namespace py = pybind11;
+using namespace iice;
+
+namespace {
+
+// ---- exceptions ---------------------------------------------------------------
+
+const ErrorCode kAllCodes[] = {
+    ErrorCode::MissingFixing,     ErrorCode::FixingNotYetPublished, ErrorCode::UnverifiedConvention,
+    ErrorCode::RebasingRuleMissing, ErrorCode::CalendarCoverageError, ErrorCode::UnknownInstrument,
+    ErrorCode::UnknownIndex,      ErrorCode::UnknownConvention,     ErrorCode::UnknownCalendar,
+    ErrorCode::Overflow,          ErrorCode::DivisionByZero,        ErrorCode::DataFormat,
+    ErrorCode::InvalidArgument,   ErrorCode::IoError,
+};
+
+// Exception classes live for the whole process (module objects are never unloaded).
+PyObject* g_base_error = nullptr;
+std::map<ErrorCode, PyObject*>& error_classes() {
+    static std::map<ErrorCode, PyObject*> m;
+    return m;
+}
+
+[[noreturn]] void raise(const Error& e) {
+    PyObject* cls = error_classes().count(e.code) ? error_classes()[e.code] : g_base_error;
+    py::dict payload;
+    for (const auto& [k, v] : e.payload) payload[py::str(k)] = py::str(v);
+    py::object exc = py::reinterpret_borrow<py::object>(cls)(py::str(e.what()));
+    exc.attr("code") = py::str(std::string(to_string(e.code)));
+    exc.attr("message") = py::str(e.message);
+    exc.attr("payload") = payload;
+    for (const auto& [k, v] : e.payload) {
+        // Payload keys become attributes unless they would shadow an exception attribute.
+        if (k != "args" && k != "code" && k != "message" && k != "payload" && !py::hasattr(exc, k.c_str())) {
+            exc.attr(k.c_str()) = py::str(v);
+        }
+    }
+    PyErr_SetObject(cls, exc.ptr());
+    throw py::error_already_set();
+}
+
+template <class T>
+T unwrap(Expected<T> r) {
+    if (!r.has_value()) raise(r.error());
+    return std::move(r).value();
+}
+
+// ---- conversions --------------------------------------------------------------
+
+py::object decimal_of(const Decimal& d) {
+    static py::object cls = py::module_::import("decimal").attr("Decimal");
+    return cls(d.to_string());
+}
+
+[[noreturn]] void invalid(const std::string& what) { raise(Error(ErrorCode::InvalidArgument, what)); }
+
+// datetime.date (or datetime.datetime) or an ISO "YYYY-MM-DD" string.
+Date to_date(const py::handle& o, const char* name) {
+    if (py::isinstance<py::str>(o)) {
+        auto d = Date::parse(o.cast<std::string>());
+        if (!d) invalid(std::string(name) + ": expected a date or 'YYYY-MM-DD', got '" + o.cast<std::string>() + "'");
+        return *d;
+    }
+    if (py::hasattr(o, "year") && py::hasattr(o, "month") && py::hasattr(o, "day")) {
+        auto d = Date::make(o.attr("year").cast<int>(), o.attr("month").cast<unsigned>(), o.attr("day").cast<unsigned>());
+        if (!d) invalid(std::string(name) + ": invalid date");
+        return *d;
+    }
+    invalid(std::string(name) + ": expected datetime.date or 'YYYY-MM-DD'");
+}
+
+std::optional<Date> to_opt_date(const py::object& o, const char* name) {
+    if (o.is_none()) return std::nullopt;
+    return to_date(o, name);
+}
+
+// "YYYY-MM" string, or a date (its month).
+Month to_month(const py::handle& o) {
+    if (py::isinstance<py::str>(o)) {
+        auto m = Month::parse(o.cast<std::string>());
+        if (!m) invalid("month: expected 'YYYY-MM', got '" + o.cast<std::string>() + "'");
+        return *m;
+    }
+    return Month::of(to_date(o, "month"));
+}
+
+py::object py_date(const std::optional<Date>& d) {
+    if (!d) return py::none();
+    static py::object cls = py::module_::import("datetime").attr("date");
+    return cls(d->year(), d->month(), d->day());
+}
+
+QueryOptions options(const py::object& as_of, bool allow_unverified, bool trace, const std::optional<std::string>& base) {
+    QueryOptions o;
+    o.as_of = to_opt_date(as_of, "as_of");
+    o.allow_unverified = allow_unverified;
+    o.with_trace = trace;
+    if (base) o.base = BaseId(*base);
+    return o;
+}
+
+py::dict trace_to_dict(const Trace& t) {
+    py::list steps;
+    for (const auto& s : t.steps()) {
+        py::dict fields;
+        for (const auto& [k, v] : s.fields) fields[py::str(k)] = py::str(v);
+        py::dict step;
+        step["kind"] = py::str(s.kind);
+        step["fields"] = fields;
+        steps.append(step);
+    }
+    py::dict d;
+    d["header"] = py::str(t.header());
+    d["steps"] = steps;
+    return d;
+}
+
+// ---- result type ----------------------------------------------------------------
+
+struct Result {
+    Decimal value;
+    std::optional<std::string> index;
+    std::optional<std::string> base;
+    std::optional<Trace> trace;
+
+    [[nodiscard]] std::string explain() const {
+        if (!trace) {
+            return "no trace recorded: call with trace=True";
+        }
+        return trace->explain();
+    }
+};
+
+Result from(Computed<IndexValue> c) {
+    return Result{c.value.value, c.value.index.str(), c.value.base.str(), std::move(c.trace)};
+}
+
+Result from(Computed<IndexRatio> c) { return Result{c.value.value, std::nullopt, std::nullopt, std::move(c.trace)}; }
+
+// Default data directory, resolved by the Python package.
+std::string default_data_dir() { return py::module_::import("iice").attr("_default_data_dir")().cast<std::string>(); }
+
+}  // namespace
+
+PYBIND11_MODULE(_core, m) {
+    m.doc() = "iice core: exact reference index and index ratio computations (C++20)";
+
+    // Exceptions: iice._core.Error and one subclass per error code.
+    g_base_error = PyErr_NewExceptionWithDoc("iice._core.Error",
+                                             "Base class of every iice error. Attributes: code, message, payload.",
+                                             PyExc_Exception, nullptr);
+    m.add_object("Error", py::handle(g_base_error));
+    for (const ErrorCode code : kAllCodes) {
+        const std::string name(to_string(code));
+        const std::string qualified = "iice._core." + name;
+        PyObject* cls = PyErr_NewException(qualified.c_str(), g_base_error, nullptr);
+        error_classes()[code] = cls;
+        m.add_object(name.c_str(), py::handle(cls));
+    }
+
+    py::class_<Trace>(m, "Trace")
+        .def_property_readonly("header", &Trace::header)
+        .def_property_readonly("steps",
+                               [](const Trace& t) {
+                                   const py::dict d = trace_to_dict(t);
+                                   return py::list(d["steps"]);
+                               })
+        .def("explain", &Trace::explain, "Human-readable rendering.")
+        .def("to_json", &Trace::to_json, "Stable JSON serialization.")
+        .def("to_dict", &trace_to_dict, "JSON-serializable dict {header, steps: [{kind, fields}]}.")
+        .def("__repr__", [](const Trace& t) { return "<iice.Trace " + t.header() + ">"; });
+
+    py::class_<Result>(m, "Result")
+        .def_property_readonly("value", [](const Result& r) { return decimal_of(r.value); },
+                               "The value as decimal.Decimal, at the precision of the last rounding step.")
+        .def_property_readonly("index", [](const Result& r) { return r.index; })
+        .def_property_readonly("base", [](const Result& r) { return r.base; })
+        .def_property_readonly("trace", [](const Result& r) { return r.trace; })
+        .def("explain", &Result::explain)
+        .def("__str__", [](const Result& r) { return r.value.to_string(); })
+        .def("__repr__", [](const Result& r) {
+            std::string s = "<iice.Result " + r.value.to_string();
+            if (r.base) s += " (" + *r.base + ")";
+            return s + ">";
+        });
+
+    py::class_<Fixing>(m, "Fixing")
+        .def_property_readonly("index", [](const Fixing& f) { return f.index.str(); })
+        .def_property_readonly("ref_month", [](const Fixing& f) { return f.ref_month.to_string(); })
+        .def_property_readonly("base", [](const Fixing& f) { return f.base.str(); })
+        .def_property_readonly("value", [](const Fixing& f) { return decimal_of(f.value); })
+        .def_property_readonly("published", [](const Fixing& f) { return f.published; })
+        .def_property_readonly("vintage", [](const Fixing& f) { return std::string(to_string(f.vintage)); })
+        .def_property_readonly("revision", [](const Fixing& f) { return f.revision; })
+        .def_property_readonly("publisher", [](const Fixing& f) { return f.publisher; })
+        .def_property_readonly("published_on", [](const Fixing& f) { return py_date(f.published_on); })
+        .def_property_readonly("source_key", [](const Fixing& f) { return f.source.str(); })
+        .def_property_readonly("retrieved_on", [](const Fixing& f) { return py_date(f.retrieved_on); })
+        .def("__repr__", [](const Fixing& f) {
+            return "<iice.Fixing " + f.index.str() + " " + f.ref_month.to_string() + " (" + f.base.str() + ") = " +
+                   f.published + " " + std::string(to_string(f.vintage)) + " rev " + std::to_string(f.revision) + ">";
+        });
+
+    py::class_<FixingStore>(m, "FixingStore")
+        .def(
+            "get",
+            [](const FixingStore& s, const std::string& index, const py::object& month, const std::string& base,
+               const std::string& policy, const py::object& as_of, const std::vector<std::string>& accepted_substitutes) {
+                auto p = parse_fixing_policy(policy);
+                if (!p) {
+                    invalid("policy: expected first_publication | latest_as_of | final | latest_including_flash, got '" +
+                            policy + "'");
+                }
+                FixingQuery q{IndexId(index), BaseId(base), to_month(month), *p, to_opt_date(as_of, "as_of"),
+                              accepted_substitutes};
+                return unwrap(s.get(q));
+            },
+            py::arg("index"), py::arg("month"), py::kw_only(), py::arg("base"), py::arg("policy") = "first_publication",
+            py::arg("as_of") = py::none(), py::arg("accepted_substitutes") = std::vector<std::string>{},
+            "Select one published value. policy: first_publication | latest_as_of | final | latest_including_flash.")
+        .def(
+            "rows",
+            [](const FixingStore& s, const std::string& index, const py::object& month, const std::string& base) {
+                return s.rows(IndexId(index), BaseId(base), to_month(month));
+            },
+            py::arg("index"), py::arg("month"), py::kw_only(), py::arg("base"))
+        .def("__len__", &FixingStore::size);
+
+    py::class_<Engine>(m, "Engine")
+        .def_static(
+            "from_data_dir",
+            [](const std::optional<std::string>& path) {
+                const std::string dir = path ? *path : default_data_dir();
+                return std::make_unique<Engine>(unwrap(Engine::from_data_dir(dir)));
+            },
+            py::arg("path") = py::none(),
+            "Load a data directory (SPEC §3); without a path, the data bundled with the package or found in the "
+            "source checkout (IICE_DATA_DIR overrides both).")
+        .def(
+            "reference_index",
+            [](const Engine& e, const std::string& id, const py::object& date, const py::object& as_of,
+               bool allow_unverified, bool trace, const std::optional<std::string>& base) {
+                return from(unwrap(e.reference_index(InstrumentId(id), to_date(date, "date"),
+                                                     options(as_of, allow_unverified, trace, base))));
+            },
+            py::arg("instrument_id"), py::arg("date"), py::kw_only(), py::arg("as_of") = py::none(),
+            py::arg("allow_unverified") = false, py::arg("trace") = false, py::arg("base") = py::none())
+        .def(
+            "index_ratio",
+            [](const Engine& e, const std::string& id, const py::object& date, const py::object& as_of,
+               bool allow_unverified, bool trace, const std::optional<std::string>& base) {
+                return from(unwrap(e.index_ratio(InstrumentId(id), to_date(date, "settlement"),
+                                                 options(as_of, allow_unverified, trace, base))));
+            },
+            py::arg("instrument_id"), py::arg("settlement"), py::kw_only(), py::arg("as_of") = py::none(),
+            py::arg("allow_unverified") = false, py::arg("trace") = false, py::arg("base") = py::none())
+        .def(
+            "redemption_ratio",
+            [](const Engine& e, const std::string& id, const py::object& as_of, bool allow_unverified, bool trace,
+               const std::optional<std::string>& base) {
+                return from(unwrap(e.redemption_ratio(InstrumentId(id), options(as_of, allow_unverified, trace, base))));
+            },
+            py::arg("instrument_id"), py::kw_only(), py::arg("as_of") = py::none(), py::arg("allow_unverified") = false,
+            py::arg("trace") = false, py::arg("base") = py::none())
+        .def(
+            "fixing_for_swap",
+            [](const Engine& e, const std::string& index, const std::string& convention, const py::object& date,
+               const py::object& as_of, bool allow_unverified, bool trace, const std::optional<std::string>& base) {
+                return from(unwrap(e.fixing_for_swap(IndexId(index), ConventionId(convention), to_date(date, "date"),
+                                                     options(as_of, allow_unverified, trace, base))));
+            },
+            py::arg("index"), py::arg("convention"), py::arg("date"), py::kw_only(), py::arg("as_of") = py::none(),
+            py::arg("allow_unverified") = false, py::arg("trace") = false, py::arg("base") = py::none())
+        .def(
+            "reference_index_for_convention",
+            [](const Engine& e, const std::string& convention, const py::object& date, const py::object& as_of,
+               bool allow_unverified, bool trace, const std::optional<std::string>& base) {
+                return from(unwrap(e.reference_index_for_convention(ConventionId(convention), to_date(date, "date"),
+                                                                    options(as_of, allow_unverified, trace, base))));
+            },
+            py::arg("convention"), py::arg("date"), py::kw_only(), py::arg("as_of") = py::none(),
+            py::arg("allow_unverified") = false, py::arg("trace") = false, py::arg("base") = py::none())
+        .def_property_readonly("fixings", &Engine::fixings, py::return_value_policy::reference_internal)
+        .def_property_readonly("instruments",
+                               [](const Engine& e) {
+                                   std::vector<std::string> ids;
+                                   for (const auto& [id, ins] : e.instruments().all()) ids.push_back(id);
+                                   return ids;
+                               })
+        .def_property_readonly("conventions",
+                               [](const Engine& e) {
+                                   std::vector<std::string> ids;
+                                   for (const auto& [id, c] : e.conventions().all()) ids.push_back(id);
+                                   return ids;
+                               })
+        .def(
+            "unverified_fields",
+            [](const Engine& e, const std::string& convention, const std::string& quantity) {
+                const Convention* c = e.conventions().find(ConventionId(convention));
+                if (!c) raise(Error(ErrorCode::UnknownConvention, "unknown convention " + convention).with("convention", convention));
+                std::vector<std::string> fields;
+                if (quantity == "ref_index") {
+                    fields = fields_used_by_reference_index(*c);
+                } else if (quantity == "index_ratio") {
+                    fields = fields_used_by_index_ratio(*c);
+                } else if (quantity == "redemption_ratio") {
+                    fields = fields_used_by_redemption_ratio(*c);
+                } else {
+                    invalid("quantity must be ref_index, index_ratio or redemption_ratio, got '" + quantity + "'");
+                }
+                std::vector<std::string> out;
+                for (const auto& f : fields) {
+                    const auto it = c->field_meta.find(f);
+                    if (it != c->field_meta.end() && !it->second.verified()) out.push_back(f);
+                }
+                return out;
+            },
+            py::arg("convention"), py::arg("quantity"),
+            "UNVERIFIED convention fields that a computation of `quantity` reads.")
+        .def("instrument_family", [](const Engine& e, const std::string& id) {
+            const Instrument* ins = e.instruments().find(InstrumentId(id));
+            if (!ins) raise(Error(ErrorCode::UnknownInstrument, "unknown instrument " + id).with("instrument", id));
+            return ins->family.str();
+        });
+}

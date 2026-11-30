@@ -1,0 +1,10 @@
+id = "TEST00000001"
+family = "TEST_EI"
+name = "Synthetic linker 2030"
+dated_date = "2020-04-15"
+coupon_percent = "0.10"
+maturity_date = 2030-04-15
+base_reference_index = [
+  { base = "B1", value = "110.00000", source = "test-terms" },
+  { base = "B2", value = "91.66667", source = "test-rebase" },
+]

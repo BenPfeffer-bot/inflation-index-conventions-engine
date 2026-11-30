@@ -1,0 +1,21 @@
+id = "TESTIDX"
+name = "Synthetic test index"
+publisher = "TEST"
+published_decimals = 2
+current_base = "B2"
+
+[[bases]]
+id = "B1"
+series_key = "TEST.B1"
+
+[[bases]]
+id = "B2"
+valid_from_ref_month = "2026-01"
+
+[[rebasings]]
+from_base = "B1"
+to_base = "B2"
+link_month = "2025-12"
+old_value = "120.00"
+new_value = "100.00"
+source = "test-rebase"

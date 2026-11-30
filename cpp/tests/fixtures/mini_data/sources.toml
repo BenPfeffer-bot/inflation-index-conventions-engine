@@ -1,0 +1,14 @@
+[test-terms]
+document = "Synthetic terms used by the test suite"
+url = "https://example.invalid/terms"
+retrieved_on = 2026-11-30
+
+[test-rebase]
+document = "Synthetic rebasing notice"
+url = "https://example.invalid/rebase"
+
+[project-policy]
+document = "iice project policy"
+
+[test-fixings]
+document = "Synthetic fixings"

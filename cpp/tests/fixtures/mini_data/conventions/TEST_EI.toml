@@ -1,0 +1,15 @@
+id = "TEST_EI"
+kind = "bond"
+index = { value = "TESTIDX", source = "test-terms", status = "VERIFIED" }
+lag_months = { value = 3, source = "test-terms", status = "VERIFIED" }
+interpolation = { value = "daily_linear", source = "test-terms", status = "VERIFIED" }
+anchor_day = { value = 1, source = "test-terms", status = "VERIFIED" }
+interpolation_daycount = { value = "actual_days_between_anchors", source = "test-terms", status = "VERIFIED" }
+ref_index_rounding = { value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }], source = "test-terms", status = "VERIFIED" }
+index_ratio_rounding = { value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }], source = "test-terms", status = "VERIFIED" }
+ratio_inputs = { value = "rounded_ref", source = "test-terms", status = "VERIFIED" }
+deflation_floor = { value = "principal_at_maturity", source = "test-terms", status = "VERIFIED" }
+fixing_policy = { value = "FirstPublication", source = "test-terms", status = "VERIFIED" }
+rebasing_rule = { value = "published_base_index", switches = [{ from_base = "B1", to_base = "B2", effective_from = 2026-03-02 }], source = "test-rebase", status = "VERIFIED" }
+missing_fixing = { value = "error", source = "project-policy", status = "VERIFIED" }
+

@@ -1,0 +1,9 @@
+index_id,ref_month,base,value,vintage,revision,publisher,published_on,source_key,retrieved_on
+TESTIDX,2025-10,B1,"119.00",final,0,TEST,2025-11-14,test-fixings,2026-11-30
+TESTIDX,2025-11,B1,"119.50",final,0,TEST,2025-12-15,test-fixings,2026-11-30
+TESTIDX,2025-12,B1,"120.00",final,0,TEST,2026-01-16,test-fixings,2026-11-30
+TESTIDX,2025-12,B1,"120.05",revised,1,TEST,2026-07-17,test-fixings,2026-11-30
+TESTIDX,2025-12,B2,"100.00",final,0,TEST,2026-02-25,test-fixings,2026-11-30
+TESTIDX,2026-01,B1,"119.40",final,0,TEST,2026-02-25,test-fixings,2026-11-30
+TESTIDX,2026-01,B2,"99.50",final,0,TEST,2026-02-25,test-fixings,2026-11-30
+TESTIDX,2026-02,B2,"100.20",final,0,TEST,,test-fixings,2026-11-30

@@ -1,0 +1,120 @@
+#include "iice/io/data_dir.hpp"
+
+#include <algorithm>
+#include <set>
+
+#include "iice/io/toml_loaders.hpp"
+
+namespace iice::io {
+
+namespace fs = std::filesystem;
+
+namespace {
+
+// Regular files with the given extension, sorted by name for determinism.
+std::vector<fs::path> list_files(const fs::path& dir, std::string_view ext) {
+    std::vector<fs::path> out;
+    std::error_code ec;
+    if (!fs::is_directory(dir, ec)) return out;
+    for (const auto& entry : fs::directory_iterator(dir, ec)) {
+        if (entry.is_regular_file() && entry.path().extension() == ext) out.push_back(entry.path());
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+Error dup(const std::string& what, const std::string& id, const fs::path& file) {
+    return Error(ErrorCode::DataFormat, "duplicate " + what + " id").with("id", id).with("file", file.string());
+}
+
+}  // namespace
+
+Expected<DataSet> load_data_dir(const fs::path& dir) {
+    std::error_code ec;
+    if (!fs::is_directory(dir, ec)) {
+        return make_error(Error(ErrorCode::IoError, "data directory not found").with("path", dir.string()));
+    }
+    DataSet data;
+
+    for (const auto& p : list_files(dir / "indices", ".toml")) {
+        IICE_TRY(const std::string text, read_file(p));
+        IICE_TRY(IndexDefinition def, parse_index_toml(text, p.string()));
+        if (data.indices.find(def.id)) return make_error(dup("index", def.id.str(), p));
+        data.indices.add(std::move(def));
+    }
+    for (const auto& p : list_files(dir / "conventions", ".toml")) {
+        IICE_TRY(const std::string text, read_file(p));
+        IICE_TRY(Convention c, parse_convention_toml(text, p.string()));
+        if (data.conventions.find(c.id)) return make_error(dup("convention", c.id.str(), p));
+        if (!data.indices.find(c.index.value)) {
+            return make_error(Error(ErrorCode::DataFormat, "convention names an unknown index")
+                                  .with("convention", c.id.str())
+                                  .with("index", c.index.value.str())
+                                  .with("file", p.string()));
+        }
+        data.conventions.add(std::move(c));
+    }
+    for (const auto& p : list_files(dir / "instruments", ".toml")) {
+        IICE_TRY(const std::string text, read_file(p));
+        IICE_TRY(Instrument ins, parse_instrument_toml(text, p.string()));
+        if (data.instruments.find(ins.id)) return make_error(dup("instrument", ins.id.str(), p));
+        if (!data.conventions.find(ins.family)) {
+            return make_error(Error(ErrorCode::DataFormat, "instrument names an unknown convention")
+                                  .with("instrument", ins.id.str())
+                                  .with("family", ins.family.str())
+                                  .with("file", p.string()));
+        }
+        data.instruments.add(std::move(ins));
+    }
+    for (const auto& p : list_files(dir / "fixings", ".csv")) {
+        IICE_TRY(const std::string text, read_file(p));
+        IICE_TRY(std::vector<Fixing> rows, parse_fixings_csv(text, p.string()));
+        for (auto& f : rows) {
+            if (!data.indices.find(f.index)) {
+                return make_error(Error(ErrorCode::DataFormat, "fixing for an unknown index")
+                                      .with("index", f.index.str())
+                                      .with("file", p.string()));
+            }
+            IICE_TRY_VOID(data.fixings.add(std::move(f)));
+        }
+    }
+    const fs::path sources = dir / "sources.toml";
+    if (fs::exists(sources, ec)) {
+        IICE_TRY(const std::string text, read_file(sources));
+        IICE_TRY(data.sources, parse_sources_toml(text, sources.string()));
+    }
+    for (const auto& p : list_files(dir / "calendars" / "business", ".csv")) {
+        IICE_TRY(const std::string text, read_file(p));
+        IICE_TRY(BusinessCalendar cal, parse_business_calendar_csv(text, CalendarId(p.stem().string()), p.string()));
+        data.calendars.add(std::move(cal));
+    }
+    return data;
+}
+
+std::vector<std::string> check_source_keys(const DataSet& data) {
+    std::vector<std::string> problems;
+    auto check = [&](const std::string& key, const std::string& where) {
+        if (key.empty()) {
+            problems.push_back(where + ": empty source key");
+        } else if (!data.sources.count(key)) {
+            problems.push_back(where + ": source key '" + key + "' not in sources.toml");
+        }
+    };
+    for (const auto& [id, c] : data.conventions.all()) {
+        for (const auto& [field, meta] : c.field_meta) check(meta.source.str(), "convention " + id + "." + field);
+    }
+    for (const auto& [id, ins] : data.instruments.all()) {
+        for (const auto& b : ins.base_reference_index) {
+            check(b.source.str(), "instrument " + id + ".base_reference_index[" + b.base.str() + "]");
+        }
+    }
+    for (const auto& [id, def] : data.indices.all()) {
+        for (const auto& r : def.rebasings) check(r.source.str(), "index " + id + ".rebasings[" + r.link_month.to_string() + "]");
+    }
+    std::set<std::string> fixing_keys;
+    data.fixings.for_each([&](const Fixing& f) { fixing_keys.insert(f.source.str()); });
+    for (const auto& key : fixing_keys) check(key, "fixings source_key");
+    return problems;
+}
+
+}  // namespace iice::io

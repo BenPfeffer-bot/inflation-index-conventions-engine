@@ -1,0 +1,234 @@
+"""Binding tests: Decimal values, exception mapping, traces, parity with the C++ suite.
+
+The mini data set is the synthetic fixture used by the C++ tests
+(cpp/tests/fixtures/mini_data); the expected numbers are the same as in
+cpp/tests/edge_cases/test_edge_cases.cpp.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import shutil
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+import iice
+
+REPO = Path(__file__).resolve().parents[2]
+MINI = REPO / "cpp" / "tests" / "fixtures" / "mini_data"
+BOND = "TEST00000001"
+
+
+@pytest.fixture(scope="module")
+def mini() -> iice.Engine:
+    return iice.Engine.from_data_dir(str(MINI))
+
+
+@pytest.fixture(scope="module")
+def shipped() -> iice.Engine:
+    return iice.Engine.from_data_dir()
+
+
+# ---- values ---------------------------------------------------------------------
+
+
+def test_values_are_decimal(mini: iice.Engine) -> None:
+    ref = mini.reference_index(BOND, dt.date(2026, 3, 2))
+    ratio = mini.index_ratio(BOND, dt.date(2026, 3, 2))
+    assert type(ref.value) is Decimal
+    assert type(ratio.value) is Decimal
+    assert not isinstance(ratio.value, float)
+
+
+def test_parity_with_cpp_rebasing_case(mini: iice.Engine) -> None:
+    # Same numbers as EdgeCases.RebasingBetweenBaseDateAndSettlement (C++).
+    assert mini.index_ratio(BOND, dt.date(2026, 3, 1)).value == Decimal("1.09091")
+    ref = mini.reference_index(BOND, dt.date(2026, 3, 2))
+    assert str(ref.value) == "99.98387"
+    assert ref.base == "B2"
+    assert ref.index == "TESTIDX"
+    assert str(mini.index_ratio(BOND, dt.date(2026, 3, 2)).value) == "1.09073"
+    assert str(mini.index_ratio(BOND, dt.date(2026, 3, 2), base="B1").value) == "1.09073"
+
+
+def test_published_precision_is_kept(mini: iice.Engine) -> None:
+    # 120.00 / 110.00000 on the anchor date: the result carries five decimals.
+    assert str(mini.reference_index(BOND, dt.date(2026, 3, 1)).value) == "120.00000"
+
+
+def test_dates_as_iso_strings(mini: iice.Engine) -> None:
+    assert mini.index_ratio(BOND, "2026-03-02").value == mini.index_ratio(BOND, dt.date(2026, 3, 2)).value
+    assert mini.index_ratio(BOND, dt.datetime(2026, 3, 2, 12, 0)).value == Decimal("1.09073")
+
+
+def test_redemption_ratio_is_decimal(shipped: iice.Engine) -> None:
+    r = shipped.redemption_ratio("DE0001030500", trace=True)  # matured 2016-04-15
+    assert type(r.value) is Decimal
+    assert r.value >= 1
+    assert any(s["kind"] == "floor" for s in r.trace.steps)
+
+
+# ---- shipped data -----------------------------------------------------------------
+
+
+def test_default_data_dir_loads_the_shipped_data(shipped: iice.Engine) -> None:
+    assert "DBR_EI" in shipped.conventions
+    assert "DE0001030559" in shipped.instruments
+    assert shipped.instrument_family("DE0001030559") == "DBR_EI"
+
+
+def test_finanzagentur_rows(shipped: iice.Engine) -> None:
+    # Rows of data/golden/finanzagentur: the first line of each archive.
+    r = shipped.reference_index("DE0001030500", dt.date(2016, 3, 1), base="2015=100", allow_unverified=True)
+    assert str(r.value) == "100.16000"
+    r = shipped.index_ratio("DE0001030559", dt.date(2026, 3, 1), base="2025=100", allow_unverified=True)
+    assert str(r.value) == "1.29987"
+
+
+def test_fixing_store_policies(mini: iice.Engine) -> None:
+    first = mini.fixings.get("TESTIDX", "2025-12", base="B1")
+    assert first.published == "120.00"
+    assert first.value == Decimal("120.00")
+    assert first.vintage == "final"
+    assert first.revision == 0
+    assert first.published_on == dt.date(2026, 1, 16)
+    latest = mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest_as_of")
+    assert latest.published == "120.05"
+    assert latest.vintage == "revised"
+    before = mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest_as_of", as_of=dt.date(2026, 7, 1))
+    assert before.published == "120.00"
+    assert len(mini.fixings.rows("TESTIDX", "2025-12", base="B1")) == 2
+    assert len(mini.fixings) == 8
+
+
+# ---- exceptions ---------------------------------------------------------------------
+
+
+def test_exception_hierarchy() -> None:
+    for name in (
+        "MissingFixing",
+        "FixingNotYetPublished",
+        "UnverifiedConvention",
+        "RebasingRuleMissing",
+        "CalendarCoverageError",
+        "UnknownInstrument",
+        "DataFormat",
+        "IoError",
+        "Overflow",
+    ):
+        cls = getattr(iice, name)
+        assert issubclass(cls, iice.Error)
+    assert issubclass(iice.Error, Exception)
+
+
+def test_unknown_instrument_payload(mini: iice.Engine) -> None:
+    with pytest.raises(iice.UnknownInstrument) as e:
+        mini.index_ratio("XX0000000000", dt.date(2026, 3, 2))
+    assert e.value.code == "UnknownInstrument"
+    assert e.value.instrument == "XX0000000000"
+    assert e.value.payload == {"instrument": "XX0000000000"}
+
+
+def test_missing_fixing_names_the_month(mini: iice.Engine) -> None:
+    with pytest.raises(iice.MissingFixing) as e:
+        mini.reference_index(BOND, dt.date(2026, 6, 10))
+    assert e.value.month == "2026-03"
+    assert e.value.index == "TESTIDX"
+    assert e.value.base == "B2"
+    assert isinstance(e.value, iice.Error)
+
+
+def test_not_yet_published(mini: iice.Engine) -> None:
+    with pytest.raises(iice.FixingNotYetPublished) as e:
+        mini.reference_index(BOND, dt.date(2026, 3, 2), as_of=dt.date(2026, 2, 20))
+    assert e.value.month == "2025-12"
+    assert e.value.published_on == "2026-02-25"
+
+
+def test_empty_published_on_with_as_of(mini: iice.Engine) -> None:
+    with pytest.raises(iice.MissingFixing) as e:
+        mini.fixings.get("TESTIDX", "2026-02", base="B2", policy="latest_as_of", as_of="2026-12-31")
+    assert e.value.reason == "published_on_unknown"
+
+
+def test_rebasing_rule_missing(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    shutil.copytree(MINI, data)
+    ins = data / "instruments" / "TEST00000001.toml"
+    text = ins.read_text()
+    ins.write_text(text.replace('  { base = "B2", value = "91.66667", source = "test-rebase" },\n', ""))
+    eng = iice.Engine.from_data_dir(str(data))
+    with pytest.raises(iice.RebasingRuleMissing) as e:
+        eng.index_ratio(BOND, dt.date(2026, 3, 2))
+    assert e.value.base == "B2"
+
+
+def test_unverified_convention_refused_then_allowed(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    shutil.copytree(MINI, data)
+    conv = data / "conventions" / "TEST_EI.toml"
+    text = conv.read_text()
+    conv.write_text(
+        text.replace(
+            'ratio_inputs = { value = "rounded_ref", source = "test-terms", status = "VERIFIED" }',
+            'ratio_inputs = { value = "rounded_ref", source = "test-terms", status = "UNVERIFIED" }',
+        )
+    )
+    eng = iice.Engine.from_data_dir(str(data))
+    assert eng.unverified_fields("TEST_EI", "index_ratio") == ["ratio_inputs"]
+    assert eng.unverified_fields("TEST_EI", "ref_index") == []
+    with pytest.raises(iice.UnverifiedConvention) as e:
+        eng.index_ratio(BOND, dt.date(2026, 3, 2))
+    assert e.value.fields == "ratio_inputs"
+    r = eng.index_ratio(BOND, dt.date(2026, 3, 2), allow_unverified=True, trace=True)
+    assert r.value == Decimal("1.09073")
+    assert "allow_unverified" in r.explain()
+
+
+def test_data_format_on_unknown_convention_key(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    shutil.copytree(MINI, data)
+    conv = data / "conventions" / "TEST_EI.toml"
+    conv.write_text(conv.read_text() + 'rebased_inputs = { value = "x", source = "s", status = "UNVERIFIED" }\n')
+    with pytest.raises(iice.DataFormat) as e:
+        iice.Engine.from_data_dir(str(data))
+    assert e.value.key == "rebased_inputs"
+
+
+def test_io_error_on_missing_directory(tmp_path: Path) -> None:
+    with pytest.raises(iice.IoError):
+        iice.Engine.from_data_dir(str(tmp_path / "nope"))
+
+
+def test_invalid_date_argument(mini: iice.Engine) -> None:
+    with pytest.raises(iice.InvalidArgument):
+        mini.index_ratio(BOND, "2026-02-30")
+    with pytest.raises(iice.InvalidArgument):
+        mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest")
+
+
+# ---- trace ----------------------------------------------------------------------------
+
+
+def test_trace_explain_and_dict(mini: iice.Engine) -> None:
+    r = mini.index_ratio(BOND, dt.date(2026, 3, 2), trace=True)
+    text = r.explain()
+    assert text.startswith("index_ratio(TEST00000001, 2026-03-02)")
+    assert "1/31" in text
+    d = r.trace.to_dict()
+    assert json.loads(json.dumps(d)) == d
+    assert json.loads(r.trace.to_json()) == d
+    kinds = [s["kind"] for s in d["steps"]]
+    for k in ("convention", "rebase", "fixing", "weight", "interpolate", "round", "base_index", "ratio"):
+        assert k in kinds
+    fixings = [s["fields"] for s in d["steps"] if s["kind"] == "fixing"]
+    assert [f["value"] for f in fixings] == ["100.00", "99.50"]
+
+
+def test_no_trace_by_default(mini: iice.Engine) -> None:
+    r = mini.index_ratio(BOND, dt.date(2026, 3, 2))
+    assert r.trace is None
+    assert "trace=True" in r.explain()
