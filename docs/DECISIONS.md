@@ -129,3 +129,40 @@ Decision: an instrument stores only the base references its issuer published. Th
 require a base reference in the latest base of the convention for every instrument alive after the
 last switch, but not in intermediate bases. For a date in a base without a published base
 reference, the engine returns `RebasingRuleMissing` (for the OATi: 2 March 2016 to 1 March 2026).
+
+## ADR-0014 — Zero-coupon swap conventions are dropped from v1
+Status: Accepted (2026-12-01).
+Context: the lag, interpolation and fixing rules of zero-coupon inflation swaps are defined in the
+2008 ISDA Inflation Derivatives Definitions, which are paywalled. The public ISDA notes give
+rounding rules, rebasing keys and fallbacks, but not the lag or the interpolation. No convention can
+be marked VERIFIED, and there is no public golden data.
+Decision: v1 ships no swap convention file. `fixing_for_swap` stays in the API and works with any
+convention of kind `swap` placed in `data/conventions/`. The ISDA research stays in
+`docs/CONVENTIONS.md` for a later version.
+
+## ADR-0015 — A base reference may be computed by chaining the index rebasings
+Status: Accepted (2026-12-01).
+Context: the MoF Japan publishes a single base reference (« Reference CPI ») per JGBi, in the base
+of the CPI at issue: 2015=100 for issues 22 to 26, 2020=100 for issues 27 to 31. After a CPI
+rebasing, the MoF does not publish new base references. Its coefficients use the old one multiplied
+by the ratio of the reference indices of 10 September in both bases (the June CPI), with no
+intermediate rounding. For issue 27 on 10 November 2026: 100.0 × 101.7 / 113.1, then 102.0 divided
+by that = 1.13434, as published. Issues 22 to 26 chain 2015→2020→2025.
+Decision: a new rebasing rule `rescale_by_link_month`. It has the same switches as
+`published_base_index`. When the instrument has a published base reference in the base in effect,
+that value is used. Otherwise the engine starts from a published base reference, follows the index
+`[[rebasings]]` to the base in effect, and multiplies by new_value / old_value at each step. The
+value stays an exact Rational until the index ratio is rounded. Each step is a
+`base_index_rescaled` trace entry. If no chain reaches the base in effect, the engine returns
+`RebasingRuleMissing`, as before. Issuers that publish rebased base references keep
+`published_base_index` (ADR-0013).
+
+## ADR-0016 — JGBi are identified by their MoF issue number
+Status: Accepted (2026-12-01).
+Context: everywhere else the instrument id is the ISIN, read from an official document (ADR-0012
+for TIPS). The MoF Japan identifies JGBi by issue number only, in its coefficient files and auction
+pages, in English and in Japanese. No free official source of JGBi ISINs was found; the JPX code
+database is paid.
+Decision: a JGBi instrument id is `JGBI-` followed by the three-digit MoF issue number (`JGBI-029`
+for issue 29). validate.py accepts this form only for the `JGBI` family. If an official free ISIN
+source appears, the ids move to ISINs in one change.

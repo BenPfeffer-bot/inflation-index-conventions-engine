@@ -43,6 +43,20 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | `mof-jgbi` | MoF Japan, 10-year JGBi product page | https://www.mof.go.jp/english/policy/jgbs/topics/bond/10year_inflation/index.htm |
 | `mof-coef` | MoF Japan, Ref Index and Indexation Coefficient | https://www.mof.go.jp/english/policy/jgbs/topics/bond/10year_inflation/coefficient.htm |
 | `mof-notice-77` | 財務省告示第七十七号 (as amended) | https://www.mof.go.jp/jgbs/reference/laws/KO-20040218-0077-14.pdf |
+| `statjp-zmi2025` | Statistics Bureau of Japan, Consumer Price Index 2025-base, monthly national CSV (zmi2025aa.csv) | https://www.stat.go.jp/data/cpi/2025/csv/zmi2025aa.csv |
+| `statjp-zmi2020` | Statistics Bureau of Japan, Consumer Price Index 2020-base, monthly national CSV (zmi2020aa.csv) | https://www.stat.go.jp/data/cpi/2020/csv/zmi2020aa.csv |
+| `statjp-zmi2015` | Statistics Bureau of Japan, Consumer Price Index 2015-base, monthly national CSV (zmi2015aa.csv) | https://www.stat.go.jp/data/cpi/2015/csv/zmi2015aa.csv |
+| `statjp-cpi-results` | Statistics Bureau of Japan, 消費者物価指数 集計結果 (CPI results page) | https://www.stat.go.jp/data/cpi/1.html |
+| `mof-notice-22` | 平成29年財務省告示第140号 (2017-05-12): 国債の発行等に関する省令第五条第十一項の規定に基づき発行した利付国債の発行条件等 — 利付国庫債券（物価連動・10年）（第22回）, issued 2017-04-13 | https://www.mof.go.jp/about_mof/act/kokuji_tsuutatsu/kokuji/KO-20170512-0140-14.pdf |
+| `mof-notice-23` | 平成30年財務省告示第157号 (2018-06-12): 国債の発行等に関する省令第五条第十一項の規定に基づき発行した利付国債の発行条件等 — 利付国庫債券（物価連動・10年）（第23回）, issued 2018-05-11 | https://www.mof.go.jp/about_mof/act/kokuji_tsuutatsu/kokuji/KO-20180612-0157-14.pdf |
+| `mof-notice-24` | 令和元年財務省告示第31号 (2019-06-11): 国債の発行等に関する省令第五条第十一項の規定に基づき発行した利付国債の発行条件等 — 利付国庫債券（物価連動・10年）（第24回）, issued 2019-05-13 | https://www.mof.go.jp/about_mof/act/kokuji_tsuutatsu/kokuji/KO-20190611-0031-14.pdf |
+| `mof-notice-25` | 令和2年財務省告示第214号 (2020-09-08): 国債の発行等に関する省令第五条第十一項の規定に基づき発行した利付国債の発行条件等 — 利付国庫債券（物価連動・10年）（第25回）, issued 2020-08-07 | https://www.mof.go.jp/about_mof/act/kokuji_tsuutatsu/kokuji/KO-20200908-214-14.pdf |
+| `mof-notice-26` | 令和4年財務省告示第61号 (2022-03-09): 国債の発行等に関する省令第五条第十一項の規定に基づき発行した利付国債の発行条件等 — 利付国庫債券（物価連動・10年）（第26回）, issued 2022-02-09 | https://www.mof.go.jp/about_mof/act/kokuji_tsuutatsu/kokuji/KO-20220309-0061-14.pdf |
+| `mof-auction-27` | Ministry of Finance Japan, Auction Result of 10-Year Inflation-Indexed JGBs on February 9, 2023 (issue No.27) | https://www.mof.go.jp/english/policy/jgbs/auction/calendar/eresul/eresul20230209.htm |
+| `mof-auction-28` | Ministry of Finance Japan, Auction Result of 10-Year Inflation-Indexed JGBs on 20230523 (issue No.28) | https://www.mof.go.jp/english/policy/jgbs/auction/calendar/eresul/eresul20230523.htm |
+| `mof-auction-29` | Ministry of Finance Japan, Auction Result of 10-Year Inflation-Indexed JGBs on 20240520 (issue No.29) | https://www.mof.go.jp/english/policy/jgbs/auction/calendar/eresul/eresul20240520.htm |
+| `mof-auction-30` | Ministry of Finance Japan, Auction Result of 10-Year Inflation-Indexed JGBs on 20250522 (issue No.30) | https://www.mof.go.jp/english/policy/jgbs/auction/calendar/eresul/eresul20250522.htm |
+| `mof-auction-31` | Ministry of Finance Japan, Auction Result of 10-Year Inflation-Indexed JGBs on 20260501 (issue No.31) | https://www.mof.go.jp/english/policy/jgbs/auction/calendar/eresul/eresul20260501.htm |
 | `jo-oatei-2038` | Arrêté du 25 mai 2022, OAT€i 0,10 % 25 juillet 2038 | https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000045836816 |
 | `jo-oatei-2026` | Arrêté du 12 juin 2020, OAT€i 0,10 % 1er mars 2026 | https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000041996348 |
 | `jo-oatei-2015` | Arrêté du 29 octobre 2004, OAT€i 1,60 % 2015, art. 3 | https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000002264600 |
@@ -55,6 +69,14 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | `bund-ilb-page` | Finanzagentur, inflation-linked Bunds page | https://www.deutsche-finanzagentur.de/de/institutionelle-investoren/bundeswertpapiere/bundeswertpapierarten/inflationsindexierte-bundeswertpapiere/ |
 | `boe-es-2036` | Orden ECM/1019/2024 (BOE-A-2024-19284), ES 1,15 % 2036 | https://boe.es/boe/dias/2024/09/25/pdfs/BOE-A-2024-19284.pdf |
 | `bde-1432` | Banco de España, Comunicación 32/14 | https://www.bde.es/f/webbde/INF/MenuVertical/MercadoDeDeudaPublica/Comunicaciones/2014/comu1432.pdf |
+| `tesoro-emisiones-indexadas` | Tesoro Público, page « Emisiones indexadas » (links to the coefficient files, the general characteristics and the rebasing note) | https://www.tesoro.es/deuda-publica/valores-del-tesoro/emisiones-indexadas |
+| `tesoro-bonos-indexados` | Tesoro Público, Características Generales de los Bonos y Obligaciones del Estado indexados a la inflación europea (BonosIndexados.pdf, 2 pages) | https://www.tesoro.es/documents/d/tesoro/bonosindexados-pdf |
+| `tesoro-rebase-2025` | Tesoro Público, Bonos y Obligaciones del Estado indexados a la inflación europea. Cambio de base en el IPCA (2025=100) (20260211_HIPC nota web.pdf, 1 page) | https://www.tesoro.es/documents/d/tesoro/20260211_hipc-nota-web-pdf |
+| `tesoro-coef-b2025` | Tesoro Público, Coeficientes de Indexación (coef_index.xlsx), base 2025=100, daily 2014-11-30 to 2027-01-01, 8 bonds in life | https://www.tesoro.es/documents/d/tesoro/coef_index-xlsx |
+| `tesoro-coef-b2015` | Tesoro Público, Serie Histórica Base 2015 (Serie_historica_B2015_coef_index.xlsx), daily 2014-05-01 to 2026-03-01, 12 bonds | https://www.tesoro.es/documents/d/tesoro/serie_historica_b2015_coef_index-xlsx |
+| `tesoro-coef-b2005` | Tesoro Público, Serie Histórica Base 2005 (Serie_historica_B2005_coef_index.xlsx), until 2016-03-01, 3 bonds | https://www.tesoro.es/documents/d/tesoro/serie_historica_b2005_coef_index-xlsx |
+| `ons-cpih-l522` | Office for National Statistics, time series L522 « CPIH INDEX 00: ALL ITEMS 2015=100 » (dataset MM23, unit « Index, base year = 100 »), CSV | https://www.ons.gov.uk/generator?format=csv&uri=/economy/inflationandpriceindices/timeseries/l522/mm23 |
+| `ons-cpih-revisions` | Office for National Statistics, Revisions and correction of errors policies for consumer price inflation statistics (December 2025) | https://www.ons.gov.uk/economy/inflationandpriceindices/articles/revisionsandcorrectionoferrorspoliciesforconsumerpriceinflationstatistics/december2025 |
 | `isda-rebase-2026` | ISDA MPN, inflation rebasing guidance, rev. 12 Mar 2026 | https://www.isda.org/a/pECgE/Inflation-Rebasing-Market-Guidance-022626.pdf |
 | `isda-rescale-2016` | ISDA market guidance, rescaling FR CPIxT / EU HICPxT, 4 Mar 2016 | https://www.isda.org/a/XS7gE/ISDA-Market-Guidance-for-Rescaling-FR-CPIxT-EU-HICPxT-IT-CPI-UK-HICP-and-NLG-CPI-030416.pdf |
 | `isda-cpiu-2023` | ISDA guidance, delayed publication of Sep 2023 CPI-U | https://www.isda.org/a/j07gE/ISDA-Guidance-for-Delayed-Publication-of-CPI-U-Published-Guidance.pdf |
@@ -68,11 +90,11 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | OATi | FR CPI ex tobacco (France, final) | 3m | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | final index | VERIFIED; coupon floor UNVERIFIED (not used); no base-2015 base references published |
 | BTP€i | HICPxT EA | 3m | daily linear (1st), (d-1)/gg | T6→R5 | T6→R5 | yes (CI < 1) | pre-revision index | VERIFIED; coupon floor UNVERIFIED (not used); switch to 2025=100 on **1 Mar 2026** |
 | DBR€i/OBL€i | HICPxT EA (unrevised) | 3m | daily linear (1st), (d-1)/D | T6→R5 | T6→R5 | yes | first publication | VERIFIED |
-| SPGB€i | HICPxT EA | 3m | daily linear (1st), (d-1)/dd | T6→R5 | T6→R5 | yes (CI < 1) | revisions ignored | VERIFIED; 2025 rebasing method UNVERIFIED |
+| SPGB€i | HICPxT EA | 3m | daily linear (1st), (d-1)/dd | T6→R5 | T6→R5 | yes (CI < 1) | revisions ignored | VERIFIED; switch to 2025=100 on **2 Mar 2026**; base-2005 period not computed |
 | US TIPS | CPI-U NSA | 3m | daily linear (1st), (t-1)/D | T6→R5 | T6→R5 | yes (par) | first publication (unrevised CPI) | VERIFIED; Oct 2025 = Treasury substitute 325.604 |
 | UK IL gilt, 3m | RPI | 3m | daily linear (1st), (t-1)/D | R5 half-up | R5 half-up | **no** | first publication (RPI never revised) | VERIFIED; ratio on the rounded reference (ADR-0011) |
 | UK IL gilt, 8m | RPI | 8m | none, monthly | UNVERIFIED | UNVERIFIED | UNVERIFIED | first publication (cash flows) | partly UNVERIFIED; no instrument (no ISIN in the files received) |
-| JGBi | JP CPI ex fresh food | 3m | daily linear (**10th**) | R3 | R5 | issued ≥ 2013 only | UNVERIFIED | mostly VERIFIED |
+| JGBi | JP CPI ex fresh food | 3m | daily linear (**10th**) | R3 | R5 | issued ≥ 2013 only | UNVERIFIED | VERIFIED except revised fixing; base references chained over CPI rebasings (ADR-0015); ids are MoF issue numbers (ADR-0016) |
 | ZC swap EUR HICPxT | HICPxT EA | UNVERIFIED | UNVERIFIED | rebasing: 10 dp (ISDA example), 5 dp (LCH/Eurex) | UNVERIFIED | n/a | UNVERIFIED | 2008 ISDA Definitions are paywalled |
 | ZC swap FRCPI | FR CPI ex tobacco | UNVERIFIED | UNVERIFIED | as above | UNVERIFIED | n/a | UNVERIFIED | same |
 | ZC swap US CPI | CPI-U NSA | UNVERIFIED | UNVERIFIED | 5 dp half-up (§1.13(a)(ii), quoted by ISDA) | 10 dp (§1.13(a)(iii)) | n/a | non-revised index | lag/interpolation UNVERIFIED |
@@ -168,7 +190,9 @@ arrêtés (`jo-oati-creations`). Formulas are images in the JO and were read vis
 | Missing fixing | IS = IPC(t-1) × (IPC(t-1)/IPC(t-13))^(1/12), if not published 15 days before payment | `boe-es-2036` 3.j | « ISt = IPCt-1*(IPCt-1/IPCt-13)1/12 » | VERIFIED |
 | Revised fixing | revisions ignored | `boe-es-2036` 3.h | « no podrán dar lugar a revisiones en los Índices de Referencia publicados » | VERIFIED |
 | Rebasing rule | transition without altering the ratio's evolution | `boe-es-2036` 3.k | « se efectuará de modo que no se altere la evolución normal del Coeficiente de Indexación. » | VERIFIED |
-| Rebasing 2015→2025 method | not found | tesoro.es | — | UNVERIFIED |
+| Rebasing 2015→2025 method | key = HICPxT Dec 2025 base 2025 / Dec 2025 base 2015; new Índice Base T6→R5, published per bond; coefficients up to 1 Mar 2026 unchanged, new base from 2 Mar 2026 | `tesoro-rebase-2025`; `tesoro-coef-b2025` | « El nuevo Índice Base [...] se truncará al sexto decimal y se redondeará al quinto decimal y se aplicará a los Coeficientes de Indexación que se calculen para el 2 de marzo de 2026 y fechas posteriores. » | VERIFIED; check: 124.04667 × 100.61 / 128.89 = 96.82935, the published Índice Base of the 1.15 % 2036 |
+| Ratio inputs | ratio of the T6→R5 reference index | `boe-es-2036` 3.g; `tesoro-coef-*` | « CId,m = Índice de Referencia d,m / Índice Base » | VERIFIED by the issuer's figures (ADR-0011): on 25,977 computable rows, the rounded reference reproduces all, the unrounded one fails 49 |
+| Golden coverage | 25,985 Tesoro coefficients exact (10 bonds; ISINs from the ECB eligible assets lists, matched on coupon and maturity); left out: 0.55 % 2019 and 0.30 % 2021 (no ISIN in the available ECB lists, 4,410 cells) and the base-2005 period (2,016 cells; HICPxT has no 2005=100 series here) | `tesoro-coef-*`; `ecb-eligible-assets` | — | — |
 
 ## US TIPS (TreasuryDirect)
 
@@ -234,13 +258,17 @@ arrêtés (`jo-oati-creations`). Formulas are images in the JO and were read vis
 | Coupon floor | none | `mof-jgbi` | « Deflation Floor has no effect on interests » | VERIFIED |
 | Pre-2016 coefficient rounding | 3 dp (seen only in a search summary) | — | — | UNVERIFIED |
 | Missing / revised fixing | not found | — | — | UNVERIFIED |
-| Rebasing 2020→2025 | chained by ratio of Ref Index on 10 Sep 2026; values already computed unchanged | `mof-coef`; `mof-notice-77` | « Ref Index and Indexation Coefficient before 10 th September 2026 which was already calculated based on old base CPI will not be modified » | VERIFIED |
+| Rebasing 2015→2020 and 2020→2025 | denominator = issue-month Ref in the old base × Ref of 10 Sep (June CPI) in the new base / in the old base, no intermediate rounding; new base from 11 Sep 2021 and 11 Sep 2026; values already computed unchanged | `mof-notice-77` art. 2; `mof-coef` | « Ref Index and Indexation Coefficient before 10 th September 2026 which was already calculated based on old base CPI will not be modified » | VERIFIED; rule `rescale_by_link_month` (ADR-0015); the art. 2 fraction is read from its layout and checked against all 11,192 coefficients of issues 22–31 |
+| Ratio inputs | ratio of the 3-dp reference index | `mof-coef`; MoF Ekeisuu files | « Ref Index for the n th day of the m th month / Ref Index for the 10 th day of the issue month » | VERIFIED by the issuer's figures (ADR-0011): 11,192 of 11,192 with the rounded reference, 9,352 with the unrounded one |
+| Fixings | 1-decimal official index; stored as the 3-decimal reference CSV value rounded half up | `statjp-cpi-results`; `statjp-zmi*` | « 公式の数値については、従来と同様、指数と変化率は小数第1位までの表章とします。 » | VERIFIED on the 45 months the MoF files cover (2023-05 to 2026-12); earlier months are a rounding of the reference series, not a read of the 1-decimal publication |
+| Golden coverage | 12,535 MoF values exact (1,343 Ref, 11,192 coefficients, issues 22–31, 2023-05-10 to 2027-01-10); left out: issues 17–21 (2,627 cells), not reproduced by the art. 2 chain (cause not established) | MoF Ekeisuu files | — | issue 26 (issued 9 Feb 2022) carries a base-2015 Reference CPI (101.1), whereas art. 2 puts issues after 11 Sep 2021 in base 2020; the published coefficients follow the 2015 reading |
 | Official status of MoF files | indicative only | `mof-coef` | « These figures are offered for your information only. » | VERIFIED |
 
-## Zero-coupon inflation swaps
+## Zero-coupon inflation swaps (not shipped in v1, ADR-0014)
 
 The 2008 ISDA Inflation Derivatives Definitions are paywalled, so **lag and interpolation are
-`UNVERIFIED` for all four swap conventions**. Public ISDA notes give only the following:
+`UNVERIFIED` for all four swap conventions**, and v1 ships no swap convention file. The public
+ISDA notes below are kept as research for a later version:
 
 | Field | Value | Source | Extract | Status |
 |---|---|---|---|---|
