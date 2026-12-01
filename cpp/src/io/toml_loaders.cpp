@@ -238,9 +238,11 @@ Expected<RebasingRule> field_rebasing(const RawField& r, std::string_view origin
             rule.switches.push_back(BaseSwitch{BaseId(from), BaseId(to), d});
         }
     }
-    if (method == "published_base_index" && rule.switches.empty()) {
-        // Allowed: a single-base instrument set; the base comes from the instrument.
+    if (method == "none" && !rule.switches.empty()) {
+        return make_error(data_error(origin, key + ".switches", "switches not allowed when the rebasing rule is 'none'"));
     }
+    // published_base_index with no switches is allowed: a single-base instrument set; the base comes
+    // from the instrument.
     return rule;
 }
 

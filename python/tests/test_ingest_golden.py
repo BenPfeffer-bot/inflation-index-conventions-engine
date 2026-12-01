@@ -238,6 +238,19 @@ def test_convention_coupon_floor_vocabulary(tmp_path):
     assert any("'zero' not in ['coupon_floor', 'none']" in e for e in errors)
 
 
+def test_rebasing_rule_none_forbids_switches(tmp_path):
+    old = '[rebasing_rule]\nvalue = "published_base_index"\nswitches'
+    errors = _conv_with(tmp_path, old, '[rebasing_rule]\nvalue = "none"\nswitches')
+    assert any("rebasing_rule" in e and "switches not allowed" in e for e in errors)
+    assert not any("not in ['none', 'published_base_index']" in e for e in errors)
+
+
+def test_rebasing_rule_published_base_index_needs_switches(tmp_path):
+    old = 'switches = [{ from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]\n'
+    errors = _conv_with(tmp_path, old, "")
+    assert any("switches must be a non-empty list" in e for e in errors)
+
+
 def test_instrument_keys_contract():
     base = {"id": "DE0001030559", "family": "DBR_EI", "dated_date": "2014-04-10",
             "maturity_date": "2030-04-15", "base_reference_index": []}

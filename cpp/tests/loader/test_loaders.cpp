@@ -217,6 +217,22 @@ TEST(LoaderConvention, UnknownKeyInsideSwitchIsDataFormat) {
     expect_data_error(parse_convention_toml(spec.to_toml(), "inline"), "rebasing_rule.switches[0].rounding");
 }
 
+TEST(LoaderConvention, RebasingNoneWithSwitchesIsDataFormat) {
+    ConvSpec spec;
+    spec.rebasing = "none";
+    spec.switches = R"([{ from_base = "B1", to_base = "B2", effective_from = "2026-03-02" }])";
+    expect_data_error(parse_convention_toml(spec.to_toml(), "inline"), "rebasing_rule.switches", "not allowed");
+}
+
+TEST(LoaderConvention, RebasingNoneWithoutSwitchesLoads) {
+    ConvSpec spec;
+    spec.rebasing = "none";
+    const auto c = io::parse_convention_toml(spec.to_toml(), "inline");
+    ASSERT_TRUE(c.has_value()) << c.error().what();
+    EXPECT_EQ(c->rebasing_rule.value.method, "none");
+    EXPECT_TRUE(c->rebasing_rule.value.switches.empty());
+}
+
 TEST(LoaderConvention, NonStringExtractIsDataFormat) {
     std::string toml = ConvSpec{}.to_toml();
     toml = replace(toml, R"(lag_months = { value = 3, source = "test-src", status = "VERIFIED" })",

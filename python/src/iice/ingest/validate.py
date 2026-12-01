@@ -54,7 +54,7 @@ VOCAB = {
     "ratio_inputs": {"rounded_ref", "raw_ref"},
     "deflation_floor": {"none", "principal_at_maturity"},
     "missing_fixing": {"error"},
-    "rebasing_rule": {"published_base_index"},
+    "rebasing_rule": {"published_base_index", "none"},
     "coupon_floor": {"none", "coupon_floor"},
 }
 ROUNDING_MODES = {"HalfUp", "HalfEven", "Truncate", "Up", "Down"}
@@ -247,7 +247,11 @@ def validate(data: Path) -> Report:
                 rep.err(where, "must be a non-negative integer")
             if name == "rebasing_rule":
                 sw = v.get("switches", [])
-                if not isinstance(sw, list) or not sw:
+                if v["value"] == "none":
+                    if "switches" in v:
+                        rep.err(where, "switches not allowed when the rebasing rule is 'none'")
+                    sw = []
+                elif not isinstance(sw, list) or not sw:
                     rep.err(where, "switches must be a non-empty list")
                     sw = []
                 dates = []
