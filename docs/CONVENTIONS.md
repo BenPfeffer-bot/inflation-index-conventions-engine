@@ -21,6 +21,12 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | Key | Document | URL |
 |---|---|---|
 | `cfr-356` | 31 CFR Part 356 (eCFR, as of 2026-11-25), §356.2, §356.30, App. B §I.B, App. D | https://www.ecfr.gov/current/title-31/subtitle-B/chapter-II/subchapter-A/part-356 |
+| `jo-oati-2039` | Arrêté du 6 juin 2023 (OATi 0,55 % 1er mars 2039), JO n° 0134 du 11 juin 2023, authenticated PDF | https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000047664410 |
+| `aft-oati-page` | AFT, « OATis key figures » | https://www.aft.gouv.fr/en/oatis-key-figures |
+| `aft-oati-coef` | AFT, OATi indexation coefficients up to 1 January 2027 | https://www.aft.gouv.fr/files/medias-aft/3_Dette/3.3_OATi/2026-11_coef_oati-janvier27.xls |
+| `aft-oati-histo` | AFT, OATi base-1998 coefficients, 25 July 1998 to 1 March 2016 | https://www.aft.gouv.fr/files/medias-aft/3_Dette/3.3_OATi/coef_oati_histo_1998_2016.xls |
+| `aft-oati-ipc` | AFT, long series of the CPI ex tobacco used for OATi | https://www.aft.gouv.fr/files/medias-aft/3_Dette/3.3_OATi/2026-11_IPC.xls |
+| `aft-oati-rebase-2026` | AFT press release, 18 February 2026, new reference year for the French CPI | https://www.aft.gouv.fr/en/publications/communiques-presse/18-february-2026-new-reference-year-french-consumer-price-index |
 | `td-cpi-2601` | TreasuryDirect, Ref CPI and Index Ratios for January 2026 | https://www.treasurydirect.gov/instit/annceresult/tipscpi/2025/CPI_20251218.pdf |
 | `treasury-tips-announcement-20261112` | Treasury Offering Announcement, 9-Year 8-Month TIPS (reopening), CUSIP 91282CRE3, 12 Nov 2026 | https://www.treasurydirect.gov/instit/annceresult/press/preanre/2026/A_20261112_4.pdf |
 | `fiscaldata-tips-summary` | Fiscal Data, TIPS and CPI Data, table `tips_cpi_data_summary` (dated date, Ref CPI on dated date) | https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/tips_cpi_data_summary |
@@ -55,7 +61,7 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | Family | Index | Lag | Interpolation (anchor) | Ref index rounding | Ratio rounding | Principal floor | Revised fixing | Status |
 |---|---|---|---|---|---|---|---|---|
 | OAT€i | HICPxT EA | 3m (m-3 → m-2) | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | first publication | VERIFIED; coupon floor UNVERIFIED (not used) |
-| OATi | FR CPI ex tobacco | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | **all UNVERIFIED** (aft.gouv.fr 403, no OATi decree read) |
+| OATi | FR CPI ex tobacco (France, final) | 3m | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | final index | VERIFIED; coupon floor UNVERIFIED (not used); no base-2015 base references published |
 | BTP€i | HICPxT EA | 3m | daily linear (1st), (d-1)/gg | T6→R5 | T6→R5 | yes (CI < 1) | pre-revision index | VERIFIED; coupon floor UNVERIFIED (not used); switch to 2025=100 on **1 Mar 2026** |
 | DBR€i/OBL€i | HICPxT EA (unrevised) | 3m | daily linear (1st), (d-1)/D | T6→R5 | T6→R5 | yes | first publication | VERIFIED |
 | SPGB€i | HICPxT EA | 3m | daily linear (1st), (d-1)/dd | T6→R5 | T6→R5 | yes (CI < 1) | revisions ignored | VERIFIED; 2025 rebasing method UNVERIFIED |
@@ -89,10 +95,25 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 
 ## OATi (France, INSEE CPI ex tobacco)
 
-All fields are `UNVERIFIED`: aft.gouv.fr returns 403 (Cloudflare) to automated clients, and no
-OATi creation decree has been read. OAT€i values must **not** be transposed without a source.
-To read: a recent OATi decree on Légifrance with its authenticated JO PDF, and AFT pages node/545
-and node/13670.
+Read in the authenticated JO PDF of the arrêté of 6 June 2023 creating the OATi 0.55% 1 March 2039
+(`jo-oati-2039`, JORFTEXT000047664410, art. 1 and 3 to 5); dated dates from 8 other creation
+arrêtés (`jo-oati-creations`). Formulas are images in the JO and were read visually.
+
+| Field | Value | Source | Extract | Status |
+|---|---|---|---|---|
+| Index | CPI ex tobacco, all households, France including overseas departments, final index | `jo-oati-2039` art. 3 | « l'IPC est l'indice définitif des prix à la consommation, hors tabac, pour l'ensemble des ménages, France entière (métropole et DOM) » | VERIFIED. INSEE series 011814056 (base 2025), 001763852 (2015), 000641194 (1998); the metropolitan series differs from the AFT figures on every discriminating month |
+| Lag | Ref on 1st of M = CPI of M-3 | `jo-oati-2039` art. 3 | « la référence quotidienne d'inflation applicable au premier jour d'un mois m est l'indice des prix à la consommation du mois m-3 » | VERIFIED |
+| Formula | IPC_m-3 + (nj−1)/NJ_m × (IPC_m-2 − IPC_m-3) | `jo-oati-2039` art. 3 | « NJm : nombre de jours du mois m ; nj : numéro du jour du mois » | VERIFIED (formula read from image) |
+| Ref index rounding | T6→R5 | `jo-oati-2039` art. 3 | « arrondie au plus près à cinq décimales, après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale » | VERIFIED |
+| Ratio rounding | T6→R5 | `jo-oati-2039` art. 4 | « arrondi à cinq décimales après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale » | VERIFIED |
+| Ratio inputs | rounded reference / base reference | `jo-oati-2039` art. 4 | « Référence d'inflation_date de règlement / Référence de base » | VERIFIED (ADR-0011: 24 discriminating rows out of 11,462, all rounded_ref) |
+| Principal floor | at least 1 € per 1 € of nominal at maturity | `jo-oati-2039` art. 1 | « et en tout état de cause, pour un montant au moins égal à 1 euro. » | VERIFIED |
+| Coupon floor | none stated | `jo-oati-2039` art. 1 | coupon « appliqué au nominal multiplié par le coefficient d'indexation » | UNVERIFIED (silence of the text; not used in computations) |
+| Fixing | final index; provisional index or 12-month trend as substitute | `jo-oati-2039` art. 3 | « indice définitif » | VERIFIED (`fixing_policy = Final`; substitutes are not computed, ADR-0007) |
+| Rebasing rule | key = December CPI new base / December CPI old base | `jo-oati-2039` art. 5 | « la transition entre 2 mois dont les indices sont calculés sur des bases différentes s'effectue sur l'indice des prix à la consommation du mois de décembre de la dernière année commune de publication calculé selon les deux bases » | VERIFIED |
+| Switch 2015→2025 | 2 Mar 2026, key 99.95/119.76 | `aft-oati-rebase-2026` | « Price references on base 2025 are used from the coefficients of 2 March 2026 onwards. » | VERIFIED |
+| Switch 1998→2015 | 2 Mar 2016, key 100.04/126.03 (December 2015 in both bases, `aft-oati-ipc`) | `jo-oati-2039` art. 5; `aft-oati-histo` | historical file « since 25 July 1998 to 01 March 2016 » | VERIFIED rule; the AFT notice of 2016 is no longer online, the date comes from the AFT files |
+| Base references | published in base 1998 (historical file) and base 2025 (current file); **not in base 2015** | `aft-oati-histo`, `aft-oati-coef` | — | the engine refuses to compute OATi in base 2015 (2016-03-02 to 2026-03-01) |
 
 ## BTP€i (Italy, MEF)
 

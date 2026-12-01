@@ -1,0 +1,98 @@
+# French OATi (OATs indexed on the French consumer price index excluding tobacco), Agence France
+# Trésor. Schema: SPEC §4.4. Each field: { value, source, status }, plus `extract` (verbatim from
+# the source) and `note` (free text). Main source: jo-oati-2039, the authenticated JO extract of
+# the arrêté du 6 juin 2023 (OATi 0,55 % 1er mars 2039), formulas read visually from the PDF page
+# images. The other creation arrêtés read on Légifrance use the same IPC definition (see
+# data/sources/oati.toml, jo-oati-creations). No value is taken from the OAT€i texts.
+id = "OATI"
+kind = "bond"
+
+[index]
+value = "FRCPI_XT"
+source = "jo-oati-2039"
+status = "VERIFIED"
+extract = "où l'IPC est l'indice définitif des prix à la consommation, hors tabac, pour l'ensemble des ménages, France entière (métropole et DOM), calculé et publié mensuellement par l'INSEE."
+
+[lag_months]
+value = 3
+source = "jo-oati-2039"
+status = "VERIFIED"
+extract = "la référence quotidienne d'inflation applicable au premier jour d'un mois m est l'indice des prix à la consommation du mois m-3 ;"
+
+[interpolation]
+value = "daily_linear"
+source = "jo-oati-2039"
+status = "VERIFIED"
+extract = "Référence_j = IPC_m-3 + (nj - 1)/NJ_m * (IPC_m-2 - IPC_m-3)"
+note = "Formula printed as an image in the JO (art. 3), read visually from the authenticated PDF: the numerator is nj - 1. Text: « la référence d'inflation pour un autre jour du mois m est calculée par interpolation linéaire entre l'IPC du mois m-3 et l'IPC du mois m-2 par application de la formule suivante »."
+
+[anchor_day]
+value = 1
+source = "jo-oati-2039"
+status = "VERIFIED"
+extract = "la référence quotidienne d'inflation applicable au premier jour d'un mois m est l'indice des prix à la consommation du mois m-3 ;"
+
+[interpolation_daycount]
+value = "actual_days_between_anchors"
+source = "jo-oati-2039"
+status = "VERIFIED"
+extract = "Avec : NJm : nombre de jours du mois m ; nj : numéro du jour du mois"
+note = "Legend of the art. 3 formula image, read visually."
+
+[ref_index_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "jo-oati-2039"
+status = "VERIFIED"
+extract = "La référence quotidienne d'inflation ainsi définie est arrondie au plus près à cinq décimales, après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale."
+note = "Tie mode of « au plus près » not defined: HalfUp per SPEC §13 Q5, checked by the golden tests."
+
+[index_ratio_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "jo-oati-2039"
+status = "VERIFIED"
+extract = "Le coefficient d'indexation ainsi défini est arrondi à cinq décimales après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale."
+note = "The text says « arrondi » without « au plus près »; nearest with ties up (HalfUp) is the reading that the issuer's figures confirm: all 21,118 published coefficients of aft-oati-coef (from 2026-03-02) and aft-oati-histo equal T6->R5 HalfUp(published reference / référence de base), every bond included."
+
+[ratio_inputs]
+value = "rounded_ref"
+source = "jo-oati-2039"
+status = "VERIFIED"
+extract = "CI = Coefficient d'indexation_date de règlement = Référence d'inflation_date de règlement / Référence de base"
+note = "Formula printed as an image (art. 4), read visually; the numerator is the « référence d'inflation », which art. 3 defines as the rounded value (« La référence quotidienne d'inflation ainsi définie est arrondie [...] »). Settled by the issuer's figures (ADR-0011): of the 11,470 golden coefficients of data/golden/aft-oati, 11,462 are computable from FRCPI_XT fixings and all match rounded_ref; on the 24 rows where the readings differ, raw_ref is wrong every time. Reproduce: python -m iice.golden.aft_oati ratio-inputs"
+
+[deflation_floor]
+value = "principal_at_maturity"
+source = "jo-oati-2039"
+status = "VERIFIED"
+extract = "Elles sont remboursées le 1er mars 2039 par application au nominal du coefficient d'indexation (CI) tel que défini à l'article 4, calculé le 1er mars 2039, et en tout état de cause, pour un montant au moins égal à 1 euro."
+
+[coupon_floor]
+value = "none"
+source = "jo-oati-2039"
+status = "UNVERIFIED"
+extract = "L'OAT détache un coupon fixe de 0,55 % appliqué au nominal multiplié par le coefficient d'indexation et calculé à la date de détachement."
+note = "No coupon floor is stated; inferred from the silence of the text (the floor of art. 1 applies to the redemption only)."
+
+[fixing_policy]
+value = "Final"
+source = "jo-oati-2039"
+status = "VERIFIED"
+extract = "où l'IPC est l'indice définitif des prix à la consommation, hors tabac, pour l'ensemble des ménages, France entière (métropole et DOM), calculé et publié mensuellement par l'INSEE."
+note = "The contract names the « indice définitif » (final index), not the first publication. When the final index of a month is not published by the end of the following month, art. 3 uses a substitute (see missing_fixing)."
+
+[rebasing_rule]
+value = "published_base_index"
+switches = [
+  { from_base = "1998=100", to_base = "2015=100", effective_from = "2016-03-02" },
+  { from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" },
+]
+source = "aft-oati-rebase-2026"
+status = "VERIFIED"
+extract = "The linking will be carried out using the CPI for December 2025, which corresponds to the daily inflation reference of 1 March 2026. Consequently, coefficients calculated using previous bases (up to the coefficients of 1 March 2026) remain unchanged. Price references on base 2025 are used from the coefficients of 2 March 2026 onwards."
+note = "General rule, jo-oati-2039 art. 5: « la transition entre 2 mois dont les indices sont calculés sur des bases différentes s'effectue sur l'indice des prix à la consommation du mois de décembre de la dernière année commune de publication calculé selon les deux bases », key = IPC(December, new base) / IPC(December, old base), « Indice nouvelle base date t = Indice ancienne base date t * clé » (image, read visually). Switch 1998 -> 2015: no text gives the date; it follows from art. 5 (December 2015 = reference of 1 March 2016) and from aft-oati-page, whose link text bounds the base-1998 coefficients: « Historical data - Base 1998 indexation coefficients since 25 July 1998 to 01 March 2016 »; aft-oati-histo ends on 2016-03-01. The référence de base is published per bond in base 1998 (aft-oati-histo row 8) and base 2025 (aft-oati-coef row 8) and carried by data/instruments/FR*.toml; the base-2015 one is not published, so base-2015 computations fail explicitly."
+
+[missing_fixing]
+value = "error"
+source = "project-policy"
+status = "VERIFIED"
+note = "Issuer substitute exists (jo-oati-2039 art. 3: « si l'indice provisoire a déjà été publié, il sera automatiquement retenu comme indice de substitution » ; otherwise, image read visually: « IPC de substitution_m = IPC_m-1 × (IPC_m-1 / IPC_m-13)^(1/12) », triggered when « l'indice définitif d'un mois n'est pas publié à la fin du mois suivant »). ADR-0007: substitutes are data, never computed automatically."
