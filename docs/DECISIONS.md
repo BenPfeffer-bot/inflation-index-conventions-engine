@@ -118,3 +118,14 @@ Treasury publishes TIPS data by CUSIP only (Fiscal Data `tips_cpi_data_summary` 
 Decision: a TIPS instrument id is `US` + CUSIP + the ISO 6166 check digit, computed by the
 Treasury ingester and tested against every ISIN already in `data/instruments`. The CUSIP is kept
 in the instrument `name`, and the golden rows use the ISIN.
+
+## ADR-0013 — An intermediate base may have no published base references
+Status: Accepted (2026-12-01).
+Context: the OATi went through two rebasings (1998→2015 on 2 March 2016, 2015→2025 on 2 March
+2026). The AFT publishes base references in base 1998 (historical file) and in base 2025 (current
+file), but not in base 2015. Rebuilding them from a key would be an engine-made figure, not a
+published one.
+Decision: an instrument stores only the base references its issuer published. The data checks
+require a base reference in the latest base of the convention for every instrument alive after the
+last switch, but not in intermediate bases. For a date in a base without a published base
+reference, the engine returns `RebasingRuleMissing` (for the OATi: 2 March 2016 to 1 March 2026).

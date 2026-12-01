@@ -104,9 +104,14 @@ TEST(DataIntegrity, BaseSwitchesAreConsistent) {
     for (const auto& [cid, c] : data().conventions.all()) {
         const IndexDefinition* def = data().indices.find(c.index.value);
         ASSERT_NE(def, nullptr);
-        for (const auto& sw : c.rebasing_rule.value.switches) {
+        const auto& switches = c.rebasing_rule.value.switches;
+        for (std::size_t i = 0; i < switches.size(); ++i) {
+            const auto& sw = switches[i];
             EXPECT_NE(def->find_rebasing(sw.from_base, sw.to_base), nullptr)
                 << cid << ": switch " << sw.from_base.str() << " -> " << sw.to_base.str() << " has no index rebasing";
+            // Only the latest base is required: an issuer may not publish base references in an
+            // intermediate base (AFT, OATi base 2015), and the engine then refuses to compute in it.
+            if (i + 1 != switches.size()) continue;
             for (const auto& [iid, ins] : data().instruments.all()) {
                 if (ins.family != c.id || ins.maturity_date < sw.effective_from) continue;
                 EXPECT_NE(ins.base_reference(sw.to_base), nullptr)
