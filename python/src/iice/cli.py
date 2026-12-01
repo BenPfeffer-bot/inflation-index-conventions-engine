@@ -1,0 +1,258 @@
+"""Command line interface: ``iice explain | verify-golden | fetch``.
+
+::
+
+    iice explain DE0001030559 2026-03-15 [--quantity ref_index|index_ratio] [--data DIR]
+    iice verify-golden [ISSUER] [--data DIR]
+    iice fetch eurostat|insee|bls|ons [--data DIR]
+
+Exit codes: 0 success, 1 error (typed engine error, golden mismatch, failed
+update), 2 usage error (unknown issuer or source, bad arguments).
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import importlib
+import sys
+from pathlib import Path
+from typing import Callable, Optional, Sequence
+
+import iice
+
+SHOWN_MISMATCHES = 3
+
+
+# ---- shared ---------------------------------------------------------------------
+
+
+def _error_line(e: iice.Error) -> str:
+    return f"error: {e}"
+
+
+def _engine(data: Optional[str]) -> iice.Engine:
+    return iice.Engine.from_data_dir(data)
+
+
+def _data_root(data: Optional[str]) -> Path:
+    return Path(data) if data else Path(iice._default_data_dir())
+
+
+# ---- explain --------------------------------------------------------------------
+
+
+def cmd_explain(args: argparse.Namespace) -> int:
+    try:
+        eng = _engine(args.data)
+        compute = eng.reference_index if args.quantity == "ref_index" else eng.index_ratio
+        result = compute(args.instrument, args.date, trace=True, allow_unverified=args.allow_unverified)
+    except iice.Error as e:
+        print(_error_line(e), file=sys.stderr)
+        return 1
+    print(f"{args.quantity} = {result.value}")
+    print(result.explain())
+    return 0
+
+
+# ---- verify-golden --------------------------------------------------------------
+
+
+def _golden_files(golden: Path, issuer: Optional[str]) -> list[Path]:
+    files = sorted(p for p in golden.rglob("*.csv") if p.name != "manifest.csv")
+    if issuer:
+        files = [p for p in files if p.relative_to(golden).parts[0].lower() == issuer.lower()]
+    return files
+
+
+def _compute(eng: iice.Engine, row: dict[str, str], allow: bool, trace: bool = False) -> iice.Result:
+    kwargs = dict(allow_unverified=allow, trace=trace, base=row["base"] or None)
+    if row["quantity"] == "ref_index":
+        return eng.reference_index(row["instrument_id"], row["date"], **kwargs)
+    return eng.index_ratio(row["instrument_id"], row["date"], **kwargs)
+
+
+def cmd_verify_golden(args: argparse.Namespace) -> int:
+    """Replay data/golden/**/*.csv; same rules as cpp/tests/golden/test_golden.cpp.
+
+    A row is compared as a string. allow_unverified is passed only for rows whose
+    computation reads an UNVERIFIED convention field. Any difference, or an empty
+    selection, is a failure.
+    """
+    try:
+        root = _data_root(args.data)
+        golden = root / "golden"
+        if args.issuer and not (golden / args.issuer).is_dir():
+            known = sorted(p.name for p in golden.iterdir() if p.is_dir()) if golden.is_dir() else []
+            match = [k for k in known if k.lower() == args.issuer.lower()]
+            if not match:
+                print(f"error: unknown issuer {args.issuer!r} (golden directories: {', '.join(known) or 'none'})",
+                      file=sys.stderr)
+                return 2
+        files = _golden_files(golden, args.issuer)
+        if not files:
+            print(f"error: no golden CSV under {golden}" + (f" for issuer {args.issuer}" if args.issuer else ""),
+                  file=sys.stderr)
+            return 1
+        eng = _engine(str(root))
+    except iice.Error as e:
+        print(_error_line(e), file=sys.stderr)
+        return 1
+
+    total = matched = 0
+    unverified: set[str] = set()
+    shown = 0
+    for path in files:
+        with path.open(newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        file_ok = 0
+        for line, row in enumerate(rows, start=2):
+            total += 1
+            try:
+                family = eng.instrument_family(row["instrument_id"])
+                fields = eng.unverified_fields(family, row["quantity"])
+            except iice.Error:
+                family, fields = "", []
+            unverified.update(f"{family}.{f}" for f in fields)
+            allow = bool(fields)
+            try:
+                got = str(_compute(eng, row, allow).value)
+            except iice.Error as e:
+                got = f"<{e}>"
+            if got == row["expected"]:
+                matched += 1
+                file_ok += 1
+            elif shown < SHOWN_MISMATCHES:
+                shown += 1
+                try:
+                    trace = _compute(eng, row, allow, trace=True).explain()
+                except iice.Error as e:
+                    trace = str(e)
+                print(f"MISMATCH {path.name}:{line}  {row['instrument_id']} {row['date']} {row['quantity']}"
+                      f" base {row['base'] or '-'}  expected {row['expected']}  got {got}\n{trace}\n")
+        print(f"golden {path.name}: {file_ok}/{len(rows)} rows match")
+
+    print("UNVERIFIED fields used (allow_unverified): " + (", ".join(sorted(unverified)) or "none"))
+    print(f"golden total: {matched}/{total} rows match")
+    if total == 0:
+        print("error: golden files contain no rows", file=sys.stderr)
+        return 1
+    if matched != total:
+        print(f"error: {total - matched} golden rows differ", file=sys.stderr)
+        return 1
+    return 0
+
+
+# ---- fetch ----------------------------------------------------------------------
+
+
+def _run_ingest(module: str, argv: list[str]) -> int:
+    """Run ``python -m iice.ingest.<module>`` in process (the modules' own ``main``)."""
+    mod = importlib.import_module(f"iice.ingest.{module}")
+    return int(mod.main(argv) or 0)
+
+
+def _plan_eurostat(d: Path, _a: argparse.Namespace) -> list[list[str]]:
+    return [["--out", str(d / "fixings"), "--raw", str(d / "raw" / "eurostat"),
+             "--golden", str(d / "golden" / "finanzagentur")]]
+
+
+def _plan_insee(d: Path, _a: argparse.Namespace) -> list[list[str]]:
+    raw = ["--raw", str(d / "raw" / "insee")]
+    return [["fetch", *raw],
+            ["build", *raw, "--aft", str(d / "raw" / "aft-oati" / "2026-11_IPC.xls"),
+             "--out", str(d / "fixings" / "FRCPI_XT.csv")]]
+
+
+def _plan_bls(d: Path, _a: argparse.Namespace) -> list[list[str]]:
+    paths = ["--raw", str(d / "raw" / "bls"), "--attest-raw", str(d / "raw" / "treasury-attest")]
+    return [["fetch", *paths], ["attest", *paths],
+            ["build", *paths, "--out", str(d / "fixings" / "USCPI_U_NSA.csv")]]
+
+
+def _plan_ons(d: Path, a: argparse.Namespace) -> list[list[str]]:
+    from iice.ingest import ons
+
+    keys = [a.series] if a.series else sorted(ons.SERIES)
+    plan: list[list[str]] = []
+    for k in keys:
+        plan += [["fetch", "--series", k, "--data", str(d)], ["build", "--series", k, "--data", str(d)]]
+    return plan
+
+
+# source -> (module, plan builder). Sources without an update function are not listed.
+FETCH_SOURCES: dict[str, tuple[str, Callable[[Path, argparse.Namespace], list[list[str]]]]] = {
+    "eurostat": ("eurostat", _plan_eurostat),
+    "insee": ("insee", _plan_insee),
+    "bls": ("bls", _plan_bls),
+    "ons": ("ons", _plan_ons),
+}
+
+
+def cmd_fetch(args: argparse.Namespace) -> int:
+    source = args.source.lower()
+    if source not in FETCH_SOURCES:
+        print(f"error: no update function for source {args.source!r}; available: {', '.join(sorted(FETCH_SOURCES))}. "
+              "Other sources (AFT, DMO, MEF, Finanzagentur, Treasury golden files) are loaded from manually "
+              "downloaded files, see docs/.", file=sys.stderr)
+        return 2
+    module, plan = FETCH_SOURCES[source]
+    if args.data:
+        root = Path(args.data)
+    else:
+        from iice.ingest.common import repo_root
+
+        root = repo_root() / "data"
+    try:
+        steps = plan(root, args)
+        for step in steps:
+            print(f"+ iice.ingest.{module} {' '.join(step)}", flush=True)
+            code = _run_ingest(module, step)
+            if code != 0:
+                print(f"error: iice.ingest.{module} {' '.join(step[:1])} exited with {code}", file=sys.stderr)
+                return code
+    except SystemExit as e:  # argparse inside an ingest module
+        return int(e.code) if isinstance(e.code, int) and e.code else 1
+    except (OSError, ValueError, ImportError) as e:
+        print(f"error: {source}: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+# ---- entry point ----------------------------------------------------------------
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="iice", description="Inflation index conventions engine")
+    p.add_argument("--version", action="version", version=f"iice {iice.__version__}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    e = sub.add_parser("explain", help="print a value and its audit trace")
+    e.add_argument("instrument", help="instrument id (ISIN), e.g. DE0001030559")
+    e.add_argument("date", help="date, YYYY-MM-DD")
+    e.add_argument("--quantity", choices=["ref_index", "index_ratio"], default="index_ratio")
+    e.add_argument("--allow-unverified", action="store_true", help="accept UNVERIFIED convention fields")
+    e.add_argument("--data", default=None, help="data directory (default: IICE_DATA_DIR, working copy, bundled)")
+    e.set_defaults(func=cmd_explain)
+
+    g = sub.add_parser("verify-golden", help="replay the golden rows and count exact matches per file")
+    g.add_argument("issuer", nargs="?", default=None, help="golden sub-directory, e.g. dmo (default: all)")
+    g.add_argument("--data", default=None, help="data directory")
+    g.set_defaults(func=cmd_verify_golden)
+
+    f = sub.add_parser("fetch", help="update the fixings of a source with its ingest module")
+    f.add_argument("source", help="eurostat, insee, bls or ons")
+    f.add_argument("--series", default=None, help="ons only: one series (default: all)")
+    f.add_argument("--data", default=None, help="data directory to read raw files from and write fixings to "
+                   "(default: data/ of the working copy)")
+    f.set_defaults(func=cmd_fetch)
+    return p
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

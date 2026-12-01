@@ -20,6 +20,9 @@ classifiers = [
   "Topic :: Office/Business :: Financial",
 ]
 
+[project.scripts]
+iice = "iice.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest>=7"]
 ingest = ["openpyxl>=3.1", "xlrd>=2", "pypdf>=4", "tomli>=2; python_version < '3.11'"]

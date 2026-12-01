@@ -72,16 +72,30 @@ def _is_data_dir(path: Path) -> bool:
     return (path / "conventions").is_dir() and (path / "instruments").is_dir()
 
 
-def _default_data_dir() -> str:
+def _is_checkout(package_dir: Path) -> bool:
+    """True when the package is imported from a source checkout (editable install)."""
+    root = package_dir.parents[2]
+    return package_dir.parent.name == "src" and (root / "pyproject.toml").is_file() and _is_data_dir(root / "data")
+
+
+def _default_data_dir(package_dir: Path | None = None) -> str:
     """Data directory used by ``Engine.from_data_dir()`` without a path.
 
-    Order: the ``IICE_DATA_DIR`` environment variable, the data bundled in the
-    installed package, then the ``data/`` directory of a source checkout.
+    Order:
+
+    1. the ``IICE_DATA_DIR`` environment variable;
+    2. editable install (the package is imported from a source checkout): the
+       ``data/`` directory of the working copy, so edits to the data are seen
+       without reinstalling;
+    3. otherwise the data bundled in the installed package.
     """
     env = os.environ.get("IICE_DATA_DIR")
     if env:
         return env
-    here = Path(__file__).resolve().parent
+    here = (package_dir or Path(__file__)).resolve()
+    here = here if package_dir else here.parent
+    if _is_checkout(here):
+        return str(here.parents[2] / "data")
     candidates = [here / "data"]
     try:
         from importlib.resources import files
@@ -89,7 +103,6 @@ def _default_data_dir() -> str:
         candidates.append(Path(str(files(__name__) / "data")))
     except (ImportError, TypeError):  # pragma: no cover - exotic loaders
         pass
-    candidates.append(here.parents[2] / "data")  # python/src/iice -> repository root
     for c in candidates:
         if _is_data_dir(c):
             return str(c)
