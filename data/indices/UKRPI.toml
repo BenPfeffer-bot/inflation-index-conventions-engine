@@ -1,0 +1,20 @@
+# Retail Prices Index, all items, United Kingdom (ONS). Schema: SPEC §4.2.
+# Sources: ons-rpi-chaw (series CHAW, dataset MM23, title « RPI All Items Index: Jan 1987=100 »,
+# unit « Index, base year = 100 »; values as published, 1 decimal); ons-rpi-revisions (« Once
+# published, the Retail Prices Index (RPI) is never revised because of user expectations and
+# because it is widely used for indexation. »: the current ONS values are the first publications).
+# The series starts in January 1987; earlier months (base January 1974) are not ingested.
+# in_flash is left out: the ONS publishes no flash estimate of the RPI.
+# Independent attestation (python -m iice.ingest.ons attest): the DMO reference RPI on the 1st of M (report
+# D10C, source dmo-d10c) equals the ONS value of M-3 for 256 months, 2005-07..2026-10; report D4O (dmo-d4o)
+# gives January 2026 = 406.4.
+id = "UKRPI"
+name = "RPI All Items Index: Jan 1987=100 (ONS)"
+publisher = "ONS"
+series = { dataset = "ONS MM23", key = "CHAW" }
+published_decimals = 1
+current_base = "1987-01=100"
+
+[[bases]]
+id = "1987-01=100"
+series_key = "CHAW"

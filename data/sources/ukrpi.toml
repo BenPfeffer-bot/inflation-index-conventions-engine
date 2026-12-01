@@ -1,0 +1,25 @@
+# Bibliography of the UK RPI (UKRPI): source key -> document, URL, section, retrieved_on. Keys must
+# not repeat a key of data/sources.toml or another family file. ons.gov.uk served the CSV
+# generator and the policy page to a plain HTTP client (HTTP 200) on 2026-12-01.
+# dmo-d4o is added when the DMO export is on disk (data/raw/dmo/).
+
+[ons-rpi-chaw]
+document = "Office for National Statistics, time series CHAW « RPI All Items Index: Jan 1987=100 » (dataset MM23, unit « Index, base year = 100 »), CSV"
+url = "https://www.ons.gov.uk/generator?format=csv&uri=/economy/inflationandpriceindices/timeseries/chaw/mm23"
+section = "header rows « \"Title\",\"RPI All Items Index: Jan 1987=100\" », « \"CDID\",\"CHAW\" », « \"Source dataset ID\",\"MM23\" »; monthly rows « \"YYYY MON\",\"value\" » from « \"1987 JAN\",\"100.0\" » to « \"2026 OCT\",\"424.5\" » (release date 18-11-2026, next release 16 December 2026)"
+retrieved_on = "2026-12-01"
+note = "Raw file data/raw/ons/chaw_mm23.csv, sha256 4df04c33271b81da8b7271ccbd063cddce7a0148cf5fdea17d5692ee9c540340 (iice.ingest.ons fetch). 478 months. JSON form: https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/chaw/mm23/data. Rounding: ONS QMI for CPI, CPIH and RPI, §6: « the published indices, which are rounded to one decimal place. »"
+
+[ons-rpi-revisions]
+document = "Office for National Statistics, Revisions and correction of errors policies for consumer price inflation statistics (December 2025)"
+url = "https://www.ons.gov.uk/economy/inflationandpriceindices/articles/revisionsandcorrectionoferrorspoliciesforconsumerpriceinflationstatistics/december2025"
+section = "RPI Revisions Policy: « Once published, the Retail Prices Index (RPI) is never revised because of user expectations and because it is widely used for indexation. »"
+retrieved_on = "2026-12-01"
+note = "Hence the current ONS values are the first publications (ADR-0010); a difference with an independent publication (DMO D4O) is an anomaly to report, not a revision."
+
+[dmo-d4o]
+document = "UK Debt Management Office, report D4O « RPI Data » (gilt market, RPI data from January 2026 to January 2026, data date 01-Dec-2026), XLS"
+url = "https://www.dmo.gov.uk/data/ExportReport?reportCode=D4O"
+section = "header row « Month », « RPI (Jan 1974=100) », « RPI (Jan 1987=100) », « Date Published »; row January 2026: 1603.2480, 406.4, published 18 February 2026; note 2: « The conversion factor between the two RPI series presented in this report is 3.945. »; note 3: « While the DMO does its utmost to ensure the accuracy of the data that appear on this page, the DMO is not the originator of RPI data. For definitive information on the RPI you should refer to the ONS. »"
+retrieved_on = "2026-12-01"
+note = "File saved by hand (dmo.gov.uk refuses automated clients), data/raw/dmo/20261201 - RPI Data.xls, sha256 in data/raw/dmo/SHA256SUMS. Attests January 2026 only (406.4 = ONS CHAW). The month-by-month attestation 2005-07..2026-10 uses the reference RPI of report D10C (key dmo-d10c, data/sources/gilts.toml) with `python -m iice.ingest.ons attest`."
