@@ -1,0 +1,2 @@
+issuer,instrument_id,date,quantity,expected,base,source_key
+DMO,GB00BNNGP551,2026-07-02,index_ratio,1.41153,1987-01=100,dmo-prosp-2031

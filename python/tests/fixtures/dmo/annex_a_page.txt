@@ -1,0 +1,47 @@
+  
+  
+30 
+ 
+ 
+Annex A 
+Index-linked Stocks – showing Base RPI 
+ Maturity Date Date of First Issue Base RPI 
+0⅛% Index-linked Treasury Gilt 2026 22 March 2026 16 July 2015 258.24194 
+1¼% Index-linked Treasury Gilt 2027 22 November 2027 26 April 2006 194.06667 
+0⅛% Index-linked Treasury Gilt 2028 10 August 2028 21 June 2018 279.23333 
+0⅛% Index-linked Treasury Gilt 2029 22 March 2029 23 November 2011 237.42000 
+4⅛% Index-linked Treasury Stock 2030  22 July 2030 12 June 1992 135.10000 
+0⅛% Index-linked Treasury Gilt 2031 10 August 2031 28 January 2021 293.60323 
+1¼% Index-linked Treasury Gilt 2032 22 November 2032 29 October 2008 217.13226 
+0¾% Index-linked Treasury Gilt 2033 22 November 2033 28 June 2023 372.24000 
+0¾% Index-linked Treasury Gilt 2034 22 March 2034 25 May 2011 232.22903 
+2% Index-linked Treasury Stock 2035  26 January 2035 11 July 2002 173.60000 
+1⅛% Index-linked Treasury Gilt 2035 22 September 2035 29 January 2025 390.88065 
+0⅛% Index-linked Treasury Gilt 2036 22 November 2036 11 March 2016 260.01935 
+1⅛% Index-linked Treasury Gilt 2037 22 November 2037 21 February 2007 202.24286 
+1¾% Index-linked Treasury Gilt 2038 22 September 2038 11 June 2025 397.60000 
+0⅛% Index-linked Treasury Gilt 2039 22 March 2039 26 May 2021 296.72581 
+0⅝% Index-linked Treasury Gilt 2040 22 March 2040 28 January 2010 216.52258 
+0⅛% Index-linked Treasury Gilt 2041 10 August 2041 12 July 2018 280.05484 
+0⅝% Index-linked Treasury Gilt 2042 22 November 2042 24 July 2009 212.46452 
+0⅛% Index-linked Treasury Gilt 2044 22 March 2044 25 July 2012 242.42258 
+0⅝% Index-linked Treasury Gilt 2045 22 March 2045 27 April 2023 363.94000 
+0⅛% Index-linked Treasury Gilt 2046 22 March 2046 24 June 2015 257.79000 
+0¾% Index-linked Treasury Gilt 2047 22 November 2047 21 November 2007 207.76667 
+0⅛% Index-linked Treasury Gilt 2048 10 August 2048 8 November 2017 274.79333 
+1⅞% Index-linked Treasury Gilt 2049 22 September 2049 12 March 2025 391.95806 
+0½% Index-linked Treasury Gilt 2050 22 March 2050 25 September 2009 213.40000 
+0⅛% Index-linked Treasury Gilt 2051 22 March 2051 10 February 2021 294.11071 
+0¼% Index-linked Treasury Gilt 2052 22 March 2052 26 September 2012 242.05000 
+1¼% Index-linked Treasury Gilt 2054 22 November 2054 14 March 2024 378.58065 
+1¼% Index-linked Treasury Gilt 2055 22 November 2055 23 September 2005 192.20000 
+0⅛% Index-linked Treasury Gilt 2056 22 November 2056 30 November 2016 264.88333 
+0⅛% Index-linked Treasury Gilt 2058 22 March 2058 30 July 2014 255.88710 
+0⅜% Index-linked Treasury Gilt 2062 22 March 2062 26 October 2011 235.82903 
+0⅛% Index-linked Treasury Gilt 2065 22 November 2065 24 February 2016 260.43448 
+0⅛% Index-linked Treasury Gilt 2068 22 March 2068 25 September 2013 249.70000 
+0⅛% Index-linked Treasury Gilt 2073 22 March 2073 24 November 2021 308.32000 
+(Correct at date of publication) 
+ *   Base RPI: January 1974 = 100 (all others use January 1987 = 100). 
+An up-to-date list of Index-linked Stocks and their respective Base RPIs can be found on the DMO website at 
+www.dmo.gov.uk. 

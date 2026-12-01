@@ -1,0 +1,98 @@
+# UK index-linked Treasury Gilts first issued from September 2005, 3-month indexation lag, UK Debt
+# Management Office. Schema: SPEC §4.4. Each field: { value, source, status }, plus `extract`
+# (verbatim from the source, read in the local PDF) and `note` (free text). Main source: dmo-im-2026
+# (Information Memorandum of 10 March 2026, §26-36), cross-read with dmo-formulae (Annex B) and the
+# auction prospectus dmo-prosp-2031. The equations are typeset as math glyphs that the PDF text
+# layer garbles: they are rebuilt from the printed definitions and the printed worked examples.
+id = "GILT_3M"
+kind = "bond"
+
+[index]
+value = "UKRPI"
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "The “Index” means the United Kingdom General Index of Retail Prices (RPI)"
+note = "§27. Same wording in dmo-prosp-2031 §3."
+
+[lag_months]
+value = 3
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "The Reference Index for the first calendar day of any calendar month shall be the Index figure for the calendar month falling three calendar months earlier."
+note = "§29; example of the text: « the Reference Index for 1 June corresponds to the Index figure for March »."
+
+[interpolation]
+value = "daily_linear"
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "The Reference Index for any other day in the month shall be calculated by linear interpolation between the Reference Index applicable to the first calendar day of the month in which the day falls and the Reference Index applicable to the first calendar day of the month immediately following."
+note = "§29. The equation of §30 (Ref Index Date = Ref Index M + ((T - 1) / D) x (Ref Index M+1 - Ref Index M)) is typeset as math glyphs and read as such; it is confirmed by the worked example of dmo-formulae Annex B p.25 (20 July 2001: 173.1 + 19/31 x (174.2 - 173.1) = 173.77419, « when rounded to the nearest 5th decimal place »), recomputed exactly, and by every one of the 151,172 published daily references of dmo-d10c, which equal this formula applied to the UKRPI fixings (python -m iice.golden.dmo ratio-inputs)."
+
+[anchor_day]
+value = 1
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "The Reference Index for the first calendar day of any calendar month shall be the Index figure for the calendar month falling three calendar months earlier."
+note = "§29: the first calendar day of the month carries the (unweighted) Index figure; the weight (T - 1) / D is 0 on that day."
+
+[interpolation_daycount]
+value = "actual_days_between_anchors"
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "D = The number of days in the calendar month in which the given date falls."
+note = "§30, with « T = The calendar day corresponding to the given date. »: weight = (T - 1) / D, T counted from the 1st, D the length of the month of the date (the span between two first-of-month anchors)."
+
+[ref_index_rounding]
+value = [{ decimals = 5, mode = "HalfUp" }]
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "Interpolated values for Ref Index Date should be rounded to the nearest 5th decimal place."
+note = "§29. Tie mode defined by dmo-formulae p.3: « ‘nearest rounding’ to, say, six decimal places means round the sixth decimal place up by one if the seventh decimal place is five or above, and then truncate at the sixth decimal place », i.e. ties up (HalfUp) for positive values. No truncation step precedes the rounding (unlike the French and Spanish texts). Confirmed by all 151,172 published references of dmo-d10c."
+
+[index_ratio_rounding]
+value = [{ decimals = 5, mode = "HalfUp" }]
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "The Index Ratio for a given date is defined as the ratio of the Reference Index (as described in paragraph 29 below) applicable to that date (“Ref Index Date”) divided by the Reference Index applicable to the first issue date of the Gilt (“Ref Index First Issue Date”), rounded to the nearest 5th decimal place."
+note = "§28; tie mode as for the reference index. Of the 151,172 published ratios of dmo-d10c, 151,129 equal R5(published reference / reference of the first issue date). The other 43 are the last days of the 5 matured gilts (from the day after the ex-dividend date to the day before redemption), where D10C repeats the ratio of the redemption date while the reference keeps moving; they are not golden rows (python -m iice.golden.dmo golden prints the count and --report lists them) and are not evidence about this convention."
+
+[ratio_inputs]
+value = "rounded_ref"
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "Interpolated values for Ref Index Date should be rounded to the nearest 5th decimal place."
+note = "§28 defines the ratio of « the Reference Index [...] applicable to that date » and §29 says the reference value is rounded to the 5th decimal place; the equation of §28 is typeset as math glyphs. Settled by the issuer's figures (ADR-0011): of the 151,172 index_ratio rows of dmo-d10c, 151,129 are comparable (43 left out, see index_ratio_rounding) and all match rounded_ref; on the 130 rows where the two readings differ, rounded_ref is right every time and raw_ref (unrounded reference from the UKRPI fixings) is wrong every time. Reproduce: python -m iice.golden.dmo ratio-inputs"
+
+[deflation_floor]
+value = "none"
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "No deflation floor will be applied when calculating the redemption payment of the Gilt"
+note = "§34, « (i.e. the redemption payment for an Index-linked Gilt would fall below £100 per £100 nominal if Ref Index Redemption Date were less than Ref Index First Issue Date) ». Same statement in dmo-formulae Annex B p.26."
+
+[coupon_floor]
+value = "none"
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "the semi-annual interest payments per £100 nominal shall be calculated as the product of the stated coupon per £100 nominal and the relevant value of the Index Ratio"
+note = "§31: the coupon is the product of the stated coupon and the Index Ratio, with no clause that bounds the Index Ratio below (read as a complete definition; the only floor discussed in the Memorandum, §34, is declared not applied)."
+
+[fixing_policy]
+value = "FirstPublication"
+source = "dmo-formulae"
+status = "VERIFIED"
+extract = "Dividends Use first publication Use first publication"
+note = "Endnote 3 p.28 (table: columns 8-month and 3-month lag; rows Dividends, Accrued Interest: « Use first publication » in both) for « the (very rare) event that the Retail Prices Index is revised following an initial release ». The ONS never revises the RPI (ons-rpi-revisions), so the UKRPI fixings are the first publications."
+
+[rebasing_rule]
+value = "none"
+source = "dmo-im-2026"
+status = "VERIFIED"
+extract = "If the Index is revised to a new base after a Gilt is issued, it will be necessary, for the purposes of paragraphs 28 to 34 (both inclusive) above, to calculate and use notional Index figures in substitution for the Index figures used to determine the Reference Index figure applicable to the date on which repayment takes place and/or an interest payment falls due."
+note = "§35 (identical in dmo-prosp-2031 §11): notional Index figure = actual Index figure x old-base figure of the month the new index is based on / new-base figure of the same month, un-rounded notional figures then used in §29-30. Value none because the RPI has a single base (January 1987 = 100, UKRPI) throughout the life of every gilt of the data: no switch exists, and the engine fails explicitly (no base reference index for the new base) if a second base is ever added. The §35 chaining is not modelled."
+
+[missing_fixing]
+value = "error"
+source = "project-policy"
+status = "VERIFIED"
+note = "Issuer substitute exists (dmo-im-2026 §36: « designated debt manager (currently the DMO) shall nominate in good faith a substitute Index figure which shall be used for all purposes for which the actual Index figure would have been relevant. [...] No subsequent adjustment to such amounts will be made in the event of subsequent publication of the Index figure »). ADR-0007: substitutes are data, never computed automatically. No RPI month has been missing."

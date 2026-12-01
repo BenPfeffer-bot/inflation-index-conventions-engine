@@ -1,0 +1,202 @@
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+AUCTION OF £1,250,000,000 
+ 
+0⅛% INDEX-LINKED 
+TREASURY GILT 2031 
+(ISIN CODE GB00BNNGP551) 
+ 
+ 
+ON A UNIFORM PRICE BASIS ON 1 JULY 2026 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+PROSPECTUS 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+  
+   
+   
+ 
+ 
+ 
+ 
+AUCTION OF £1,250,000,000 
+ 
+0⅛% INDEX-LINKED TREASURY GILT 2031 
+ 
+ON A UNIFORM PRICE BASIS ON 1 JULY 2026 
+INTEREST PAYABLE HALF-YEARLY ON 10 FEBRUARY AND 10 AUGUST 
+ 
+PAYABLE IN FULL WITH APPLICATION 
+ 
+With a bid by an Index-linked Gilt-edged Market Maker:  The striking price (in accordance with paragraph 17) 
+ 
+ 
+ 
+Application has been made to the London Stock Exchange for the Gilt to be admitted to trading on the London Stock Exchange’s 
+main market on 2 July 2026. Application has been made to the Financial Conduct Authority for the Gilt to be admitted to the Official 
+List. 
+ 
+Auction of the Gilt 
+1. THE UNITED KINGDOM DEBT MANAGEMENT OFFICE (the "DMO") invites bids for the above Gilt.  
+ 
+General 
+2. This prospectus is issued under the arrangements described in the Information Memorandum relating to 
+the Issue, Stripping and Reconstitution of British Government Stock published by the DMO dated 10 March 
+2026 (the "Information Memorandum"). The terms of the Information Memorandum apply to the above Gilt 
+and to the auction described in this prospectus except where expressly varied.  
+ 
+Maturity 
+3. The Gilt will be repayable on 10 August 2031. The value of the principal on redemption will be related, 
+subject to the terms of this prospectus, to the movement during the life of the Gilt of the Index. The “Index” 
+means the United Kingdom General Index of Retail Prices (RPI), or if the existing Index ceases to be 
+published, any replacement Index existing at that date which in the opinion of the Chancellor of the Exchequer 
+after consultation with a body that the Chancellor of the Exchequer considers to be independent and to have 
+recognised expertise in the construction of price indices (the “Consultant Body”), continues the function of 
+being an officially recognised index measuring changes in the level of UK retail prices. The selection of the 
+replacement Index by the Chancellor of the Exchequer (together with such consequential changes to the 
+calculation of the Index Ratio (as defined below) as the Chancellor of the Exchequer may, after consultation 
+with the Consultant Body, consider to be just and equitable having regard to the interests of His Majesty’s 
+Treasury (as issuer of the Gilt) and of holders of the Gilt) shall be conclusive and binding on all holders of the 
+Gilt. If a replacement Index is selected in accordance with this paragraph, the Index figure used for the 
+purposes of paragraph 6 will be determined by reference to the replacement Index with effect from the first 
+month for which the existing Index figure is no longer published.  
+ 
+4. The redemption payment per £100 nominal shall be calculated as follows: 
+ 
+ Redemption Payment = 100 x Index Ratio 10 August 2031 
+ 
+The redemption payment per £100 nominal will be announced by His Majesty’s Treasury’s designated debt 
+manager (currently the DMO) not later than the business day immediately preceding the first date on which, 
+in accordance with then current market practice, the Gilt is traded (in unstripped form) without the benefit of 
+the interest payment due on the redemption date, and expressed as a percentage in pounds sterling to six 
+places of decimals rounded to the nearest figure.  
+ 
+Indexation 
+5. For the purposes of this prospectus, an Index Ratio will be applied to calculate the interest payments and 
+the redemption payment. The Index Ratio for a given date is defined as the ratio of the Reference Index 
+applicable to that date (“Ref Index Date”) divided by the Reference Index applicable to the first issue date of 
+the Gilt (“Ref Index 28 January 2021”), rounded to the nearest 5th decimal place.  
+ 
+ Index Ratio Date = � Ref Index Date
+Ref Index 28 January 2021
+ � , rounded to the nearest 5th decimal place.  
+ 
+6. The Reference Index for the first calendar day of any calendar month shall be the Index figure for the 
+calendar month falling three calendar months earlier. The Reference Index for any other day in the month 
+shall be calculated by linear interpolation between the Reference Index applicable to the first calendar day of 
+the month in which the day falls and the Reference Index applicable to the first calendar day of the month 
+immediately following. Interpolated values for Ref Index Date should be rounded to the nearest 5th decimal 
+place.  
+ 
+7. The formula used to calculate Ref Index Date can be expressed as follows: 
+[ ]M1+MMDate Index RefIndex RefD 1TIndex Ref Index Ref −   −+=  
+ 
+where: 
+D  = The number of days in the calendar month in which the given date falls.  
+T  = The calendar day corresponding to the given date.  
+Ref Index M = Reference Index for the first day of the calendar month in which the given date falls.  
+Ref Index M+1 = Reference Index for the first day of the calendar month immediately following the given date.  
+ 
+Interest 
+8. Interest is payable half-yearly on 10 February and 10 August (each date a “Dividend Date”) and will be 
+indexed by reference to the Index Ratio on the relevant Dividend Date. For the Gilt the semi-annual interest 
+payments per £100 nominal shall be calculated as the product of the stated coupon per £100 nominal and 
+the relevant value of the Index Ratio: 
+Date DividendDate Dividend Rat i o Index2Paym ent Interest ×= c  
+ 
+where: c = Stated annual coupon per £100 nominal.  
+  
+Interest payments will be rounded to the nearest 6th decimal place per £100 nominal.  
+ 
+9. The rate of interest for each interest payment will be announced by His Majesty’s Treasury’s designated 
+debt manager (currently the DMO) not later than the business day immediately preceding the first date on 
+which, in accordance with then current market practice, the Gilt is traded (in unstripped form) without the 
+benefit of the interest payment, and expressed as a percentage in pounds sterling to six places of decimals 
+rounded to the nearest figure.  
+ 
+10. The actual amount payable for this further issue of the Gilt per £100 nominal will be the real clean price 
+multiplied by the Index Ratio for 2 July 2026, the settlement date of this auction, plus £0.069211761050, the 
+Index adjusted accrued interest per £100 nominal from 10 February 2026, the most recent interest payment 
+date of the Gilt, to 2 July 2026. The Index Ratio for 2 July 2026 is 1.41153. The Gilt being auctioned will, 
+therefore, rank for the full amount of the six months’ interest payment due on 10 August 2026.  
+ 
+  
+Revisions to the Index 
+11. If the Index is revised to a new base after the Gilt is issued, it will be necessary, for the purposes of 
+paragraphs 3 to 10, to calculate and use notional Index figures in substitution for the Index figures used to 
+determine the Reference Index figure applicable to the date on which repayment takes place and/or an 
+interest payment falls due. These notional Index figures will be calculated by multiplying the appropriate actual 
+Index figures by the Index figure on the old base for the month on which the revised Index is based and 
+dividing the product by the new base figure for the same month. The un-rounded notional Index figures will 
+then be used to calculate the relevant Reference Index figure as described in paragraphs 6 and 7 above. This 
+procedure will be used for each occasion on which a revision is made during the life of the Gilt. The calculation 
+of the notional Index figures by His Majesty’s Treasury’s designated debt manager (currently the DMO) shall 
+be conclusive and binding on all holders of the Gilt.  
+ 
+12. If the Index is not published for any month for which it is relevant for the purposes of this prospectus, His 
+Majesty’s Treasury's designated debt manager (currently the DMO) will nominate a substitute Index figure 
+which shall be an Index figure applicable to the month of payment published as a substitute figure by the 
+Office for National Statistics or any replacement body, and such substitute Index figure shall be used for all 
+purposes for which the actual Index figure would have been relevant. If the Office for National Statistics or 
+any replacement body does not publish such a figure, His Majesty’s Treasury's designated debt manager 
+(currently the DMO) shall nominate in good faith a substitute Index figure which shall be used for all purposes 
+for which the actual Index figure would have been relevant. The nomination of the substitute Index figure and 
+the calculation by His Majesty’s Treasury's designated debt manager (currently the DMO) of the amounts of 
+principal and/or interest payable on the basis of a substitute Index figure shall be conclusive and binding on 
+all holders of the Gilt. No subsequent adjustment to such amounts will be made in the event of subsequent 
+publication of the Index figure which would have been applicable to the month of payment.  
+ 
+FOTRA exemptions 
+13. 0⅛% Index-linked Treasury Gilt 2031 was first issued on 28 January 2021 and, consequently, the Gilt 
+and the interest payable on it will benefit from the exemptions from United Kingdom taxation in favour of non-
+resident holders described in paragraph 121 of the Information Memorandum.  
+ 
+Gross payment of interest 
+14. Interest will be paid without deduction of income tax. However, holders of the Gilt may elect to have UK 
+income tax deducted from interest payments on application to the Registrar, Computershare Investor 
+Services PLC.  
+ 
+Methods of application 
+15. Bids may be made on either a competitive or a non-competitive basis as set out below and in accordance 
+with paragraphs 66 to 98 of the Information Memorandum.  
+ 
+Bids by IG GEMMs 
+16. Competitive bids may only be made by those Gilt-edged Market Makers who have been formally 
+recognised as Index-linked Gilt-edged Market Makers (“IG GEMMs”) by the DMO and in accordance with 
+paragraphs 70 to 72 of the Information Memorandum. Each IG GEMM may also make one non-competitive 
+bid in accordance with paragraphs 76 to 84 of the Information Memorandum.  
+ 
+Settlement of competitive and non-competitive bids – IG GEMMs 
+17. For those competitive and non-competitive bids from IG GEMMs which are accepted, settlement must be 
+effected in accordance with paragraphs 72 and 80 of the Information Memorandum. For these purposes, the 
+latest time and date for CHAPS payments to be sent to the Bank of England is 1.30 PM ON THURSDAY, 2 
+JULY 2026.  
+ 
+Approved Group 
+18. For this auction applications may not be made by members of the Approved Group.  
+ 
+Times for receipt of applications 
+19. Bids by IG GEMMs may be made by means of the Bloomberg Bond Auction System to the DMO not 
+earlier than 9.00 AM ON WEDNESDAY, 1 JULY 2026 and not later than 10.00 AM ON WEDNESDAY, 1 
+JULY 2026. 
+ 
