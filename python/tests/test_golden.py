@@ -8,7 +8,13 @@ computation reads an UNVERIFIED convention field (those fields are printed), the
 from __future__ import annotations
 
 import csv
+import sys
 from pathlib import Path
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib  # type: ignore[no-redef]
 
 import iice
 
@@ -70,6 +76,13 @@ def test_golden_rows_match_exactly() -> None:
     assert matched == total, f"{total - matched} golden rows differ:\n" + "\n\n".join(report)
 
 
+def _anchor_day(instrument_id: str) -> int:
+    """Anchor day of the instrument's convention: only day-1 anchors read a single month on the 1st."""
+    ins = tomllib.loads((REPO / "data" / "instruments" / f"{instrument_id}.toml").read_text(encoding="utf-8"))
+    conv = tomllib.loads((REPO / "data" / "conventions" / f"{ins['family']}.toml").read_text(encoding="utf-8"))
+    return int(conv["anchor_day"]["value"])
+
+
 def test_anchor_day_with_next_fixing_unpublished() -> None:
     """bj2025 publishes the Ref index for 2027-01-01 (depends on October 2026 only)
     while November 2026 is not in the fixings: weight 0, I1 must not be read."""
@@ -77,7 +90,7 @@ def test_anchor_day_with_next_fixing_unpublished() -> None:
     rows = []
     for path in golden_files():
         with path.open(newline="", encoding="utf-8") as fh:
-            rows += [r for r in csv.DictReader(fh) if r["date"] == "2027-01-01"]
+            rows += [r for r in csv.DictReader(fh) if r["date"] == "2027-01-01" and _anchor_day(r["instrument_id"]) == 1]
     assert len(rows) >= 4
     for row in rows:
         r = compute(eng, row, allow=False, trace=True)

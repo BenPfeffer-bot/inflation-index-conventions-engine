@@ -1,6 +1,7 @@
 #include "iice/io/toml_loaders.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <initializer_list>
 #include <sstream>
@@ -217,9 +218,10 @@ Expected<RoundingChain> field_rounding(const RawField& r, std::string_view origi
 
 Expected<RebasingRule> field_rebasing(const RawField& r, std::string_view origin, const std::string& key) {
     IICE_TRY(std::string method, field_string(r, origin, key));
-    if (method != "published_base_index" && method != "none") {
+    if (method != "published_base_index" && method != "rescale_by_link_month" && method != "none") {
         return make_error(data_error(origin, key + ".value",
-                                     "unknown rebasing rule (expected published_base_index|none): " + method));
+                                     "unknown rebasing rule (expected published_base_index|rescale_by_link_month|none): " +
+                                         method));
     }
     RebasingRule rule{method, {}};
     if (const toml::node* sw = r.table->get("switches")) {
@@ -240,6 +242,9 @@ Expected<RebasingRule> field_rebasing(const RawField& r, std::string_view origin
     }
     if (method == "none" && !rule.switches.empty()) {
         return make_error(data_error(origin, key + ".switches", "switches not allowed when the rebasing rule is 'none'"));
+    }
+    if (method == "rescale_by_link_month" && rule.switches.empty()) {
+        return make_error(data_error(origin, key + ".switches", "rescale_by_link_month needs at least one switch"));
     }
     // published_base_index with no switches is allowed: a single-base instrument set; the base comes
     // from the instrument.
@@ -693,6 +698,63 @@ Expected<BusinessCalendar> parse_business_calendar_csv(std::string_view text, co
         auto d = Date::parse(t.rows[r][static_cast<std::size_t>(cd)]);
         if (!d) return make_error(data_error(origin, "date", "invalid date").with("line", std::to_string(t.line_numbers[r])));
         cal.add_holiday(*d, cn >= 0 ? t.rows[r][static_cast<std::size_t>(cn)] : std::string());
+    }
+    return cal;
+}
+
+Expected<PublicationCalendar> parse_publication_calendar_csv(std::string_view text, const IndexId& index,
+                                                             std::string_view origin) {
+    std::optional<Month> from, to;
+    for (const auto& [k, v] : csv_comment_fields(text)) {
+        if (k != "coverage") continue;
+        const auto dots = v.find("..");
+        if (dots == std::string::npos) return make_error(data_error(origin, "coverage", "expected YYYY-MM..YYYY-MM"));
+        auto a = Month::parse(v.substr(0, dots));
+        auto b = Month::parse(v.substr(dots + 2));
+        if (!a || !b || *b < *a) return make_error(data_error(origin, "coverage", "expected YYYY-MM..YYYY-MM"));
+        from = *a;
+        to = *b;
+    }
+    if (!from || !to) return make_error(data_error(origin, "coverage", "missing '# coverage: YYYY-MM..YYYY-MM' header"));
+    IICE_TRY(const CsvTable t, parse_csv(text, origin));
+    static const char* const cols[] = {"index_id", "ref_month", "release",     "release_date",
+                                       "release_time", "tz",     "status",      "source_key"};
+    int idx[8];
+    for (int c = 0; c < 8; ++c) {
+        idx[c] = t.column(cols[c]);
+        if (idx[c] < 0) return make_error(data_error(origin, cols[c], "missing publication calendar column"));
+    }
+    PublicationCalendar cal(index, *from, *to);
+    for (std::size_t r = 0; r < t.rows.size(); ++r) {
+        const auto& row = t.rows[r];
+        const std::string line = std::to_string(t.line_numbers[r]);
+        auto cell = [&](int c) -> const std::string& { return row[static_cast<std::size_t>(idx[c])]; };
+        if (cell(0) != index.str()) {
+            return make_error(data_error(origin, "index_id", "row of index " + cell(0) + " in the calendar of " + index.str())
+                                  .with("line", line));
+        }
+        auto m = Month::parse(cell(1));
+        if (!m) return make_error(data_error(origin, "ref_month", "invalid month: " + cell(1)).with("line", line));
+        auto kind = parse_release_kind(cell(2));
+        if (!kind) return make_error(Error(kind.error()).with("file", std::string(origin)).with("line", line));
+        auto d = Date::parse(cell(3));
+        if (!d) return make_error(data_error(origin, "release_date", "invalid date: " + cell(3)).with("line", line));
+        const std::string& time = cell(4);
+        if (!time.empty()) {
+            const bool ok = time.size() == 5 && time[2] == ':' && std::isdigit(static_cast<unsigned char>(time[0])) &&
+                            std::isdigit(static_cast<unsigned char>(time[1])) &&
+                            std::isdigit(static_cast<unsigned char>(time[3])) &&
+                            std::isdigit(static_cast<unsigned char>(time[4])) && time.substr(0, 2) < "24" &&
+                            time.substr(3, 2) < "60";
+            if (!ok) return make_error(data_error(origin, "release_time", "expected HH:MM: " + time).with("line", line));
+        }
+        if (cell(5).empty()) return make_error(data_error(origin, "tz", "empty time zone").with("line", line));
+        auto status = parse_release_status(cell(6));
+        if (!status) return make_error(Error(status.error()).with("file", std::string(origin)).with("line", line));
+        if (cell(7).empty()) return make_error(data_error(origin, "source_key", "empty source key").with("line", line));
+        Release rel{index, *m, *kind, *d, time, cell(5), *status, SourceKey(cell(7))};
+        auto added = cal.add(std::move(rel));
+        if (!added) return make_error(Error(added.error()).with("file", std::string(origin)).with("line", line));
     }
     return cal;
 }

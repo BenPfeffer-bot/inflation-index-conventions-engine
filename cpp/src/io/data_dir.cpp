@@ -100,6 +100,11 @@ Expected<DataSet> load_data_dir(const fs::path& dir) {
         IICE_TRY(BusinessCalendar cal, parse_business_calendar_csv(text, CalendarId(p.stem().string()), p.string()));
         data.calendars.add(std::move(cal));
     }
+    for (const auto& p : list_files(dir / "calendars" / "publication", ".csv")) {
+        IICE_TRY(const std::string text, read_file(p));
+        IICE_TRY(PublicationCalendar cal, parse_publication_calendar_csv(text, IndexId(p.stem().string()), p.string()));
+        data.publications.add(std::move(cal));
+    }
     return data;
 }
 

@@ -48,6 +48,10 @@ struct BaseSwitch {
 // rebasing_rule.value:
 //   "published_base_index"  use the base reference index the issuer published
 //                           for the base in effect (switches give the dates)
+//   "rescale_by_link_month" as published_base_index; when the instrument has no
+//                           published base reference in the base in effect, it is
+//                           computed from a published one x new_value / old_value along
+//                           the index rebasings, exact (ADR-0015)
 //   "none"                  no rebasing expected; a single base is used
 struct RebasingRule {
     std::string method;

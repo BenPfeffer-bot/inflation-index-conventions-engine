@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "iice/calendars/business_calendar.hpp"
+#include "iice/calendars/publication_calendar.hpp"
 #include "iice/conventions/convention.hpp"
 #include "iice/core/dates.hpp"
 #include "iice/core/expected.hpp"
@@ -41,7 +42,7 @@ public:
     static Expected<Engine> from_data_dir(const std::filesystem::path& dir);
 
     Engine(IndexRegistry indices, FixingStore fixings, ConventionRegistry conventions, InstrumentRegistry instruments,
-           CalendarSet calendars = {});
+           CalendarSet calendars = {}, PublicationSet publications = {});
 
     // Reference index for an instrument at a date (SPEC §5.1).
     [[nodiscard]] Expected<Computed<IndexValue>> reference_index(const InstrumentId& id, const Date& date,
@@ -66,6 +67,10 @@ public:
     [[nodiscard]] const ConventionRegistry& conventions() const noexcept { return conventions_; }
     [[nodiscard]] const InstrumentRegistry& instruments() const noexcept { return instruments_; }
     [[nodiscard]] Expected<const BusinessCalendar*> calendar(const CalendarId& id) const;
+    // Release schedule of an index (SPEC §4.7); UnknownCalendar when the data holds none for it.
+    [[nodiscard]] Expected<const PublicationCalendar*> publications(const IndexId& index) const;
+    [[nodiscard]] const CalendarSet& calendars() const noexcept { return calendars_; }
+    [[nodiscard]] const PublicationSet& publication_calendars() const noexcept { return publications_; }
 
 private:
     struct RefResult {
@@ -83,12 +88,18 @@ private:
                             Trace* trace) const;
     Expected<Computed<IndexRatio>> ratio_impl(const Instrument& ins, const Convention& c, const Date& date,
                                               const QueryOptions& opts, Trace* trace) const;
+    // rebasing_rule "rescale_by_link_month" (ADR-0015): base reference in `base` computed from a
+    // published base reference x new_value / old_value along the index rebasings, exact, no
+    // intermediate rounding. std::nullopt when no chain reaches `base`.
+    Expected<std::optional<Rational>> rescale_by_link_month(const Convention& c, const Instrument& ins,
+                                                            const BaseId& base, Trace* trace) const;
 
     IndexRegistry indices_;
     FixingStore fixings_;
     ConventionRegistry conventions_;
     InstrumentRegistry instruments_;
     CalendarSet calendars_;
+    PublicationSet publications_;
 };
 
 // Convention fields read by each computation, in trace order.

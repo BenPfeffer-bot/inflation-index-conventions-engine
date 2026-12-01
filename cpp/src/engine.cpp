@@ -92,20 +92,27 @@ Expected<Decimal> rescale_base_reference(const Decimal& value, const Rebasing& r
 Expected<Engine> Engine::from_data_dir(const std::filesystem::path& dir) {
     IICE_TRY(io::DataSet data, io::load_data_dir(dir));
     return Engine(std::move(data.indices), std::move(data.fixings), std::move(data.conventions),
-                  std::move(data.instruments), std::move(data.calendars));
+                  std::move(data.instruments), std::move(data.calendars), std::move(data.publications));
 }
 
 Engine::Engine(IndexRegistry indices, FixingStore fixings, ConventionRegistry conventions,
-               InstrumentRegistry instruments, CalendarSet calendars)
+               InstrumentRegistry instruments, CalendarSet calendars, PublicationSet publications)
     : indices_(std::move(indices)),
       fixings_(std::move(fixings)),
       conventions_(std::move(conventions)),
       instruments_(std::move(instruments)),
-      calendars_(std::move(calendars)) {}
+      calendars_(std::move(calendars)),
+      publications_(std::move(publications)) {}
 
 Expected<const BusinessCalendar*> Engine::calendar(const CalendarId& id) const {
     if (const auto* c = calendars_.find(id)) return c;
     return make_error(Error(ErrorCode::UnknownCalendar, "unknown calendar " + id.str()).with("calendar", id.str()));
+}
+
+Expected<const PublicationCalendar*> Engine::publications(const IndexId& index) const {
+    if (const auto* c = publications_.find(index)) return c;
+    return make_error(Error(ErrorCode::UnknownCalendar, "no publication calendar for index " + index.str())
+                          .with("index", index.str()));
 }
 
 Expected<const Convention*> Engine::convention_of(const Instrument& ins) const {
@@ -247,31 +254,94 @@ Expected<Computed<IndexValue>> Engine::reference_index(const InstrumentId& id, c
     return Computed<IndexValue>{IndexValue{ref.rounded, c->index.value, ref.base}, std::move(trace)};
 }
 
+Expected<std::optional<Rational>> Engine::rescale_by_link_month(const Convention& c, const Instrument& ins,
+                                                                 const BaseId& base, Trace* trace) const {
+    const IndexDefinition* def = indices_.find(c.index.value);
+    if (!def) {
+        return make_error(Error(ErrorCode::UnknownIndex, "unknown index " + c.index.value.str())
+                              .with("index", c.index.value.str()));
+    }
+    // Try each published base reference; follow the index rebasings forward until `base`.
+    for (const auto& published : ins.base_reference_index) {
+        std::vector<const Rebasing*> chain;
+        BaseId at = published.base;
+        while (at != base && chain.size() < def->rebasings.size()) {
+            const Rebasing* next = nullptr;
+            for (const auto& r : def->rebasings) {
+                if (r.from_base == at) {
+                    next = &r;
+                    break;
+                }
+            }
+            if (!next) break;
+            chain.push_back(next);
+            at = next->to_base;
+        }
+        if (at != base || chain.empty()) continue;
+        IICE_TRY(Rational value, published.value.to_rational());
+        if (trace) {
+            trace->add("base_index", {{"instrument", ins.id.str()},
+                                      {"base", published.base.str()},
+                                      {"value", published.value.to_string()},
+                                      {"source", published.source.str()}});
+        }
+        for (const Rebasing* r : chain) {
+            IICE_TRY(const Rational n, r->new_value.to_rational());
+            IICE_TRY(const Rational o, r->old_value.to_rational());
+            IICE_TRY(const Rational key, n.div(o));
+            IICE_TRY(value, value.mul(key));
+            if (trace) {
+                trace->add("base_index_rescaled", {{"from_base", r->from_base.str()},
+                                                   {"to_base", r->to_base.str()},
+                                                   {"link_month", r->link_month.to_string()},
+                                                   {"old_value", r->old_value.to_string()},
+                                                   {"new_value", r->new_value.to_string()},
+                                                   {"result", value.to_string()},
+                                                   {"rule", "rescale_by_link_month"},
+                                                   {"source", r->source.str()}});
+            }
+        }
+        return std::optional<Rational>(value);
+    }
+    return std::optional<Rational>{};
+}
+
 Expected<Computed<IndexRatio>> Engine::ratio_impl(const Instrument& ins, const Convention& c, const Date& date,
                                                   const QueryOptions& opts, Trace* trace) const {
     IICE_TRY(const BaseId base, resolve_base(c, &ins, date, opts, trace));
     IICE_TRY(const RefResult ref, compute_ref(c, base, date, opts, trace));
-    const BaseReferenceIndex* bri = ins.base_reference(base);
-    if (!bri) {
-        std::string have;
-        for (const auto& b : ins.base_reference_index) {
-            if (!have.empty()) have += ",";
-            have += b.base.str();
+    Rational base_value;
+    std::string base_repr;
+    if (const BaseReferenceIndex* bri = ins.base_reference(base)) {
+        if (trace) {
+            trace->add("base_index", {{"instrument", ins.id.str()},
+                                      {"base", bri->base.str()},
+                                      {"value", bri->value.to_string()},
+                                      {"source", bri->source.str()}});
         }
-        return make_error(Error(ErrorCode::RebasingRuleMissing,
-                                "instrument " + ins.id.str() + " has no base reference index in base " + base.str())
-                              .with("instrument", ins.id.str())
-                              .with("base", base.str())
-                              .with("available_bases", have)
-                              .with("rebasing_rule", c.rebasing_rule.value.method));
+        IICE_TRY(base_value, bri->value.to_rational());
+        base_repr = bri->value.to_string();
+    } else {
+        std::optional<Rational> rescaled;
+        if (c.rebasing_rule.value.method == "rescale_by_link_month") {
+            IICE_TRY(rescaled, rescale_by_link_month(c, ins, base, trace));
+        }
+        if (!rescaled) {
+            std::string have;
+            for (const auto& b : ins.base_reference_index) {
+                if (!have.empty()) have += ",";
+                have += b.base.str();
+            }
+            return make_error(Error(ErrorCode::RebasingRuleMissing,
+                                    "instrument " + ins.id.str() + " has no base reference index in base " + base.str())
+                                  .with("instrument", ins.id.str())
+                                  .with("base", base.str())
+                                  .with("available_bases", have)
+                                  .with("rebasing_rule", c.rebasing_rule.value.method));
+        }
+        base_value = *rescaled;
+        base_repr = base_value.to_string();
     }
-    if (trace) {
-        trace->add("base_index", {{"instrument", ins.id.str()},
-                                  {"base", bri->base.str()},
-                                  {"value", bri->value.to_string()},
-                                  {"source", bri->source.str()}});
-    }
-    IICE_TRY(const Rational base_value, bri->value.to_rational());
     Rational numerator = ref.raw;
     std::string numerator_repr = ref.raw.to_string();
     if (c.ratio_inputs.value == RatioInputs::RoundedRef) {
@@ -281,7 +351,7 @@ Expected<Computed<IndexRatio>> Engine::ratio_impl(const Instrument& ins, const C
     IICE_TRY(const Rational raw, numerator.div(base_value));
     if (trace) {
         trace->add("ratio", {{"numerator", numerator_repr},
-                             {"denominator", bri->value.to_string()},
+                             {"denominator", base_repr},
                              {"result", raw.to_string()},
                              {"inputs", std::string(to_string(c.ratio_inputs.value))}});
     }

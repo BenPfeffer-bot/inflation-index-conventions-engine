@@ -23,3 +23,6 @@ dist/
 .DS_Store
 # raw downloads (official sources are fetched locally, normalized fixtures are committed)
 data/raw/
+
+# editor tooling
+.cache/

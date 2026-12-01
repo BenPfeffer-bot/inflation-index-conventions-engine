@@ -26,6 +26,9 @@ public:
 
     [[nodiscard]] Expected<bool> is_business_day(const Date& d) const;
     [[nodiscard]] Expected<bool> is_holiday(const Date& d) const;
+    // Holidays in date order with their names (weekends are not listed).
+    [[nodiscard]] const std::map<Date, std::string>& holidays() const noexcept { return holidays_; }
+    [[nodiscard]] const std::vector<unsigned>& weekend() const noexcept { return weekend_; }
 
 private:
     [[nodiscard]] Expected<void> check(const Date& d) const;
@@ -45,6 +48,7 @@ public:
         return it == items_.end() ? nullptr : &it->second;
     }
     [[nodiscard]] std::size_t size() const noexcept { return items_.size(); }
+    [[nodiscard]] const std::map<std::string, BusinessCalendar>& all() const noexcept { return items_; }
 
 private:
     std::map<std::string, BusinessCalendar> items_;

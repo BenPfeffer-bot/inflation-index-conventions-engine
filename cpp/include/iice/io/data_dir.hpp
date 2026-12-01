@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "iice/calendars/business_calendar.hpp"
+#include "iice/calendars/publication_calendar.hpp"
 #include "iice/conventions/convention.hpp"
 #include "iice/core/expected.hpp"
 #include "iice/fixings/fixing_store.hpp"
@@ -16,13 +17,15 @@ namespace iice::io {
 
 // Everything under a data directory (SPEC §3):
 //   indices/*.toml, conventions/*.toml, instruments/*.toml, sources.toml,
-//   fixings/*.csv, calendars/business/*.csv (optional).
+//   fixings/*.csv, calendars/business/*.csv and
+//   calendars/publication/*.csv (both optional).
 struct DataSet {
     IndexRegistry indices;
     FixingStore fixings;
     ConventionRegistry conventions;
     InstrumentRegistry instruments;
     CalendarSet calendars;
+    PublicationSet publications;
     std::map<std::string, std::map<std::string, std::string>> sources;
 };
 

@@ -1,0 +1,59 @@
+# Bibliography of the business and publication calendars (data/calendars/): source key -> document,
+# URL, section, retrieved_on. The files saved from each source are in data/raw/calendars/ (SHA256SUMS),
+# and `python -m iice.calendars build --data data` writes the CSV files from them.
+
+[ecb-t2-hours]
+document = "European Central Bank, TARGET Services, T2 (page « T2 »)"
+url = "https://www.ecb.europa.eu/paym/target/t2/html/index.en.html"
+section = "T2 opening hours: « T2 is open from Monday to Friday and closed on Saturday and Sunday. For euro settlement, T2 is also closed on: • 1 January (New Year's Day) • Good Friday • Easter Monday • 1 May (Labour Day) • 25 December (Christmas Day) • 26 December (Boxing Day) »"
+retrieved_on = "2026-12-01"
+note = "The page states rules, not dates. The dates of TARGET2.csv are generated from these six rules, Easter by the anonymous Gregorian algorithm (tested on 2024-2027), over 2023-01-01..2040-12-31, a window chosen by the project: the page does not say since when the rules apply. Raw file data/raw/calendars/ecb_t2.html."
+
+[fed-k8-2026-2030]
+document = "Board of Governors of the Federal Reserve System, K.8 - Holidays Observed by the Federal Reserve System 2026-2030 (last update July 8, 2026)"
+url = "https://www.federalreserve.gov/aboutthefed/k8.htm"
+section = "table of 11 holidays for 2026 to 2030; « For holidays falling on Saturday, Federal Reserve Banks and Branches will be open the preceding Friday; however, the Board of Governors will be closed. For holidays falling on Sunday, all Federal Reserve offices will be closed the following Monday. » ; « ** Sunday - the Federal Reserve Banks and the Board of Governors are closed on July 5, 2027, and November 12, 2029. »"
+retrieved_on = "2026-12-01"
+note = "US_FED.csv lists the days the Reserve Banks are closed: weekday holidays, and the Monday after a Sunday holiday (written « (observed) », checked against the footnote). Saturday holidays (July 4 2026, June 19 2027, January 1 2028, December 25 2027, November 11 2028) close no weekday for the Banks. Raw file data/raw/calendars/fed_k8.html."
+
+[sifma-holidays-2026]
+document = "SIFMA, Holiday Schedule: U.S. Holiday Recommendations 2026 (page published with the press release of Dec 17, 2025, « SIFMA Issues 2026 and 2027 Fixed Income Recommendations for Full & Early Holiday Closes in the U.S., U.K., and Japan »)"
+url = "https://www.sifma.org/resources/general/holiday-schedule/"
+section = "U.S. Holiday Recommendations, 2026 tab: cards with a full-close date (« U.S. Independence Day (observed) Friday, July 3, 2026 », « Christmas Day Friday, December 25, 2026 », « New Year's Day 2026/2027 Friday, January 1, 2027 »); « Good Friday Early Close (12:00 p.m. Eastern Time): Friday, April 3, 2026 » has no full-close date"
+retrieved_on = "2026-12-01"
+note = "SIFMA is a trade association (ADR-0008 asks for both US_SIFMA and US_FED). Only the 2026 list (to January 1, 2027) is on the page: the page text carries no 2027 holiday beyond it, so coverage stops at 2027-01-01. Good Friday 2026 and the early-close days are not holidays. Raw file data/raw/calendars/sifma_holidays.html."
+
+[govuk-bank-holidays]
+document = "GOV.UK, UK bank holidays (JSON feed, division england-and-wales)"
+url = "https://www.gov.uk/bank-holidays.json"
+section = "england-and-wales.events: 75 events from « New Year's Day » 2021-01-01 to « Boxing Day » 2029-12-26"
+retrieved_on = "2026-12-01"
+note = "Coverage 2021-01-01..2029-12-31: the years the feed publishes in full (nothing before 2021). Includes the one-off 2022 and 2023 holidays the feed lists. Raw file data/raw/calendars/govuk_bank_holidays.json."
+
+[eurostat-calendar-hicp]
+document = "Eurostat, Release calendar, Euro indicators (events feed of the page, read with a plain GET)"
+url = "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z&end=2027-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator=&authorInclude=&authorExclude="
+section = "events with euroind = true: title « Flash estimate inflation euro area », period « October 2026 », start 2026-11-04 (flash); title « Inflation (HICP) », period « October 2026 », start 2026-11-18 (final)"
+retrieved_on = "2026-12-01"
+note = "Page: https://ec.europa.eu/eurostat/news/release-calendar (ESMS §8.1: « The Euro indicators release schedule is publicly available and published on Eurostat's website each year, around the end of October or early November, for the full following year. »). The events are all-day, with a placeholder time, so release_time is empty. 36 reference months, 2024-12 to 2027-11, final only: the flash estimate is not written because HICPXT_EA has in_flash = false (the Eurostat flash does not cover the HICP excluding tobacco). Raw file data/raw/calendars/eurostat_events.json."
+
+[insee-agenda-ipc]
+document = "INSEE, Informations Rapides n° 271 « En octobre 2026, les prix à la consommation augmentent de 3,4 % sur un an » (IPC, résultats définitifs, octobre 2026)"
+url = "https://www.insee.fr/fr/statistiques/9131332"
+section = "« Paru le : Paru le 13/11/2026 » ; « Prochaine publication des résultats provisoires (sur le mois de novembre) : le 27 novembre 2026, à 8h45. Prochaine publication des résultats définitifs (sur le mois de novembre) : le 11 décembre 2026, à 8h45. »"
+retrieved_on = "2026-12-01"
+note = "The agenda de diffusion (https://www.insee.fr/fr/information/1405540) is a script-driven search whose results come from a POST request to an internal endpoint; it was not queried, so FRCPI_XT has only the three dates of this page (2026-10 final, 2026-11 provisional and final). Raw file data/raw/calendars/insee_ir_ipc.html."
+
+[ons-calendar-cpi]
+document = "Office for National Statistics, release calendar (iCal), events « Consumer price inflation, UK: <month> <year> »"
+url = "https://www.ons.gov.uk/calendar/releasecalendar"
+section = "« DTSTART:20261216T070000Z … SUMMARY:Consumer price inflation, UK: November 2026 … STATUS:Confirmed »; also December 2026 (2027-01-20) and January 2027 (2027-02-17)"
+retrieved_on = "2026-12-01"
+note = "The iCal lists upcoming releases only (STATUS Confirmed, Provisional or Postponed); the three CPI bulletins it holds are written, for UKRPI and UKCPIH alike since CPI, CPIH and RPI come out in the same bulletin. Times are UTC as the file gives them. Raw file data/raw/calendars/ons_release_calendar.ics."
+
+[statjp-calendar-cpi]
+document = "Statistics Bureau of Japan, Consumer Price Index, Schedule of Release (last update 23 January 2026)"
+url = "https://www.stat.go.jp/english/data/cpi/1582.html"
+section = "Japan columns « Survey month » / « Date of release »: « December, 2025 » → « January 23, 2026 » … « February » → « March 19 » (2027); the Ku-area of Tokyo (preliminary) columns are not used"
+retrieved_on = "2026-12-01"
+note = "15 reference months, 2025-12 to 2027-02; the page gives dates, not times, so release_time is empty. The page repeats the year only when it changes; the generator infers the others and checks the explicit ones. Raw file data/raw/calendars/statjp_cpi_schedule.html."

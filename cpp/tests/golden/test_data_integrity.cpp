@@ -114,6 +114,25 @@ TEST(DataIntegrity, BaseSwitchesAreConsistent) {
             if (i + 1 != switches.size()) continue;
             for (const auto& [iid, ins] : data().instruments.all()) {
                 if (ins.family != c.id || ins.maturity_date < sw.effective_from) continue;
+                if (c.rebasing_rule.value.method == "rescale_by_link_month") {
+                    // ADR-0015: the latest base may be computed from any published base the index
+                    // rebasings lead to it from.
+                    bool reachable = false;
+                    for (const auto& b : ins.base_reference_index) {
+                        BaseId at = b.base;
+                        for (std::size_t k = 0; k <= def->rebasings.size() && at != sw.to_base; ++k) {
+                            const Rebasing* next = nullptr;
+                            for (const auto& r : def->rebasings) {
+                                if (r.from_base == at) next = &r;
+                            }
+                            if (!next) break;
+                            at = next->to_base;
+                        }
+                        reachable = reachable || at == sw.to_base;
+                    }
+                    EXPECT_TRUE(reachable) << iid << ": no index rebasing chain leads to " << sw.to_base.str();
+                    continue;
+                }
                 EXPECT_NE(ins.base_reference(sw.to_base), nullptr)
                     << iid << " matures after " << sw.effective_from.to_string() << " but has no base reference in "
                     << sw.to_base.str();

@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "iice/calendars/business_calendar.hpp"
+#include "iice/calendars/publication_calendar.hpp"
 #include "iice/engine.hpp"
 #include "iice/fixings/fixing_store.hpp"
 
@@ -105,6 +107,29 @@ py::object py_date(const std::optional<Date>& d) {
     if (!d) return py::none();
     static py::object cls = py::module_::import("datetime").attr("date");
     return cls(d->year(), d->month(), d->day());
+}
+
+py::tuple py_dates(const Date& a, const Date& b) { return py::make_tuple(py_date(a), py_date(b)); }
+
+py::object py_release(const Release& r) {
+    py::object ns = py::module_::import("types").attr("SimpleNamespace");
+    return ns(py::arg("index") = r.index.str(), py::arg("ref_month") = r.ref_month.to_string(),
+              py::arg("release") = std::string(to_string(r.kind)), py::arg("release_date") = py_date(r.release_date),
+              py::arg("release_time") = r.release_time.empty() ? py::object(py::none()) : py::object(py::str(r.release_time)),
+              py::arg("tz") = r.tz, py::arg("status") = std::string(to_string(r.status)),
+              py::arg("source_key") = r.source.str());
+}
+
+py::list py_releases(const std::vector<Release>& rows) {
+    py::list out;
+    for (const auto& r : rows) out.append(py_release(r));
+    return out;
+}
+
+ReleaseKind to_kind(const std::string& s) {
+    auto k = parse_release_kind(s);
+    if (!k) invalid("release must be flash, provisional or final, got '" + s + "'");
+    return *k;
 }
 
 QueryOptions options(const py::object& as_of, bool allow_unverified, bool trace, const std::optional<std::string>& base) {
@@ -243,6 +268,56 @@ PYBIND11_MODULE(_core, m) {
             py::arg("index"), py::arg("month"), py::kw_only(), py::arg("base"))
         .def("__len__", &FixingStore::size);
 
+    py::class_<BusinessCalendar>(m, "BusinessCalendar")
+        .def_property_readonly("id", [](const BusinessCalendar& c) { return c.id().str(); })
+        .def_property_readonly("coverage", [](const BusinessCalendar& c) { return py_dates(c.coverage_from(), c.coverage_to()); },
+                               "(first, last) dates the calendar covers; any query outside raises CalendarCoverageError.")
+        .def_property_readonly("weekend", [](const BusinessCalendar& c) { return c.weekend(); }, "ISO weekdays (1=Monday).")
+        .def(
+            "is_business_day",
+            [](const BusinessCalendar& c, const py::object& date) { return unwrap(c.is_business_day(to_date(date, "date"))); },
+            py::arg("date"))
+        .def(
+            "is_holiday",
+            [](const BusinessCalendar& c, const py::object& date) { return unwrap(c.is_holiday(to_date(date, "date"))); },
+            py::arg("date"), "True for a listed holiday; weekends are not holidays.")
+        .def("holidays",
+             [](const BusinessCalendar& c) {
+                 py::list out;
+                 for (const auto& [d, name] : c.holidays()) out.append(py::make_tuple(py_date(d), name));
+                 return out;
+             },
+             "[(date, name)] in date order.")
+        .def("__repr__", [](const BusinessCalendar& c) {
+            return "<iice.BusinessCalendar " + c.id().str() + " " + c.coverage_from().to_string() + ".." +
+                   c.coverage_to().to_string() + ">";
+        });
+
+    py::class_<PublicationCalendar>(m, "PublicationCalendar")
+        .def_property_readonly("index", [](const PublicationCalendar& c) { return c.index().str(); })
+        .def_property_readonly("coverage",
+                               [](const PublicationCalendar& c) {
+                                   return py::make_tuple(c.coverage_from().to_string(), c.coverage_to().to_string());
+                               },
+                               "(first, last) reference months 'YYYY-MM'; a month outside raises CalendarCoverageError.")
+        .def("rows", [](const PublicationCalendar& c) { return py_releases(c.rows()); },
+             "Every release, by reference month then flash < provisional < final.")
+        .def("month", [](const PublicationCalendar& c, const py::object& month) {
+                 return py_releases(unwrap(c.releases(to_month(month))));
+             },
+             py::arg("month"), "Releases of a reference month ('YYYY-MM' or a date).")
+        .def("release",
+             [](const PublicationCalendar& c, const py::object& month, const std::string& kind) {
+                 return py_release(unwrap(c.release(to_month(month), to_kind(kind))));
+             },
+             py::arg("month"), py::arg("release"))
+        .def("__len__", &PublicationCalendar::size)
+        .def("__iter__", [](const PublicationCalendar& c) { return py::iter(py_releases(c.rows())); })
+        .def("__repr__", [](const PublicationCalendar& c) {
+            return "<iice.PublicationCalendar " + c.index().str() + " " + c.coverage_from().to_string() + ".." +
+                   c.coverage_to().to_string() + ">";
+        });
+
     py::class_<Engine>(m, "Engine")
         .def_static(
             "from_data_dir",
@@ -297,6 +372,32 @@ PYBIND11_MODULE(_core, m) {
             },
             py::arg("convention"), py::arg("date"), py::kw_only(), py::arg("as_of") = py::none(),
             py::arg("allow_unverified") = false, py::arg("trace") = false, py::arg("base") = py::none())
+        .def(
+            "calendar",
+            [](const Engine& e, const std::string& id) -> const BusinessCalendar& {
+                return *unwrap(e.calendar(CalendarId(id)));
+            },
+            py::arg("id"), py::return_value_policy::reference_internal,
+            "Business calendar by id (TARGET2, US_FED, US_SIFMA, UK_EW); UnknownCalendar if absent.")
+        .def(
+            "publications",
+            [](const Engine& e, const std::string& index) -> const PublicationCalendar& {
+                return *unwrap(e.publications(IndexId(index)));
+            },
+            py::arg("index"), py::return_value_policy::reference_internal,
+            "Release schedule of an index; UnknownCalendar if the data holds none for it.")
+        .def_property_readonly("calendars",
+                               [](const Engine& e) {
+                                   std::vector<std::string> ids;
+                                   for (const auto& [id, c] : e.calendars().all()) ids.push_back(id);
+                                   return ids;
+                               })
+        .def_property_readonly("publication_calendars",
+                               [](const Engine& e) {
+                                   std::vector<std::string> ids;
+                                   for (const auto& [id, c] : e.publication_calendars().all()) ids.push_back(id);
+                                   return ids;
+                               })
         .def_property_readonly("fixings", &Engine::fixings, py::return_value_policy::reference_internal)
         .def_property_readonly("instruments",
                                [](const Engine& e) {

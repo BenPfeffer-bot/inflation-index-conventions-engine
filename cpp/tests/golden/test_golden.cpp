@@ -211,6 +211,10 @@ TEST(Golden, AnchorDayWithNextFixingUnpublished) {
         ASSERT_TRUE(rows.has_value()) << rows.error().what();
         for (const auto& row : *rows) {
             if (row.date.to_string() != "2027-01-01") continue;
+            // Only conventions anchored on the 1st read a single month on 2027-01-01 (JGBi: 10th).
+            const Instrument* ins = data->instruments.find(row.instrument);
+            const Convention* conv = ins ? data->conventions.find(ins->family) : nullptr;
+            if (!conv || conv->anchor_day.value != 1) continue;
             ++checked;
             std::string trace_text;
             const Outcome o = compute(eng, row, false, true, &trace_text);

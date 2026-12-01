@@ -1,0 +1,35 @@
+BEGIN:VCALENDAR
+BEGIN:VEVENT
+DTSTAMP:20261201T213300Z
+DTSTART:20261216T070000Z
+DTEND:20261216T070000Z
+SUMMARY:Consumer price inflation, UK: November 2026
+UID:/releases/consumerpriceinflationuknovember2026
+STATUS:Confirmed
+DESCRIPTION:<p>Price indices percentage changes and weights for the different measures of consumer price inflation. These are accredited official statistics.</p>
+
+<p>Detailed lower level indices, price quote data, and further microdata outputs supporting CPI, CPIH and RPI statistics. These supporting data are not accredited official statistics, but publication alongside our headline measures of inflation provides greater transparency and enables more detailed analysis of consumer price movements.</p>
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261201T213300Z
+DTSTART:20270120T070000Z
+DTEND:20270120T070000Z
+SUMMARY:Consumer price inflation, UK: December 2026
+UID:/releases/consumerpriceinflationukdecember2026
+STATUS:Confirmed
+DESCRIPTION:<p>Price indices percentage changes and weights for the different measures of consumer price inflation. These are accredited official statistics.</p>
+
+<p>Detailed lower level indices, price quote data, and further microdata outputs supporting CPI, CPIH and RPI statistics. These supporting data are not accredited official statistics, but publication alongside our headline measures of inflation provides greater transparency and enables more detailed analysis of consumer price movements.</p>
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261201T213300Z
+DTSTART:20270217T070000Z
+DTEND:20270217T070000Z
+SUMMARY:Consumer price inflation, UK: January 2027
+UID:/releases/consumerpriceinflationukjanuary2027
+STATUS:Confirmed
+DESCRIPTION:<p>Price indices percentage changes and weights for the different measures of consumer price inflation. These are accredited official statistics.</p>
+
+<p>Detailed lower level indices, price quote data, and further microdata outputs supporting CPI, CPIH and RPI statistics. These supporting data are not accredited official statistics, but publication alongside our headline measures of inflation provides greater transparency and enables more detailed analysis of consumer price movements.</p>
+END:VEVENT
+END:VCALENDAR

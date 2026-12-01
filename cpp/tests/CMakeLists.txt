@@ -40,3 +40,7 @@ iice_add_test_suite(iice_golden_tests golden
 iice_add_test_suite(iice_data_tests data
   golden/test_data_integrity.cpp
 )
+
+iice_add_test_suite(iice_calendar_tests calendars
+  calendars/test_calendars.cpp
+)

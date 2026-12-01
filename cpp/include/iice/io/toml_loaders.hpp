@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "iice/calendars/business_calendar.hpp"
+#include "iice/calendars/publication_calendar.hpp"
 #include "iice/conventions/convention.hpp"
 #include "iice/core/expected.hpp"
 #include "iice/fixings/fixing_store.hpp"
@@ -40,6 +41,12 @@ Expected<std::map<std::string, std::map<std::string, std::string>>> parse_source
 // optional "# weekend: 6,7", then date,name,source_key.
 Expected<BusinessCalendar> parse_business_calendar_csv(std::string_view text, const CalendarId& id,
                                                        std::string_view origin);
+
+// data/calendars/publication/<INDEX>.csv: header comment "# coverage: YYYY-MM..YYYY-MM"
+// (reference months), then index_id,ref_month,release,release_date,release_time,tz,status,source_key.
+// Every row's index_id must equal `index`.
+Expected<PublicationCalendar> parse_publication_calendar_csv(std::string_view text, const IndexId& index,
+                                                             std::string_view origin);
 
 // One golden row (data/golden/<issuer>/*.csv).
 struct GoldenRow {

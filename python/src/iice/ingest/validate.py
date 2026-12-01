@@ -15,7 +15,11 @@ Checks:
     (both round up iff the remainder below the 5th decimal is >= 0.000005); both are printed so
     the report states it per ISIN;
   - fixings/*.csv: header, months, vintages, value strings, no duplicate (month, base, publisher, revision);
-  - golden/*/*.csv: header, quantity, expected strings; manifest.csv header.
+  - golden/*/*.csv: header, quantity, expected strings; manifest.csv header;
+  - calendars/business/*.csv: `# coverage:` header, columns, one row per date, sorted, inside the
+    coverage; calendars/publication/*.csv: `# coverage:` in reference months, columns, release and
+    status vocabularies, the index exists, no duplicate (month, release), no gap in the coverage,
+    no `published` row dated in the future of the file's own scheduled rows.
 
 Usage:
     python -m iice.ingest.validate data
@@ -54,7 +58,7 @@ VOCAB = {
     "ratio_inputs": {"rounded_ref", "raw_ref"},
     "deflation_floor": {"none", "principal_at_maturity"},
     "missing_fixing": {"error"},
-    "rebasing_rule": {"published_base_index", "none"},
+    "rebasing_rule": {"published_base_index", "rescale_by_link_month", "none"},
     "coupon_floor": {"none", "coupon_floor"},
 }
 ROUNDING_MODES = {"HalfUp", "HalfEven", "Truncate", "Up", "Down"}
@@ -69,9 +73,18 @@ REBASING_FIELDS = {"from_base", "to_base", "link_month", "old_value", "new_value
 SOURCE_FIELDS = ["document", "url", "section", "retrieved_on"]
 GOLDEN_HEADER = ["issuer", "instrument_id", "date", "quantity", "expected", "base", "source_key"]
 MANIFEST_HEADER = ["issuer", "file", "url", "retrieved_on", "sha256", "licence"]
+BUSINESS_HEADER = ["date", "name", "source_key"]
+PUBLICATION_HEADER = ["index_id", "ref_month", "release", "release_date", "release_time", "tz", "status",
+                      "source_key"]
+RELEASES = ("flash", "provisional", "final")
+RELEASE_STATUSES = ("scheduled", "published")
+_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_COVERAGE = re.compile(r"^# coverage: (\S+)\.\.(\S+)$")
 _DEC = re.compile(r"^-?\d+(\.\d+)?$")
 _MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 _ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")
+# ADR-0016: JGBi have no free official ISIN; their id is the MoF issue number.
+_JGBI_ID = re.compile(r"^JGBI-\d{3}$")
 
 
 class Report:
@@ -79,6 +92,7 @@ class Report:
         self.errors: list[str] = []
         self.used_sources: dict[str, str] = {}
         self.rescale: list[str] = []  # Basisindex rescaling report (information)
+        self.calendar_lines: list[str] = []  # rows per calendar (information)
 
     def err(self, where: str, msg: str) -> None:
         self.errors.append(f"{where}: {msg}")
@@ -154,6 +168,107 @@ def check_rounding(chain: object, rep: Report, where: str) -> None:
             rep.err(where, f"bad rounding step {step!r}")
         elif not isinstance(step["decimals"], int) or step["decimals"] < 0 or step["mode"] not in ROUNDING_MODES:
             rep.err(where, f"bad rounding step {step!r}")
+
+
+def _read_calendar(path: Path, rep: Report) -> tuple[str, str, list[str], list[dict[str, str]]] | None:
+    """Coverage bounds as written, header and rows of a calendar CSV; None after reporting an error."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    cov = next((_COVERAGE.match(ln) for ln in lines if ln.startswith("#") and "coverage" in ln), None)
+    if cov is None:
+        rep.err(path.name, "missing '# coverage: A..B' header comment")
+        return None
+    body = [ln for ln in lines if ln and not ln.startswith("#")]
+    reader = csv.DictReader(body)
+    return cov.group(1), cov.group(2), list(reader.fieldnames or []), list(reader)
+
+
+def check_calendars(data: Path, rep: Report, indices: dict[str, dict]) -> None:
+    for p in sorted((data / "calendars" / "business").glob("*.csv")):
+        got = _read_calendar(p, rep)
+        if got is None:
+            continue
+        lo, hi, header, rows = got
+        if header != BUSINESS_HEADER:
+            rep.err(p.name, f"header {header}")
+            continue
+        if not (_is_date(lo) and _is_date(hi) and lo <= hi):
+            rep.err(p.name, f"bad coverage {lo}..{hi}")
+            continue
+        prev = ""
+        for i, row in enumerate(rows, start=1):
+            where = f"calendars/business/{p.name}:{i}"
+            if not _is_date(row["date"]):
+                rep.err(where, "bad date")
+                continue
+            if not lo <= row["date"] <= hi:
+                rep.err(where, f"{row['date']} outside coverage {lo}..{hi}")
+            if row["date"] <= prev:
+                rep.err(where, "dates not strictly increasing")
+            prev = row["date"]
+            if not row["name"]:
+                rep.err(where, "empty name")
+            rep.use(row["source_key"], where)
+        rep.calendar_lines.append(f"business {p.stem}: {len(rows)} holidays, coverage {lo}..{hi}")
+    for p in sorted((data / "calendars" / "publication").glob("*.csv")):
+        got = _read_calendar(p, rep)
+        if got is None:
+            continue
+        lo, hi, header, rows = got
+        if header != PUBLICATION_HEADER:
+            rep.err(p.name, f"header {header}")
+            continue
+        if not (_MONTH.match(lo) and _MONTH.match(hi) and lo <= hi):
+            rep.err(p.name, f"bad coverage {lo}..{hi}")
+            continue
+        if p.stem not in indices:
+            rep.err(p.name, f"no data/indices/{p.stem}.toml")
+        months: set[str] = set()
+        keys: set[tuple[str, str]] = set()
+        for i, row in enumerate(rows, start=1):
+            where = f"calendars/publication/{p.name}:{i}"
+            if row["index_id"] != p.stem:
+                rep.err(where, f"index_id {row['index_id']!r} != file name")
+            if not _MONTH.match(row["ref_month"]):
+                rep.err(where, "bad ref_month")
+                continue
+            if not lo <= row["ref_month"] <= hi:
+                rep.err(where, f"{row['ref_month']} outside coverage {lo}..{hi}")
+            months.add(row["ref_month"])
+            if row["release"] not in RELEASES:
+                rep.err(where, f"bad release {row['release']!r}")
+            elif row["release"] == "flash" and not indices.get(p.stem, {}).get("in_flash"):
+                rep.err(where, "flash release for an index whose definition has no in_flash = true")
+            if (row["ref_month"], row["release"]) in keys:
+                rep.err(where, "duplicate (ref_month, release)")
+            keys.add((row["ref_month"], row["release"]))
+            if not _is_date(row["release_date"]):
+                rep.err(where, "bad release_date")
+            elif row["release_date"][:7] < row["ref_month"]:
+                rep.err(where, "released before its reference month")
+            if row["release_time"] and not _TIME.match(row["release_time"]):
+                rep.err(where, f"bad release_time {row['release_time']!r}")
+            if not row["tz"]:
+                rep.err(where, "empty tz")
+            if row["status"] not in RELEASE_STATUSES:
+                rep.err(where, f"bad status {row['status']!r}")
+            rep.use(row["source_key"], where)
+        # Statuses must be a clean split by date: no scheduled row before a published one.
+        dated = sorted((r["release_date"], r["status"]) for r in rows if _is_date(r["release_date"]))
+        seen_scheduled = False
+        for d, s in dated:
+            if s == "scheduled":
+                seen_scheduled = True
+            elif seen_scheduled:
+                rep.err(p.name, f"published row dated {d} after a scheduled row")
+                break
+        y, m = int(lo[:4]), int(lo[5:])
+        while f"{y:04d}-{m:02d}" <= hi:
+            if f"{y:04d}-{m:02d}" not in months:
+                rep.err(p.name, f"reference month {y:04d}-{m:02d} inside the coverage has no release")
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        n_pub = sum(1 for r in rows if r["status"] == "published")
+        rep.calendar_lines.append(
+            f"publication {p.stem}: {len(rows)} rows ({n_pub} published), reference months {lo}..{hi}")
 
 
 def validate(data: Path) -> Report:
@@ -280,8 +395,9 @@ def validate(data: Path) -> Report:
         _collect_sources(d, rep, p.name)
         for e in check_instrument_keys(d):
             rep.err(p.name, e)
-        if d.get("id") != p.stem or not _ISIN.match(str(d.get("id"))):
-            rep.err(p.name, "id must be the ISIN and match the file name")
+        ident = str(d.get("id"))
+        if d.get("id") != p.stem or not (_ISIN.match(ident) or (_JGBI_ID.match(ident) and d.get("family") == "JGBI")):
+            rep.err(p.name, "id must be the ISIN (or JGBI-NNN for the JGBI family, ADR-0016) and match the file name")
         conv = conventions.get(str(d.get("family")))
         if conv is None:
             rep.err(p.name, f"unknown family {d.get('family')!r}")
@@ -374,6 +490,8 @@ def validate(data: Path) -> Report:
                     rep.err(where, f"unknown instrument {row['instrument_id']}")
                 rep.use(row["source_key"], where)
 
+    check_calendars(data, rep, indices)
+
     for key, where in sorted(rep.used_sources.items()):
         if key not in sources:
             rep.err(where, f"source key {key!r} not in the source bibliography")
@@ -386,6 +504,8 @@ def main(argv: list[str] | None = None) -> int:
     rep = validate(data)
     for line in rep.rescale:
         print("basisindex", line)
+    for line in rep.calendar_lines:
+        print("calendar", line)
     for e in rep.errors:
         print("ERROR", e)
     print(f"validate {data}: {len(rep.errors)} error(s), {len(rep.used_sources)} source keys used")

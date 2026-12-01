@@ -237,6 +237,42 @@ TEST(EdgeCases, RebasingWithoutBaseReferenceInNewBase) {
     EXPECT_EQ(r.error().get("available_bases"), "B1");
 }
 
+// ADR-0015: same instrument as above (B1 only), convention switched to rescale_by_link_month.
+// Base reference in B2 = 110 x 100.00 / 120.00 = 275/3, unrounded; 99.98387 / (275/3) = 1.090733...
+TEST(EdgeCases, RescaleByLinkMonthComputesMissingBaseReference) {
+    auto data = io::load_data_dir(kMini);
+    ASSERT_TRUE(data.has_value());
+    Instrument ins = *data->instruments.find(InstrumentId("TEST00000001"));
+    Convention conv = *data->conventions.find(ins.family);
+    conv.id = ConventionId("TEST_RESCALE");
+    conv.rebasing_rule.value.method = "rescale_by_link_month";
+    data->conventions.add(conv);
+    ins.id = InstrumentId("TEST_RESCALE_BOND");
+    ins.family = conv.id;
+    ins.base_reference_index.pop_back();  // keep B1 only
+    data->instruments.add(ins);
+    const Engine eng(data->indices, data->fixings, data->conventions, data->instruments);
+
+    auto r = eng.index_ratio(InstrumentId("TEST_RESCALE_BOND"), D("2026-03-02"), traced());
+    ASSERT_TRUE(r.has_value()) << r.error().what();
+    EXPECT_EQ(r->value.value.to_string(), "1.09073");
+    bool rescaled = false;
+    for (const auto& s : r->trace->steps()) {
+        if (s.kind == "base_index_rescaled") {
+            rescaled = true;
+            EXPECT_EQ(s.get("from_base"), "B1");
+            EXPECT_EQ(s.get("to_base"), "B2");
+            EXPECT_EQ(s.get("result"), "275/3");
+        }
+    }
+    EXPECT_TRUE(rescaled);
+
+    // Before the switch the published B1 reference is used as is.
+    auto before = eng.index_ratio(InstrumentId("TEST_RESCALE_BOND"), D("2026-03-01"));
+    ASSERT_TRUE(before.has_value()) << before.error().what();
+    EXPECT_EQ(before->value.value.to_string(), "1.09091");
+}
+
 TEST(EdgeCases, SeveralBasesWithoutSwitchIsRebasingRuleMissing) {
     ConvSpec spec;  // rebasing_rule = none, no switches
     const Engine eng = EngineBuilder()

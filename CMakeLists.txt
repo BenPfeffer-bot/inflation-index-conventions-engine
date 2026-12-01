@@ -38,6 +38,7 @@ add_library(iice_core STATIC
   cpp/src/fixings/fixing_store.cpp
   cpp/src/conventions/convention.cpp
   cpp/src/calendars/business_calendar.cpp
+  cpp/src/calendars/publication_calendar.cpp
   cpp/src/io/csv.cpp
   cpp/src/io/toml_loaders.cpp
   cpp/src/io/data_dir.cpp

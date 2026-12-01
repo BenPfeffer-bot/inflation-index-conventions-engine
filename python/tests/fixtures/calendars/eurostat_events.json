@@ -1,0 +1,1850 @@
+[
+{
+"recordid": "20257857",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "December 2024",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-01-07T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20258018",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "December 2024",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-01-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20258116",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "January 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-02-03T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20258245",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "January 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-02-24T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20258266",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "February 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-03-03T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20258406",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "February 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-03-19T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20258449",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "March 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-04-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20258612",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "March 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-04-16T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20258709",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "April 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-05-02T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20258838",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "April 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-05-19T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20258870",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "May 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-06-03T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20259021",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "May 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-06-18T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20259053",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "June 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-07-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20259215",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "June 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-07-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20259313",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "July 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-08-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20261431",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "July 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-08-20T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20261485",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "August 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-09-02T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20261614",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "August 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-09-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20261646",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "September 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-10-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20261808",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "September 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-10-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20261917",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "October 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-10-31T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20262035",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "October 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-11-19T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "20262078",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "November 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-12-02T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "20262207",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "November 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2025-12-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22485746",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "December 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-01-07T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22486203",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "December 2025",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-01-19T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22486337",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "January 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-02-04T11:00Z",
+"datasetCodes": "",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22486455",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "January 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-02-25T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22486538",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "February 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-03-03T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22486657",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "February 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-03-18T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22486721",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "March 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-03-31T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22486896",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "March 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-04-16T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22486993",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "April 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-04-30T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22487144",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "April 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-05-20T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22487209",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "May 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-06-02T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22487338",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "May 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-06-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22487381",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "June 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-07-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22493543",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "June 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-07-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22493641",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "July 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-07-31T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22493909",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "July 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-08-19T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22493952",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "August 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-09-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22494103",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "August 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-09-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22494168",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "September 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-10-02T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22494298",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "September 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-10-16T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22494428",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "October 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-11-04T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22494546",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "October 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-11-18T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "22494589",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "November 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-12-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "22519949",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+},
+{
+"label": "Statistics Explained",
+"order": 4
+}
+],
+"period": "November 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2026-12-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24464650",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "December 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-01-06T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24464823",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "December 2026",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-01-19T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24465068",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "January 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-02-02T11:00Z",
+"datasetCodes": "",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24465198",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "January 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-02-24T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24465219",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "February 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-03-02T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24465338",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "February 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-03-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24469414",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "March 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-04-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24469577",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "March 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-04-19T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24469686",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "April 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-05-03T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24469805",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "April 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-05-20T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24469848",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "May 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-06-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24469989",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "May 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-06-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24470043",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "June 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-07-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24470195",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "June 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-07-19T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24470304",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "July 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-08-03T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24470423",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "July 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-08-18T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24470455",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "August 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-09-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24470607",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "August 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-09-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24470661",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "September 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-10-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24470802",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "September 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-10-19T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24470922",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "October 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-11-04T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24471041",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "October 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-11-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+},
+{
+"recordid": "24471073",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "November 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-12-01T11:00Z",
+"datasetCodes": "prc_hicp_fp,prc_hicp_manr,prc_hicp_mmor,prc_hicp_midx,prc_hicp_inw,prc_hicp_cow",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Flash estimate inflation euro area"
+},
+{
+"recordid": "24471214",
+"allDay": true,
+"unit": "C4",
+"types": [
+{
+"label": "Data release",
+"order": 1
+},
+{
+"label": "Euro indicators release",
+"order": 2
+}
+],
+"period": "November 2027",
+"euroind": true,
+"euroindAuthor": "estat",
+"start": "2027-12-17T11:00Z",
+"datasetCodes": "prc_hicp_aind,prc_hicp_apc,prc_hicp_cann,prc_hicp_cind,prc_hicp_cmon,prc_hicp_cow,prc_hicp_inw,prc_hicp_manr,prc_hicp_midx,prc_hicp_mmor,prc_hicp_mv12r,prc_hicp_fp,prc_hicp_ctrb,prc_ipc_g20",
+"theme": "Economy and finance",
+"preliminary": false,
+"title": "Inflation (HICP)"
+}
+]
