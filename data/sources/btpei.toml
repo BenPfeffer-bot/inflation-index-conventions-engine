@@ -1,0 +1,26 @@
+# Bibliography of the BTP€i family (MEF Dipartimento del Tesoro): source key -> document, URL,
+# section, retrieved_on. Keys must not repeat a key of data/sources.toml or another family file.
+
+[mef-btpei]
+document = "MEF Dipartimento del Tesoro, BTP€i - BTP indicizzati all'inflazione europea (web page)"
+url = "https://www.dt.mef.gov.it/it/debito_pubblico/titoli_di_stato/quali_sono_titoli/btpei/"
+section = "§2.1 Il Coefficiente di Indicizzazione; §2.2 L'Inflazione di Riferimento; §2.3 Revisioni; §2.4 Mancata Pubblicazione; §2.5 Rimborso del Capitale"
+retrieved_on = "2026-12-01"
+
+[mef-rebase-2025]
+document = "MEF Dipartimento del Tesoro, BTP€i - Nota sul ribasamento dell'Indice Armonizzato dei Prezzi al Consumo ex-tabacco (2025=100) (PDF)"
+url = "https://www.dt.mef.gov.it/export/sites/sitodt/modules/documenti_it/debito_pubblico/coefficienti_indicizzazione/BTPi-Nota-sul-ribasamento-dellIndice-IAPC-2025100.pdf"
+section = "points 1-3, p.1-2"
+retrieved_on = "2026-12-01"
+
+[mef-coefficienti-b2015]
+document = "MEF Dipartimento del Tesoro, Coefficienti di indicizzazione BTP€i, monthly CSV per ISIN, index base 2015=100 (files up to February 2026)"
+url = "https://www.dt.mef.gov.it/it/debito_pubblico/dati_statistici/coefficienti_di_indicizzazione_btpei/"
+section = "bond pages (outstanding and archivio), CSV files 2020-2026; daily rows and footer « Il valore dell'Inflazione di Riferimento al tempo base [...] espresso in base 2015=100 ». Each file, URL and sha256 in data/golden/mef/manifest.csv"
+retrieved_on = "2026-12-01"
+
+[mef-coefficienti-b2025]
+document = "MEF Dipartimento del Tesoro, Coefficienti di indicizzazione BTP€i, monthly CSV per ISIN, index base 2025=100 (files from March 2026)"
+url = "https://www.dt.mef.gov.it/it/debito_pubblico/dati_statistici/coefficienti_di_indicizzazione_btpei/"
+section = "bond pages (outstanding and archivio), CSV files 2026; daily rows and footer « Il valore dell'Inflazione di Riferimento al tempo base [...] espresso in base 2025=100 ». Each file, URL and sha256 in data/golden/mef/manifest.csv"
+retrieved_on = "2026-12-01"

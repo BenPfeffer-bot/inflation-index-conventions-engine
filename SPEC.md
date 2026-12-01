@@ -493,8 +493,8 @@ optional. ADR-0004.
 
 ## 14. Manual downloads needed (sites that block automated clients)
 
-1. AFT: OAT€i coefficients (https://www.aft.gouv.fr/en/node/546), OATi coefficients (node/545),
-   rebasing notices (node/13675, node/13670).
+1. ~~AFT OAT€i coefficients~~: done on 2026-12-01 from a regular browser (the page showed no
+   challenge). Still to fetch: OATi coefficients (node/545) and the OATi rebasing notice (node/13670).
 2. Légifrance: the authenticated JO PDF ("Extrait du JO authentifié") of the OAT€i 2038 decree
    (JORFTEXT000045836816) and of one recent OATi decree. Their formulas are images, so the
    (nj − 1) numerator is not confirmed for France without them.

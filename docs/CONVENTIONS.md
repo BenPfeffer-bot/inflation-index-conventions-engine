@@ -52,7 +52,7 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 |---|---|---|---|---|---|---|---|---|
 | OAT€i | HICPxT EA | 3m (m-3 → m-2) | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | first publication | VERIFIED; coupon floor UNVERIFIED (not used) |
 | OATi | FR CPI ex tobacco | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | **all UNVERIFIED** (aft.gouv.fr 403, no OATi decree read) |
-| BTP€i | HICPxT EA | 3m | daily linear (1st), (d-1)/gg | T6→R5 | T6→R5 | yes (CI < 1) | pre-revision index | VERIFIED |
+| BTP€i | HICPxT EA | 3m | daily linear (1st), (d-1)/gg | T6→R5 | T6→R5 | yes (CI < 1) | pre-revision index | VERIFIED; coupon floor UNVERIFIED (not used); switch to 2025=100 on **1 Mar 2026** |
 | DBR€i/OBL€i | HICPxT EA (unrevised) | 3m | daily linear (1st), (d-1)/D | T6→R5 | T6→R5 | yes | first publication | VERIFIED |
 | SPGB€i | HICPxT EA | 3m | daily linear (1st), (d-1)/dd | T6→R5 | T6→R5 | yes (CI < 1) | revisions ignored | VERIFIED; 2025 rebasing method UNVERIFIED |
 | US TIPS | CPI-U NSA | 3m | daily linear (1st), (t-1)/D | T6→R5 | T6→R5 | yes (par) | first publication | VERIFIED |
@@ -106,6 +106,7 @@ and node/13670.
 | Missing fixing | substitute index (Is), not adjusted later; formula not extracted | `mef-btpei` §2.4 | « si utilizzerà l'Indice Sostitutivo (Is) [...] non sono rettificati. » | trigger VERIFIED, formula UNVERIFIED |
 | Revised fixing | pre-revision index kept | `mef-btpei` §2.3 | « si continuerà ad utilizzare l'indice pubblicato prima della revisione. » | VERIFIED |
 | Rebasing 2015→2025 | CRB = IE Dec 2025 (2025=100) / IE Dec 2025 (2015=100, 128.89), unrounded; base IR × CRB then T6→R5; new CIs from 1 Mar 2026 | `mef-rebase-2025` §1–3 | « CRB è la chiave di ribasamento [...] presa senza arrotondamenti » / « ottenuto troncando il risultato alla sesta cifra decimale e arrotondando alla quinta cifra. » | VERIFIED |
+| Switch date | new coefficients from 1 March 2026 (one day before the AFT and the Finanzagentur) | `mef-rebase-2025` §3 | « dal 1° marzo 2026 in poi, sono ottenuti troncando alla sesta cifra decimale e arrotondando alla quinta » | VERIFIED |
 
 ## DBR€i / OBL€i (Germany, Finanzagentur)
 

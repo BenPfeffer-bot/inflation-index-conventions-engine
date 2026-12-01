@@ -1,0 +1,92 @@
+# BTP€i (Buoni del Tesoro Poliennali indicizzati all'inflazione europea), MEF Dipartimento del Tesoro.
+# Schema: SPEC §4.4. Each field: { value, source, status }, plus `extract` (verbatim from the source,
+# same extracts as docs/CONVENTIONS.md §BTP€i) and `note` (free text). Both are documentation,
+# carried into the trace. mef-btpei is the MEF web page describing the BTP€i (§2.1-2.5);
+# mef-rebase-2025 is the MEF note on the 2025=100 rebasing.
+id = "BTP_EI"
+kind = "bond"
+
+[index]
+value = "HICPXT_EA"
+source = "mef-btpei"
+status = "VERIFIED"
+extract = "Il coefficiente di indicizzazione (Ci) è calcolato sulla base dell’inflazione rilevata dall’Indice Armonizzato dei Prezzi al Consumo dell’Area euro – con esclusione del tabacco – elaborato e pubblicato mensilmente da Eurostat (d’ora in poi Indice Eurostat - Ie)."
+
+[lag_months]
+value = 3
+source = "mef-btpei"
+status = "VERIFIED"
+extract = "IE m-3 è l’Indice Eurostat che precede di 3 mesi quello per il quale viene effettuato il calcolo; [...] IE m-2 è l’Indice Eurostat che precede di 2 mesi quello per il quale viene effettuato il calcolo"
+
+[interpolation]
+value = "daily_linear"
+source = "mef-btpei"
+status = "VERIFIED"
+extract = "IR d,m = IE m-3 + d - 1 / gg * (IE m-2 - IE m-3 )"
+note = "§2.2. The HTML text flattens the fraction (d-1)/gg; that reading gives the constant daily step seen in every MEF coefficient file and is confirmed by the golden tests. mef-rebase-2025 §3: « calcolato secondo le convenzioni standard come interpolazione lineare degli Indici Eurostat IAPC ex-tabacco, con base 2025, del mese m-3 e del mese m-2 »."
+
+[anchor_day]
+value = 1
+source = "mef-btpei"
+status = "VERIFIED"
+extract = "d è il giorno del mese per cui si sta effettuando il calcolo"
+note = "With the factor (d-1)/gg, day 1 of month m gives IE m-3: the interpolation is anchored on the 1st."
+
+[interpolation_daycount]
+value = "actual_days_between_anchors"
+source = "mef-btpei"
+status = "VERIFIED"
+extract = "gg è il numero di giorni effettivi del mese m."
+
+[ref_index_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "mef-btpei"
+status = "VERIFIED"
+extract = "Il valore dell’inflazione di riferimento così ottenuto è troncato alla sesta cifra decimale e arrotondato alla quinta."
+note = "Tie mode of « arrotondato » not defined: HalfUp per SPEC §13 Q5, checked by the golden tests."
+
+[index_ratio_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "mef-btpei"
+status = "VERIFIED"
+extract = "Il valore del coefficiente così ottenuto è troncato alla sesta cifra decimale e arrotondato alla quinta."
+note = "Tie mode of « arrotondato » not defined: HalfUp per SPEC §13 Q5, checked by the golden tests."
+
+[ratio_inputs]
+value = "rounded_ref"
+source = "mef-btpei"
+status = "VERIFIED"
+extract = "CI d,m = inflazione di riferimento d,m / inflazione base / dove l’ inflazione di riferimento è quella illustrata nel seguente paragrafo e per inflazione base si intende il valore dell’inflazione di riferimento alla data di godimento del titolo."
+note = "§2.1 divides the reference inflation of §2.2, whose value « così ottenuto è troncato alla sesta cifra decimale e arrotondato alla quinta »: the numerator is the rounded reference index. Checked by the golden tests (MEF coefficient files)."
+
+[deflation_floor]
+value = "principal_at_maturity"
+source = "mef-btpei"
+status = "VERIFIED"
+extract = "Qualora il valore del coefficiente di indicizzazione relativo al giorno di scadenza sia minore dell’unità, l’importo del capitale da rimborsare sarà pari al valore nominale dei buoni."
+
+[coupon_floor]
+value = "none"
+source = "mef-btpei"
+status = "UNVERIFIED"
+note = "No sentence on a coupon floor in mef-btpei; inferred from silence only."
+
+[fixing_policy]
+value = "FirstPublication"
+source = "mef-btpei"
+status = "VERIFIED"
+extract = "Qualora l’indice dei prezzi dovesse subire revisioni successivamente alla sua iniziale pubblicazione, per i calcoli si continuerà ad utilizzare l’indice pubblicato prima della revisione."
+
+[rebasing_rule]
+value = "published_base_index"
+switches = [{ from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-01" }]
+source = "mef-rebase-2025"
+status = "VERIFIED"
+extract = "I Coefficienti di Indicizzazione (CI) giornalieri (giorno d del mese m), dal 1° marzo 2026 in poi, sono ottenuti troncando alla sesta cifra decimale e arrotondando alla quinta il risultato del seguente rapporto"
+note = "mef-rebase-2025 §1-2: CRB = IE dic 2025 base 2025 / IE dic 2025 base 2015 (« pari a 128,89 »), « presa senza arrotondamenti »; IR (data emissione) base 2025 = IR base 2015 * CRB, « ottenuto troncando il risultato alla sesta cifra decimale e arrotondando alla quinta cifra ». The rebased base IR is published per ISIN in the coefficient file footers (data/instruments). Example IT0005588881: 123.84667 x 100.61/128.89 = 96.6732366... -> 96.67324, as published. The switch date (1 March 2026) differs from the Finanzagentur one (2 March 2026)."
+
+[missing_fixing]
+value = "error"
+source = "project-policy"
+status = "VERIFIED"
+note = "Issuer substitute exists (mef-btpei §2.4: « si utilizzerà l’Indice Sostitutivo (Is), calcolato mediante la seguente formula: IS m = IE m-1 * ( IE m-1 / IE m-13 ) 1/12 [...] Eventuali pagamenti effettuati sulla base dell’indice sostitutivo non sono rettificati. »). ADR-0007: substitutes are data, never computed automatically."
