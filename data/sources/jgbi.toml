@@ -1,0 +1,95 @@
+# Bibliography of the JGBi family (Japan, Ministry of Finance, 10-year inflation-indexed bonds):
+# source key -> document, URL, section, retrieved_on. The mof.go.jp pages and files were read with a
+# plain HTTP client (iice.golden.mof fetch, raw files data/raw/mof/). mof-notice-77 is a PDF
+# encrypted with an empty user password (AES): read with pypdf and the cryptography package.
+
+[mof-jgbi]
+document = "Ministry of Finance Japan, 10-year Inflation-Indexed Bonds (JGBi), product page (English)"
+url = "https://www.mof.go.jp/english/policy/jgbs/topics/bond/10year_inflation/index.htm"
+section = "description of the principal, deflation floor and indexation coefficient"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/index.htm"
+
+[mof-coef]
+document = "Ministry of Finance Japan, Ref Index and Indexation Coefficient applicable to Inflation-Indexed Bonds (English)"
+url = "https://www.mof.go.jp/english/policy/jgbs/topics/bond/10year_inflation/coefficient.htm"
+section = "formulas of the Ref Index (n=10, n>10, n<10) and of the Indexation Coefficient; notes [1] and [2]; « The 2025-base revision of CPI »; 44 monthly Excel files Ekeisuu<YYYYMMDD>.xls, 2023-05-10 to 2027-01-10"
+retrieved_on = "2026-12-01"
+note = "page saved as data/raw/mof/coefficient.htm. « These figures are offered for your information only. Their authenticity should be scrutinized if they are used for the sake of transactions. » The cells of the Excel files are numbers (e.g. 1.036); the golden files write them with the decimals of the quantity, 3 for the Ref Index and 5 for the coefficient (1.03600), because the golden runner compares strings. Several files lack the « Indexation Coefficient » label or the final note; the Ref Index of 2026-09-10 is 113.1 (base 2020) in the August file and 101.7 (base 2025) in the September file."
+
+[mof-notice-77]
+document = "財務省告示第七十七号 (平成16年2月18日, 最終改正 令和8年財務省告示第238号): 物価連動国債の取扱いに関する省令第二条の規定に基づき物価連動国債の想定元金額の算出に関し必要な事項を定める件"
+url = "https://www.mof.go.jp/jgbs/reference/laws/KO-20040218-0077-14.pdf"
+section = "art. 1 (想定元金額), art. 2 (連動係数, 5 dp), art. 3 (適用指数, 3 dp), art. 2 ¶3 (CPI definition), ¶4 (国債発行日の属する月の10日)"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/KO-20040218-0077-14.pdf, 6 pages, text extracted with pypdf (characters one per line in the extraction)"
+
+[mof-auction-28]
+document = "Ministry of Finance Japan, Auction Result of 10-Year Inflation-Indexed JGBs on 20230523 (issue No.28)"
+url = "https://www.mof.go.jp/english/policy/jgbs/auction/calendar/eresul/eresul20230523.htm"
+section = "table row « 10-year Inflation-Indexed Bonds »: Issue Number, Auction Date, Issue Date, Maturity Date, Nominal Coupon"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/auctions/eresul20230523.htm; the page carries no ISIN"
+
+[mof-auction-29]
+document = "Ministry of Finance Japan, Auction Result of 10-Year Inflation-Indexed JGBs on 20240520 (issue No.29)"
+url = "https://www.mof.go.jp/english/policy/jgbs/auction/calendar/eresul/eresul20240520.htm"
+section = "table row « 10-year Inflation-Indexed Bonds »: Issue Number, Auction Date, Issue Date, Maturity Date, Nominal Coupon"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/auctions/eresul20240520.htm; the page carries no ISIN"
+
+[mof-auction-30]
+document = "Ministry of Finance Japan, Auction Result of 10-Year Inflation-Indexed JGBs on 20250522 (issue No.30)"
+url = "https://www.mof.go.jp/english/policy/jgbs/auction/calendar/eresul/eresul20250522.htm"
+section = "table row « 10-year Inflation-Indexed Bonds »: Issue Number, Auction Date, Issue Date, Maturity Date, Nominal Coupon"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/auctions/eresul20250522.htm; the page carries no ISIN"
+
+[mof-auction-31]
+document = "Ministry of Finance Japan, Auction Result of 10-Year Inflation-Indexed JGBs on 20260501 (issue No.31)"
+url = "https://www.mof.go.jp/english/policy/jgbs/auction/calendar/eresul/eresul20260501.htm"
+section = "table row « 10-year Inflation-Indexed Bonds »: Issue Number, Auction Date, Issue Date, Maturity Date, Nominal Coupon"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/auctions/eresul20260501.htm; the page carries no ISIN"
+
+[mof-notice-22]
+document = "平成29年財務省告示第140号 (2017-05-12): 国債の発行等に関する省令第五条第十一項の規定に基づき発行した利付国債の発行条件等 — 利付国庫債券（物価連動・10年）（第22回）, issued 2017-04-13"
+url = "https://www.mof.go.jp/about_mof/act/kokuji_tsuutatsu/kokuji/KO-20170512-0140-14.pdf"
+section = "項目 発行日, 利率, 償還期限, 想定元金額の計算方法 (the reference CPI of the issue)"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/kokuji/KO-20170512-0140-14.pdf; first announced issue of No.22; PDF text read with pypdf (kanji numerals in the notices before 2019-09)"
+
+[mof-notice-23]
+document = "平成30年財務省告示第157号 (2018-06-12): 国債の発行等に関する省令第五条第十一項の規定に基づき発行した利付国債の発行条件等 — 利付国庫債券（物価連動・10年）（第23回）, issued 2018-05-11"
+url = "https://www.mof.go.jp/about_mof/act/kokuji_tsuutatsu/kokuji/KO-20180612-0157-14.pdf"
+section = "項目 発行日, 利率, 償還期限, 想定元金額の計算方法 (the reference CPI of the issue)"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/kokuji/KO-20180612-0157-14.pdf; first announced issue of No.23; PDF text read with pypdf (kanji numerals in the notices before 2019-09)"
+
+[mof-notice-24]
+document = "令和元年財務省告示第31号 (2019-06-11): 国債の発行等に関する省令第五条第十一項の規定に基づき発行した利付国債の発行条件等 — 利付国庫債券（物価連動・10年）（第24回）, issued 2019-05-13"
+url = "https://www.mof.go.jp/about_mof/act/kokuji_tsuutatsu/kokuji/KO-20190611-0031-14.pdf"
+section = "項目 発行日, 利率, 償還期限, 想定元金額の計算方法 (the reference CPI of the issue)"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/kokuji/KO-20190611-0031-14.pdf; first announced issue of No.24; PDF text read with pypdf (kanji numerals in the notices before 2019-09)"
+
+[mof-notice-25]
+document = "令和2年財務省告示第214号 (2020-09-08): 国債の発行等に関する省令第五条第十一項の規定に基づき発行した利付国債の発行条件等 — 利付国庫債券（物価連動・10年）（第25回）, issued 2020-08-07"
+url = "https://www.mof.go.jp/about_mof/act/kokuji_tsuutatsu/kokuji/KO-20200908-214-14.pdf"
+section = "項目 発行日, 利率, 償還期限, 想定元金額の計算方法 (the reference CPI of the issue)"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/kokuji/KO-20200908-214-14.pdf; first announced issue of No.25; PDF text read with pypdf (kanji numerals in the notices before 2019-09)"
+
+[mof-notice-26]
+document = "令和4年財務省告示第61号 (2022-03-09): 国債の発行等に関する省令第五条第十一項の規定に基づき発行した利付国債の発行条件等 — 利付国庫債券（物価連動・10年）（第26回）, issued 2022-02-09"
+url = "https://www.mof.go.jp/about_mof/act/kokuji_tsuutatsu/kokuji/KO-20220309-0061-14.pdf"
+section = "項目 発行日, 利率, 償還期限, 想定元金額の計算方法 (the reference CPI of the issue)"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/kokuji/KO-20220309-0061-14.pdf; first announced issue of No.26; PDF text read with pypdf (kanji numerals in the notices before 2019-09)"
+
+[mof-auction-27]
+document = "Ministry of Finance Japan, Auction Result of 10-Year Inflation-Indexed JGBs on February 9, 2023 (issue No.27)"
+url = "https://www.mof.go.jp/english/policy/jgbs/auction/calendar/eresul/eresul20230209.htm"
+section = "table row « 10-year Inflation-Indexed Bonds »: Issue Number, Auction Date, Issue Date, Maturity Date, Nominal Coupon"
+retrieved_on = "2026-12-01"
+note = "saved as data/raw/mof/auctions/eresul20230209.htm; the page carries no ISIN"

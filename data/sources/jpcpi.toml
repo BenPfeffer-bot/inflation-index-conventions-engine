@@ -1,0 +1,46 @@
+# Bibliography of the Japan CPI excluding fresh food (JPCPI_XFF): source key -> document, URL,
+# section, retrieved_on. The Statistics Bureau CSV files were read with a plain HTTP client
+# (iice.ingest.statjp fetch, raw files data/raw/statjp/zmi<base>aa.csv, CP932). The e-Stat API needs an
+# application ID and is not used.
+
+[statjp-zmi2025]
+document = "Statistics Bureau of Japan, Consumer Price Index 2025-base, monthly national CSV (zmi2025aa.csv)"
+url = "https://www.stat.go.jp/data/cpi/2025/csv/zmi2025aa.csv"
+section = "column « 生鮮食品を除く総合 / All items, less fresh food » coded 0161 (row 3), one row per month, 3 decimals; 2025-01..2026-10"
+retrieved_on = "2026-12-01"
+note = "link text « 月次 （全国） （2025年1月～）（CSV：170KB） » on https://www.stat.go.jp/data/cpi/1.html; sha256 8246d99a3f132d3613bfa0e39907bdab202b7a7f5dce12d137019872407a0327"
+
+[statjp-zmi2020]
+document = "Statistics Bureau of Japan, Consumer Price Index 2020-base, monthly national CSV (zmi2020aa.csv)"
+url = "https://www.stat.go.jp/data/cpi/2020/csv/zmi2020aa.csv"
+section = "column « 生鮮食品を除く総合 / All items, less fresh food » coded 0161 (row 3), one row per month, 3 decimals; 2020-01..2026-10"
+retrieved_on = "2026-12-01"
+note = "link text « 月次 （全国） （2020年1月～）（CSV：526KB） » on https://www.stat.go.jp/data/cpi/1.html; sha256 057e6ea59ba4ff7ae2d6f10cc857600363038edbfa1f0aff3f3d76ae03bb8dd9"
+
+[statjp-zmi2015]
+document = "Statistics Bureau of Japan, Consumer Price Index 2015-base, monthly national CSV (zmi2015aa.csv)"
+url = "https://www.stat.go.jp/data/cpi/2015/csv/zmi2015aa.csv"
+section = "column « 生鮮食品を除く総合 / All items, less fresh food » coded 0161 (row 3), one row per month, 3 decimals; 2015-01..2021-06"
+retrieved_on = "2026-12-01"
+note = "URL built from the pattern of the 2020 and 2025 links (the 1.html page no longer links it); HTTP 200; sha256 a3ff5b01e86abc6a6e07e797e2b0ad461914d33b7c9a82184aa79b794023e5a5. The file ends in 2021-06"
+
+[statjp-cpi-results]
+document = "Statistics Bureau of Japan, 消費者物価指数 集計結果 (CPI results page)"
+url = "https://www.stat.go.jp/data/cpi/1.html"
+section = "list of the CSV, e-Stat and PDF files by base; « （参考値）小数第3位までの指数の開示 »"
+retrieved_on = "2026-12-01"
+note = "Official figures to one decimal: « 公式の数値については、従来と同様、指数と変化率は小数第1位までの表章とします。 » (read on the page itself on 2026-12-01, section « （参考値）小数第3位までの指数の開示 »)"
+
+[statjp-2025plan]
+document = "Statistics Bureau of Japan, 2025-base revision plan (English)"
+url = "https://www.stat.go.jp/english/data/cpi/2025plan.html"
+section = "release schedule of the 2025-base CPI"
+retrieved_on = "2026-12-01"
+note = "« We will begin to release the 2025-base CPI in August 2026. The 2020-base CPI will also be calculated and released until December 2026. » (cited from a prior survey of the page; not read again for this file)"
+
+[statjp-link-2020]
+document = "Statistics Bureau of Japan, 2020-base CPI, Chapter 6 « Linking of old and new indices » (PDF)"
+url = "https://www.stat.go.jp/english/data/cpi/pdf/2020base3-6.pdf"
+section = "Ch. 6 §1(1)"
+retrieved_on = "2026-12-01"
+note = "The Bureau links old and new bases by dividing by the yearly average of the new base year; the JGBi do not use this link (mof-notice-77 art. 2). Cited from a prior survey; not read again for this file"

@@ -32,7 +32,8 @@ def _pages(dataset: str) -> list[bytes]:
 # ---------------------------------------------------------------- ISIN
 
 def test_isin_check_digit_on_existing_isins():
-    ids = sorted(p.stem for p in (REPO / "data" / "instruments").glob("*.toml") if not p.stem.startswith("US"))
+    ids = sorted(p.stem for p in (REPO / "data" / "instruments").glob("*.toml")
+                 if not p.stem.startswith(("US", "JGBI-")))  # JGBI-NNN: MoF issue numbers, ADR-0016
     assert len(ids) >= 42
     for isin in ids:
         assert treasury.isin_check_digit(isin[:11]) == isin[11], isin

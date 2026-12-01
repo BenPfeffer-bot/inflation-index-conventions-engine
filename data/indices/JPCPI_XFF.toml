@@ -1,0 +1,54 @@
+# Consumer price index, all items less fresh food (生鮮食品を除く総合), Japan, national (Statistics Bureau,
+# Ministry of Internal Affairs and Communications). Schema: SPEC §4.2.
+# Sources: statjp-zmi2015, statjp-zmi2020, statjp-zmi2025 (national monthly CSV of each base, column
+# coded 0161 « All items, less fresh food »; see data/sources/jpcpi.toml). The Bureau publishes the
+# index to ONE decimal and the 3-decimal figures as reference values (statjp-cpi-results: « 公式の数値
+# については、従来と同様、指数と変化率は小数第1位までの表章とします。 »). The fixings hold the
+# 1-decimal figure, the 3-decimal CSV value rounded half up (3 months end in 50, printed by
+# `python -m iice.ingest.statjp build`): the MoF Ref Index of the 10th (mof-coef) equals it for all 45 months
+# of the MoF files, 2023-05 to 2026-12. in_flash is left out: the Tokyo-area flash (中旬速報値) is a different
+# series and is not ingested.
+# Each CSV is the current publication of its base. Base 2015 stops in 2021-06 (the last month the MoF
+# links to the 2020 base, see rebasings); base 2020 is published in parallel with base 2025 until
+# December 2026 (statjp-2025plan).
+id = "JPCPI_XFF"
+name = "Consumer price index, all items less fresh food, Japan (Statistics Bureau)"
+publisher = "Statistics Bureau of Japan"
+series = { dataset = "Statistics Bureau CPI national monthly CSV (zmi)", key = "0161" }
+published_decimals = 1
+current_base = "2025=100"
+
+[[bases]]
+id = "2015=100"
+series_key = "0161"   # zmi2015aa.csv, 2015-01..2021-06
+
+[[bases]]
+id = "2020=100"
+series_key = "0161"   # zmi2020aa.csv, 2020-01..2026-10
+valid_from_ref_month = "2021-06"
+
+[[bases]]
+id = "2025=100"
+series_key = "0161"   # zmi2025aa.csv, 2025-01..2026-10
+valid_from_ref_month = "2026-06"
+
+# The links are the ones of the MoF (not the Bureau's own annual-average linking, statjp-link-2020):
+# mof-notice-77 art. 2 divides by the applicable index of 10 September 2021 in both bases (2015 and
+# 2020), then by that of 10 September 2026 in both bases (2020 and 2025). The applicable index of
+# 10 September is the CPI of June (lag 3 months, mof-coef), hence link_month 2021-06 and 2026-06.
+# The two values of each link are fixings of data/fixings/JPCPI_XFF.csv (1 decimal).
+[[rebasings]]
+from_base = "2015=100"
+to_base = "2020=100"
+link_month = "2021-06"
+old_value = "101.7"
+new_value = "99.5"
+source = "mof-notice-77"
+
+[[rebasings]]
+from_base = "2020=100"
+to_base = "2025=100"
+link_month = "2026-06"
+old_value = "113.1"
+new_value = "101.7"
+source = "mof-notice-77"
