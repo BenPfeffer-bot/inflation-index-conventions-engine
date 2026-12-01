@@ -78,10 +78,22 @@ Expected<DataSet> load_data_dir(const fs::path& dir) {
             IICE_TRY_VOID(data.fixings.add(std::move(f)));
         }
     }
-    const fs::path sources = dir / "sources.toml";
-    if (fs::exists(sources, ec)) {
-        IICE_TRY(const std::string text, read_file(sources));
-        IICE_TRY(data.sources, parse_sources_toml(text, sources.string()));
+    // Source bibliography: data/sources.toml plus one file per family under data/sources/.
+    // A key defined twice is an error, never a silent override.
+    std::vector<fs::path> source_files;
+    if (const fs::path main = dir / "sources.toml"; fs::exists(main, ec)) source_files.push_back(main);
+    for (const auto& p : list_files(dir / "sources", ".toml")) source_files.push_back(p);
+    for (const auto& p : source_files) {
+        IICE_TRY(const std::string text, read_file(p));
+        IICE_TRY(auto entries, parse_sources_toml(text, p.string()));
+        for (auto& [key, entry] : entries) {
+            if (data.sources.count(key)) {
+                return make_error(Error(ErrorCode::DataFormat, "source key defined twice")
+                                      .with("key", key)
+                                      .with("file", p.string()));
+            }
+            data.sources.emplace(key, std::move(entry));
+        }
     }
     for (const auto& p : list_files(dir / "calendars" / "business", ".csv")) {
         IICE_TRY(const std::string text, read_file(p));
@@ -97,7 +109,7 @@ std::vector<std::string> check_source_keys(const DataSet& data) {
         if (key.empty()) {
             problems.push_back(where + ": empty source key");
         } else if (!data.sources.count(key)) {
-            problems.push_back(where + ": source key '" + key + "' not in sources.toml");
+            problems.push_back(where + ": source key '" + key + "' not in the source bibliography (sources.toml, sources/*.toml)");
         }
     };
     for (const auto& [id, c] : data.conventions.all()) {

@@ -1,7 +1,7 @@
 """Schema checks for the data directory (SPEC §4, §10 layer 5).
 
 Checks:
-  - sources.toml: every entry has document, url, section, retrieved_on;
+  - sources.toml and sources/*.toml (keys unique across files): every entry has document, url, section, retrieved_on;
   - every `source` key used anywhere in data/ (TOML and CSV source_key) exists in sources.toml;
   - indices/*.toml: required fields, bases, rebasings;
   - conventions/*.toml: every required field is {value, source, status}, status VERIFIED|UNVERIFIED,
@@ -158,7 +158,15 @@ def check_rounding(chain: object, rep: Report, where: str) -> None:
 
 def validate(data: Path) -> Report:
     rep = Report()
-    sources = _load(data / "sources.toml", rep) or {}
+    sources: dict = {}
+    source_files = ([data / "sources.toml"] if (data / "sources.toml").exists() else []) + sorted(
+        (data / "sources").glob("*.toml")
+    )
+    for sf in source_files:
+        for key, entry in (_load(sf, rep) or {}).items():
+            if key in sources:
+                rep.err(f"{sf.name}[{key}]", "source key defined twice")
+            sources[key] = entry
     for key, entry in sources.items():
         for f in SOURCE_FIELDS:
             if not isinstance(entry, dict) or not entry.get(f):
@@ -364,7 +372,7 @@ def validate(data: Path) -> Report:
 
     for key, where in sorted(rep.used_sources.items()):
         if key not in sources:
-            rep.err(where, f"source key {key!r} not in sources.toml")
+            rep.err(where, f"source key {key!r} not in the source bibliography")
     return rep
 
 

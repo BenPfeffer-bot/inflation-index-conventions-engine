@@ -200,7 +200,7 @@ def test_validate_repo_data_and_detects_errors(tmp_path):
     assert any("missing field lag_months" in e for e in errors)
     assert any("lag_monthz: unknown field" in e for e in errors)
     assert any("'linear' not in" in e for e in errors)
-    assert any("'nowhere' not in sources.toml" in e for e in errors)
+    assert any("'nowhere' not in the source bibliography" in e for e in errors)
 
 
 def _conv_with(tmp_path: Path, old: str, new: str) -> list[str]:
@@ -265,3 +265,18 @@ def test_ratio_inputs_t6r5_and_raw_ref():
     # 2026-03-16: 128.89 + 15/31 x (128.15 - 128.89)
     assert ri.raw_ref(dt.date(2026, 3, 16), fix, "2015=100") == Fraction(12889, 100) + Fraction(15, 31) * Fraction(-74, 100)
     assert ri.raw_ref(dt.date(2026, 4, 1), fix, "2015=100") is None
+
+
+def test_validate_per_family_source_files_and_duplicates(tmp_path):
+    data = _mini_data(tmp_path)
+    main = (data / "sources.toml").read_text(encoding="utf-8")
+    first = main.index("[")
+    second = main.index("\n[", first + 1)
+    (data / "sources").mkdir()
+    # Moving one entry into data/sources/ keeps the data valid.
+    (data / "sources" / "moved.toml").write_text(main[first:second], encoding="utf-8")
+    (data / "sources.toml").write_text(main[:first] + main[second + 1:], encoding="utf-8")
+    assert validate.validate(data).errors == []
+    # Defining the same key in two files is an error.
+    (data / "sources" / "dup.toml").write_text(main[first:second], encoding="utf-8")
+    assert any("source key defined twice" in e for e in validate.validate(data).errors)

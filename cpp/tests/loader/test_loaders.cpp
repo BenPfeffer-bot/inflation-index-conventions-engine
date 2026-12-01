@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "iice/io/data_dir.hpp"
@@ -86,6 +88,42 @@ TEST(LoaderDataDir, ReportsUnknownSourceKeys) {
     const auto problems = check_source_keys(*data);
     ASSERT_FALSE(problems.empty());
     EXPECT_NE(problems.front().find("test-rebase"), std::string::npos);
+}
+
+// Copies the mini data set to a fresh temporary directory the test can modify.
+std::filesystem::path copy_mini(const std::string& name) {
+    namespace fs = std::filesystem;
+    const fs::path dst = fs::temp_directory_path() / ("iice-" + name);
+    fs::remove_all(dst);
+    fs::copy(kMini, dst, fs::copy_options::recursive);
+    return dst;
+}
+
+void write_file(const std::filesystem::path& p, const std::string& text) {
+    std::filesystem::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << text;
+}
+
+TEST(LoaderDataDir, SourcesMayBeSplitPerFamily) {
+    const auto dir = copy_mini("sources-split");
+    write_file(dir / "sources" / "family.toml",
+               "[family-only]\ndocument = \"Family terms\"\nurl = \"https://example.invalid/f\"\n");
+    auto data = load_data_dir(dir.string());
+    ASSERT_TRUE(data.has_value()) << data.error().what();
+    EXPECT_EQ(data->sources.count("family-only"), 1U);
+    EXPECT_EQ(data->sources.count("test-terms"), 1U);
+    std::filesystem::remove_all(dir);
+}
+
+TEST(LoaderDataDir, SourceKeyDefinedTwiceIsDataFormat) {
+    const auto dir = copy_mini("sources-dup");
+    write_file(dir / "sources" / "dup.toml",
+               "[test-terms]\ndocument = \"Duplicate\"\nurl = \"https://example.invalid/d\"\n");
+    auto data = load_data_dir(dir.string());
+    ASSERT_FALSE(data.has_value());
+    EXPECT_EQ(data.error().code, ErrorCode::DataFormat);
+    EXPECT_NE(std::string(data.error().what()).find("test-terms"), std::string::npos);
+    std::filesystem::remove_all(dir);
 }
 
 // ---- conventions --------------------------------------------------------------

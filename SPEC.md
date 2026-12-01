@@ -71,6 +71,7 @@ data/
   conventions/*.toml    bond-family and swap conventions, each field with a source key
   instruments/*.toml    individual bonds (ISIN, family, base index value, dates)
   sources.toml          bibliography: every source key -> document, URL, section, retrieved_on
+  sources/<family>.toml per-family bibliography files (keys unique across all files)
   fixings/<INDEX>.csv   normalized monthly fixings with vintages
   calendars/business/<CAL>.csv
   calendars/publication/<INDEX>.csv
