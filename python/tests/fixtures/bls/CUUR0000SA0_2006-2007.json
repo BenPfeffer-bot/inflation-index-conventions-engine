@@ -1,0 +1,230 @@
+{
+ "status": "REQUEST_SUCCEEDED",
+ "responseTime": 26,
+ "message": [],
+ "Results": {
+  "series": [
+   {
+    "seriesID": "CUUR0000SA0",
+    "data": [
+     {
+      "year": "2007",
+      "period": "M12",
+      "periodName": "December",
+      "value": "210.036",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M11",
+      "periodName": "November",
+      "value": "210.177",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M10",
+      "periodName": "October",
+      "value": "208.936",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M09",
+      "periodName": "September",
+      "value": "208.490",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M08",
+      "periodName": "August",
+      "value": "207.917",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M07",
+      "periodName": "July",
+      "value": "208.299",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M06",
+      "periodName": "June",
+      "value": "208.352",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M05",
+      "periodName": "May",
+      "value": "207.949",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M04",
+      "periodName": "April",
+      "value": "206.686",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M03",
+      "periodName": "March",
+      "value": "205.352",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M02",
+      "periodName": "February",
+      "value": "203.499",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2007",
+      "period": "M01",
+      "periodName": "January",
+      "value": "202.416",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M12",
+      "periodName": "December",
+      "value": "201.8",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M11",
+      "periodName": "November",
+      "value": "201.5",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M10",
+      "periodName": "October",
+      "value": "201.8",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M09",
+      "periodName": "September",
+      "value": "202.9",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M08",
+      "periodName": "August",
+      "value": "203.9",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M07",
+      "periodName": "July",
+      "value": "203.5",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M06",
+      "periodName": "June",
+      "value": "202.9",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M05",
+      "periodName": "May",
+      "value": "202.5",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M04",
+      "periodName": "April",
+      "value": "201.5",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M03",
+      "periodName": "March",
+      "value": "199.8",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M02",
+      "periodName": "February",
+      "value": "198.7",
+      "footnotes": [
+       {}
+      ]
+     },
+     {
+      "year": "2006",
+      "period": "M01",
+      "periodName": "January",
+      "value": "198.3",
+      "footnotes": [
+       {}
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

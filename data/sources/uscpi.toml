@@ -1,0 +1,34 @@
+# Bibliography of the US CPI-U NSA index (USCPI_U_NSA): source key -> document, URL, section,
+# retrieved_on. Keys must not repeat a key of data/sources.toml or another family file.
+# www.bls.gov pages answer HTTP 403 to automated clients and were not read; the BLS API and the
+# TreasuryDirect PDFs below were fetched with a plain HTTP client (iice.ingest.bls, curl).
+# First publications (ADR-0010) cite fiscaldata-tips-detail, defined in data/sources/tips.toml: the
+# Ref CPI on the 1st of M (= CPI of M-3, 31 CFR 356 App. B §I.B.3), 5-decimal strings trimmed to the
+# BLS precision only when the dropped digits are zeros. The 4 months that differ from the current
+# BLS value were checked in the TreasuryDirect PDFs that published them
+# (https://www.treasurydirect.gov/instit/annceresult/tipscpi/2016/): CPI_20160715.pdf « May 2016
+# 240.236 June 2016 241.038 » (sha256 96f6ff3f5039f865b36d4aed05f42fefad19fcb617176ec177cc508a5625aa4c),
+# CPI_20161018.pdf « July 2016 240.647 August 2016 240.853 »
+# (sha256 eb87f1df1cbc9b318adfc4799dc6d1b5ba1829fbf9a1c4c7496c17f740cb4cbd); the BLS now serves
+# 240.229, 241.018, 240.628, 240.849.
+
+[bls-cpi-u-api]
+document = "U.S. Bureau of Labor Statistics, Public Data API v2 (no key), series CUUR0000SA0 (CPI-U, U.S. city average, all items, not seasonally adjusted), JSON"
+url = "https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0?startyear=2023&endyear=2026"
+section = "Results.series[0].data[]: year, period M01-M12, value (published string); 12 requests of at most 10 years (1913-2026); 2025 M10 value « - » with footnote « X: Data unavailable due to the 2025 lapse in appropriations »"
+retrieved_on = "2026-12-01"
+note = "Current values only. Raw files data/raw/bls/CUUR0000SA0_<from>-<to>.json (iice.ingest.bls fetch)"
+
+[td-cpi-2601]
+document = "TreasuryDirect, Treasury Inflation-Protected Securities (TIPS), Ref CPI and Index Ratios for January 2026 (PDF CPI_20251218.pdf)"
+url = "https://www.treasurydirect.gov/instit/annceresult/tipscpi/2025/CPI_20251218.pdf"
+section = "footer of every page: « CPI-U (NSA) for: September 2025 324.800 October 2025 325.604 November 2025 324.122 »; Ref CPI January 1 2026 = 325.60400"
+retrieved_on = "2026-12-01"
+note = "Substitute announced by the Treasury for the October 2025 CPI-U, which the BLS did not publish (31 CFR 356 App. B §I.B.4(iv): « We will not replace it with the actual CPI when it is reported »). sha256 7e29007f9408582504cd7b583b21c3af492d77d4c6ffff78b5affdbd2846eae2. The companion CPI_20251218.xml named by Fiscal Data answers HTTP 404."
+
+[treasury-tips-announcement-20261112]
+document = "Department of the Treasury, Bureau of the Fiscal Service, Treasury Offering Announcement, 9-Year 8-Month TIPS (reopening), CUSIP 91282CRE3, embargoed until 11/12/2026 11:00 AM (PDF A_20261112_4.pdf)"
+url = "https://www.treasurydirect.gov/instit/annceresult/press/preanre/2026/A_20261112_4.pdf"
+section = "INDEX INFORMATION: « CPI Base Reference Period ..... 1982-1984 »"
+retrieved_on = "2026-12-01"
+note = "sha256 ef9ab74d19525fd37001873c4e3db1bc1acd1fad9134490dd12545f4df096119. The TreasuryDirect auction web service (https://www.treasurydirect.gov/TA_WS/securities/search?type=TIPS&format=json, 271 TIPS auctions) gives cpiBaseReferencePeriod « 1982-1984=100 » for 269 auctions and « 1982-1984 » for 2, no other value."

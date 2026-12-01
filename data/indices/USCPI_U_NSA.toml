@@ -1,0 +1,20 @@
+# CPI for All Urban Consumers (CPI-U), U.S. city average, all items, not seasonally adjusted.
+# Schema: SPEC §4.2.
+# Sources: bls-cpi-u-api (series CUUR0000SA0, values as published: 3 decimals since 2007, 1 decimal
+# before; October 2025 not published, « Data unavailable due to the 2025 lapse in appropriations »);
+# treasury-tips-announcement-20261112 (base: « CPI Base Reference Period ..... 1982-1984 », TIPS
+# CUSIP 91282CRE3; 31 CFR 356 App. D: « We provide the base reference period for a particular
+# inflation-protected security on the auction announcement for that security »). The identifier
+# 1982-84=100 is the project's name for that base. The BLS pages on the base and on revisions
+# (www.bls.gov) refuse automated clients and were not read.
+# in_flash is left out: the BLS publishes no flash estimate of this series in the API.
+id = "USCPI_U_NSA"
+name = "CPI-U, U.S. city average, all items, not seasonally adjusted (BLS)"
+publisher = "BLS"
+series = { dataset = "BLS Public Data API v2", key = "CUUR0000SA0" }
+published_decimals = 3
+current_base = "1982-84=100"
+
+[[bases]]
+id = "1982-84=100"
+series_key = "CUUR0000SA0"

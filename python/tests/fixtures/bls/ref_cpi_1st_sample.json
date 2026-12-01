@@ -1,0 +1,149 @@
+{
+ "data": [
+  {
+   "index_date": "2016-04-01",
+   "ref_cpi": "236.91600"
+  },
+  {
+   "index_date": "2016-05-01",
+   "ref_cpi": "237.11100"
+  },
+  {
+   "index_date": "2016-06-01",
+   "ref_cpi": "238.13200"
+  },
+  {
+   "index_date": "2016-07-01",
+   "ref_cpi": "239.26100"
+  },
+  {
+   "index_date": "2016-08-01",
+   "ref_cpi": "240.23600"
+  },
+  {
+   "index_date": "2016-09-01",
+   "ref_cpi": "241.03800"
+  },
+  {
+   "index_date": "2016-10-01",
+   "ref_cpi": "240.64700"
+  },
+  {
+   "index_date": "2016-11-01",
+   "ref_cpi": "240.85300"
+  },
+  {
+   "index_date": "2016-12-01",
+   "ref_cpi": "241.42800"
+  },
+  {
+   "index_date": "2017-01-01",
+   "ref_cpi": "241.72900"
+  },
+  {
+   "index_date": "2017-02-01",
+   "ref_cpi": "241.35300"
+  },
+  {
+   "index_date": "2017-03-01",
+   "ref_cpi": "241.43200"
+  },
+  {
+   "index_date": "2025-04-01",
+   "ref_cpi": "317.67100"
+  },
+  {
+   "index_date": "2025-05-01",
+   "ref_cpi": "319.08200"
+  },
+  {
+   "index_date": "2025-06-01",
+   "ref_cpi": "319.79900"
+  },
+  {
+   "index_date": "2025-07-01",
+   "ref_cpi": "320.79500"
+  },
+  {
+   "index_date": "2025-08-01",
+   "ref_cpi": "321.46500"
+  },
+  {
+   "index_date": "2025-09-01",
+   "ref_cpi": "322.56100"
+  },
+  {
+   "index_date": "2025-10-01",
+   "ref_cpi": "323.04800"
+  },
+  {
+   "index_date": "2025-11-01",
+   "ref_cpi": "323.97600"
+  },
+  {
+   "index_date": "2025-12-01",
+   "ref_cpi": "324.80000"
+  },
+  {
+   "index_date": "2026-01-01",
+   "ref_cpi": "325.60400"
+  },
+  {
+   "index_date": "2026-02-01",
+   "ref_cpi": "324.12200"
+  },
+  {
+   "index_date": "2026-03-01",
+   "ref_cpi": "324.05400"
+  },
+  {
+   "index_date": "2026-04-01",
+   "ref_cpi": "325.25200"
+  },
+  {
+   "index_date": "2026-05-01",
+   "ref_cpi": "326.78500"
+  },
+  {
+   "index_date": "2026-06-01",
+   "ref_cpi": "330.21300"
+  },
+  {
+   "index_date": "2026-07-01",
+   "ref_cpi": "333.02000"
+  },
+  {
+   "index_date": "2026-08-01",
+   "ref_cpi": "335.12300"
+  },
+  {
+   "index_date": "2026-09-01",
+   "ref_cpi": "333.95200"
+  },
+  {
+   "index_date": "2026-10-01",
+   "ref_cpi": "333.91800"
+  },
+  {
+   "index_date": "2026-11-01",
+   "ref_cpi": "334.98000"
+  }
+ ],
+ "meta": {
+  "count": 32,
+  "labels": {
+   "index_date": "Index Date",
+   "ref_cpi": "Reference CPI"
+  },
+  "dataTypes": {
+   "index_date": "DATE",
+   "ref_cpi": "NUMBER"
+  },
+  "dataFormats": {
+   "index_date": "YYYY-MM-DD",
+   "ref_cpi": "10.2"
+  },
+  "total-count": 32,
+  "total-pages": 1
+ }
+}

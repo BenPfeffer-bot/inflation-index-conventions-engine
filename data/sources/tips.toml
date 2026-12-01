@@ -1,0 +1,21 @@
+# Bibliography of the TIPS family (US Treasury): source key -> document, URL, section,
+# retrieved_on. Keys must not repeat a key of data/sources.toml or another family file.
+
+[cfr-356]
+document = "31 CFR Part 356, Sale and Issue of Marketable Book-Entry Treasury Bills, Notes, and Bonds (Department of the Treasury Circular, Public Debt Series No. 1-93), eCFR, up to date as of 2026-11-25"
+url = "https://www.ecfr.gov/api/versioner/v1/full/2026-11-25/title-31.xml?part=356"
+section = "§356.2 (definitions: Consumer Price Index, Index ratio); §356.30(b) (payment at maturity); Appendix B §I.B.3 (Reference CPI, examples), §I.B.4 (index contingencies); Appendix D (CPI base reference period)"
+retrieved_on = "2026-12-01"
+note = "readable page: https://www.ecfr.gov/current/title-31/subtitle-B/chapter-II/subchapter-A/part-356. The formulas of App. B are images; the extracts quoted in data/conventions/TIPS.toml are text and were checked verbatim in the XML."
+
+[fiscaldata-tips-summary]
+document = "U.S. Treasury, Fiscal Data, TIPS and CPI Data — Summary (dataset tips_cpi_data_summary)"
+url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/tips_cpi_data_summary"
+section = "one row per outstanding TIPS: cusip, series, interest_rate, original_issue_date, dated_date, maturity_date, ref_cpi_on_dated_date (published with 6 decimals). Query URL and sha256 in data/golden/treasury/manifest.csv"
+retrieved_on = "2026-12-01"
+
+[fiscaldata-tips-detail]
+document = "U.S. Treasury, Fiscal Data, TIPS and CPI Data — Detail (dataset tips_cpi_data_detail)"
+url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/tips_cpi_data_detail"
+section = "one row per (cusip, index_date) from 2008-05-01: ref_cpi and index_ratio (5 decimals), pdf_link to the TreasuryDirect CPI_YYYYMMDD.pdf that published them. Query URL and sha256 in data/golden/treasury/manifest.csv"
+retrieved_on = "2026-12-01"
