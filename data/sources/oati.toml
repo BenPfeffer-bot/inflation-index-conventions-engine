@@ -1,0 +1,55 @@
+# Bibliography of the OATi family (France, Agence France Trésor; OATs indexed on the French CPI
+# excluding tobacco): source key -> document, URL, section, retrieved_on. Légifrance pages answer
+# HTTP 403 to plain HTTP clients; they were read with a web-fetch tool. aft.gouv.fr refuses
+# automated clients: its files were saved by hand from the public page in a regular browser, and
+# are parsed offline (iice.golden.aft_oati). The key ecb-eligible-assets is defined in
+# data/sources/oatei.toml.
+
+[jo-oati-2039]
+document = "Arrêté du 6 juin 2023 relatif à la création d'obligations assimilables du Trésor indexées sur l'inflation 0,55 % 1er mars 2039 (NOR ECOT2315346A), Journal officiel électronique authentifié n° 0134 du 11/06/2023, texte 3"
+url = "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000047664410"
+section = "art. 1-5; formulas of art. 3 (reference, substitute index), art. 4 (CI) and art. 5 (clé de passage) are images, read visually from the authenticated PDF"
+retrieved_on = "2026-12-01"
+note = "authenticated PDF: https://www.legifrance.gouv.fr/download/file/kONM7XCFtUP-8qj-5T_gze1pWrS6r3xlNl0T8Bw0saA=/JOE_TEXTE, sha256 e79aa0917d43c27a977b1194271c66958991d5778aaaffd84beb10675189f1fa"
+
+[jo-oati-creations]
+document = "Creation arrêtés of the OATis (indexed on « l'indice des prix à la consommation »), read on Légifrance; dated date = « date de jouissance de l'OAT lors de sa première émission, soit le … » (art. 4); same IPC definition as jo-oati-2039 art. 3 (« l'indice définitif des prix à la consommation, hors tabac, pour l'ensemble des ménages, France entière (métropole et DOM) »)"
+url = "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000047664410"
+section = "art. 3, 4. 0,10 % 1/3/2036: JORFTEXT000042113419 (arrêté du 8 juillet 2020, dated 2020-03-01); 0,10 % 1/3/2032: JORFTEXT000043508561 (14 mai 2021, 2021-03-01); 0,10 % 1/3/2028: JORFTEXT000034035492 (10 février 2017, 2016-03-01); 0,55 % 1/3/2039: JORFTEXT000047664410 (6 juin 2023, 2023-03-01); matured: 0,10 % 1/3/2025: JORFTEXT000030252049 (2014-03-01); 2,10 % 25/7/2023: JORFTEXT000018129497 (2007-07-25); 0,10 % 25/7/2021: JORFTEXT000026501375 (2012-07-25); 1,30 % 25/7/2019: JORFTEXT000021715629 (2009-07-25); 1 % 25/7/2017: JORFTEXT000000420435 (2005-07-25)"
+retrieved_on = "2026-12-01"
+note = "Each URL is https://www.legifrance.gouv.fr/jorf/id/<JORFTEXT>. Every dated date agrees with row 6 of aft-oati-coef / aft-oati-histo. Not found on Légifrance: OATi 3,40 % 25/7/2029 and BTANi 0,45 % 25/7/2016 (dated date taken from the AFT files only). None of the arrêtés gives a numeric référence de base."
+
+[aft-oati-page]
+document = "Agence France Trésor, OATis key figures (web page)"
+url = "https://www.aft.gouv.fr/en/oatis-key-figures"
+section = "base change 2015 -> 2025 (key 99.95/119.76); file links (coefficients up to 1 January 2027; base 1998 coefficients from 25 July 1998 to 1 March 2016; long series of price indexes); list of the 5 OATis"
+retrieved_on = "2026-12-01"
+note = "redirect from https://www.aft.gouv.fr/en/node/545; page text copied by hand from a regular browser (aft.gouv.fr refuses automated clients)"
+
+[aft-oati-coef]
+document = "Agence France Trésor, OATi indexation coefficients up to 01 January 2027, file 2026-11_coef_oati-janvier27.xls (XLSX content despite the .xls name)"
+url = "https://www.aft.gouv.fr/files/medias-aft/3_Dette/3.3_OATi/2026-11_coef_oati-janvier27.xls"
+section = "sheet Coeff_FR: header rows 2-8 (coupon, maturity, dated date, référence de base in base 2025=100), daily rows from row 10 (1998-07-25 .. 2027-01-01, reference restated in base 2025)"
+retrieved_on = "2026-12-01"
+note = "link text on aft-oati-page « Download indexation coefficients up to 01 January 2027 (XLS - 456Ko) »; sha256 e1c3fca59d4cb5343b93bf681a55176f45fd88ea900595664983af563cc6e2f2. Golden rows from 2026-03-02 only (1,836); left out: 10,082 references and 18,486 coefficients before 2026-03-02 (restated or base-2015 values); one stray text cell J10390 = 's' ignored."
+
+[aft-oati-histo]
+document = "Agence France Trésor, historical data, base 1998 indexation coefficients from 25 July 1998 to 01 March 2016, file coef_oati_histo_1998_2016.xls"
+url = "https://www.aft.gouv.fr/files/medias-aft/3_Dette/3.3_OATi/coef_oati_histo_1998_2016.xls"
+section = "sheet Coeff_FR: header rows 2-8 (7 bonds incl. one BTANi; référence de base in base 1998=100), daily rows from row 10 (1998-07-25 .. 2016-03-01)"
+retrieved_on = "2026-12-01"
+note = "link text on aft-oati-page « Historical data - Base 1998 indexation coefficients since 25 July 1998 to 01 March 2016 (XLS - 842 Ko) »; sha256 04d7e1cadbfcdf212da490773ab5737f7beacd0ba45a4be3b6aedf7378af3424. Golden rows: 16,005 (OATi 3,40 % 2029 from ecb-eligible-assets; OATi 2,10 % 2023 and 0,10 % 2025 from ecb-eligible-assets-2023-03-01). Left out: 9,648 coefficients of the 4 bonds without an ISIN in either list (BTANi 0,45 % 2016, OATi 1 % 2017, 1,30 % 2019, 0,10 % 2021) and 365 references before 1999-07-25 (no live bond with an ISIN)."
+
+[aft-oati-rebase-2026]
+document = "Agence France Trésor, press release « 18 February 2026: New reference year for the French Consumer Price Index »"
+url = "https://www.aft.gouv.fr/en/publications/communiques-presse/18-february-2026-new-reference-year-french-consumer-price-index"
+section = "whole text; conversion factor 99.95/119.76 (formula image read visually)"
+retrieved_on = "2026-12-01"
+note = "redirect from https://www.aft.gouv.fr/en/node/13670; text copied by hand from a regular browser"
+
+[ecb-eligible-assets-2023-03-01]
+document = "European Central Bank, list of eligible marketable assets of 1 March 2023 (archived daily file), file ea_csv_230301.csv (issuer « Central government: French Republic »)"
+url = "https://www.ecb.europa.eu/paym/coll/assets/html/dla/ea_MID/ea_csv_230301.csv.gz"
+section = "columns ISIN_CODE, MATURITY_DATE, COUPON_RATE (%)"
+retrieved_on = "2026-12-01"
+note = "used only for the ISIN of the OATis matured before the current list (ecb-eligible-assets): 2,10 % 25/7/2023 = FR0010585901, 0,10 % 1/3/2025 = FR0012558310, each matched on (maturity date, coupon), unique pair; sha256 of the decompressed CSV (UTF-16, tab-separated) 215033c5adf6b1f7f01401b093712576470299cbe1f4ca50afa7decaf24256c8"

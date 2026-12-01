@@ -1,0 +1,38 @@
+# Bibliography of the French CPI excluding tobacco (FRCPI_XT): source key -> document, URL, section,
+# retrieved_on. Keys must not repeat a key of data/sources.toml or another family file.
+# The INSEE BDM SDMX service was read with a plain HTTP client (iice.ingest.insee fetch, raw files
+# data/raw/insee/<idbank>.xml). aft.gouv.fr refuses automated clients: its file was saved by hand
+# from the public page in a regular browser and is parsed offline.
+# Series choice (ADR-0011, iice.ingest.insee choose): in each base the France series equals every
+# AFT publication of that base, and the metropolitan France series differs on most months:
+# base 1998 000641194 vs 000641266 (116 discriminating months), base 2015 001763852 vs 001764305
+# (118), base 2025 011814056 vs 011814062 (9). Example: December 2025, base 2025: AFT 99.95,
+# France 99.95, metropolitan France 99.94.
+
+[aft-oati-ipc]
+document = "Agence France Trésor, long series of price indexes used for the OATi (consumer price index excluding tobacco, France, source Insee), XLS, file 2026-11_IPC.xls"
+url = "https://www.aft.gouv.fr/en/oatis-key-figures"
+section = "sheet Ind_FR: one row per month from 1997-10; columns « indice », « m/m-12 », « base 2025 », « base 2015 », « base 1998 », « base 1990 ». Cells with at most 2 decimals are INSEE publications; cells with 5 decimals are AFT base conversions. The « base 1998 » cells before 1999-01 are all « base 1990 » x 100/114.9, even those printed 100.0"
+retrieved_on = "2026-12-01"
+note = "link text « Long series of price indexes ... Download the data (XLS - 85 Ko) », href /files/medias-aft/3_Dette/3.3_OATi/2026-11_IPC.xls (data/raw/aft-oati/PAGE_NOTES.txt); sha256 4456eb235a0896cc66939d01469b5fef0f11044ec559de111563c976a47242b3. Used as revision-0 first publications (ADR-0010): 204 months in base 1998 (1999-01..2015-12), 121 in base 2015 (2015-12..2025-12), 11 in base 2025 (2025-12..2026-10), all equal to the current INSEE values"
+
+[insee-bdm-011814056]
+document = "INSEE, Banque de données macro-économiques, série 011814056 « Indice des prix à la consommation - Base 2025 - Ensemble des ménages - France - Ensemble hors Tabac », SDMX 2.1"
+url = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/011814056"
+section = "Series attributes (TITLE_FR, DECIMALS=2, LAST_UPDATE 2026-11-13); Obs TIME_PERIOD, OBS_VALUE (string as served, a trailing zero dropped), OBS_QUAL DEF; 1996-01..2026-10"
+retrieved_on = "2026-12-01"
+note = "Current values only. Months before 2025-12 are back-calculations in base 2025. Metropolitan France series 011814062 also fetched for the series choice and not used"
+
+[insee-bdm-001763852]
+document = "INSEE, Banque de données macro-économiques, série 001763852 « Indice des prix à la consommation - Base 2015 - Ensemble des ménages - France - Ensemble hors tabac - Séries arrêtées », SDMX 2.1"
+url = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001763852"
+section = "Obs TIME_PERIOD, OBS_VALUE, OBS_QUAL DEF; 1990-01..2025-12 (LAST_UPDATE 2026-01-15); December 2025 = 119.76"
+retrieved_on = "2026-12-01"
+note = "Discontinued series. Metropolitan France series 001764305 also fetched for the series choice and not used"
+
+[insee-bdm-000641194]
+document = "INSEE, Banque de données macro-économiques, série 000641194 « Indice mensuel des prix à la consommation - Base 1998 - Secteurs conjoncturels - Ensemble des ménages - France entière - Ensemble hors tabac - Série arrêtée », SDMX 2.1"
+url = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/000641194"
+section = "Obs TIME_PERIOD, OBS_VALUE, OBS_QUAL DEF; 1990-01..2015-12 (LAST_UPDATE 2016-01-13); 1 decimal up to 2005-12, 2 decimals from 2006-01; December 2015 = 126.03"
+retrieved_on = "2026-12-01"
+note = "Discontinued series, listed in the BDM dataflow IPC-1998. Metropolitan France series 000641266 also fetched for the series choice and not used"
