@@ -1,0 +1,94 @@
+# SPGB€i (Bonos y Obligaciones del Estado indexados a la inflación europea), Tesoro Público.
+# Schema: SPEC §4.4. Each field: { value, source, status }, plus `extract` (verbatim from the
+# source, same extracts as docs/CONVENTIONS.md §SPGB€i) and `note` (free text). Main source:
+# boe-es-2036, the Orden ECM/1019/2024 of the ES 1,15 % 30/11/2036 (point 3, letters d to l); the
+# Tesoro general-characteristics sheet (tesoro-bonos-indexados) and the 2025 rebasing note
+# (tesoro-rebase-2025) complete it. Only the 2036 Orden was read in full; the other bonds are
+# covered by the Tesoro sheet, which states the same rules for all of them.
+id = "SPGB_EI"
+kind = "bond"
+
+[index]
+value = "HICPXT_EA"
+source = "boe-es-2036"
+status = "VERIFIED"
+extract = "Índice de Precios de Consumo armonizado ex-tabaco para la zona euro, calculado y publicado mensualmente por Eurostat"
+
+[lag_months]
+value = 3
+source = "boe-es-2036"
+status = "VERIFIED"
+extract = "IPCm-3 es el Índice de Precios de Consumo armonizado ex-tabaco del tercer mes anterior a la fecha de cálculo publicado por Eurostat. IPCm-2 es el Índice de Precios de Consumo armonizado ex-tabaco del segundo mes anterior a la fecha de cálculo publicado por Eurostat."
+
+[interpolation]
+value = "daily_linear"
+source = "tesoro-bonos-indexados"
+status = "VERIFIED"
+extract = "Se trata de un índice que mide la inflación día a día y se calcula por interpolación lineal atendiendo a la siguiente fórmula"
+note = "boe-es-2036 3.g: « IRd,m = IPCm-3 + (IPCm-2 – IPCm-3)*(d-1)/dd »; bde-1432 §1.1 « se calcula diariamente por interpolación lineal »."
+
+[anchor_day]
+value = 1
+source = "tesoro-bonos-indexados"
+status = "VERIFIED"
+extract = "El índice de referencia aplicable al primer día de un mes m es el IPC del mes m-3"
+
+[interpolation_daycount]
+value = "actual_days_between_anchors"
+source = "boe-es-2036"
+status = "VERIFIED"
+extract = "dd es el número de días del mes de la fecha de cálculo."
+
+[ref_index_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "boe-es-2036"
+status = "VERIFIED"
+extract = "El Coeficiente de Indexación y los Índices de Referencia se truncarán al sexto decimal y se redondearán al quinto decimal."
+note = "Tie mode of « redondearán » not defined: HalfUp per SPEC §13 Q5, checked by the golden tests."
+
+[index_ratio_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "boe-es-2036"
+status = "VERIFIED"
+extract = "El Coeficiente de Indexación y los Índices de Referencia se truncarán al sexto decimal y se redondearán al quinto decimal."
+note = "Tie mode of « redondearán » not defined: HalfUp per SPEC §13 Q5, checked by the golden tests."
+
+[ratio_inputs]
+value = "rounded_ref"
+source = "boe-es-2036"
+status = "VERIFIED"
+extract = "CId,m = Índice de Referencia d,m / Índice Base [...] El Índice Base es el Índice de Referencia en la fecha de inicio de devengo del primer cupón."
+note = "The Índice de Referencia of the quotient is the one that « se truncar[á] al sexto decimal y se redonde[a] al quinto decimal ». The fraction of the CI formula is an image in the Orden (text extraction: « CId,m = Índice de Referencia d,m Índice Base »). ADR-0011: on the 25,977 golden rows computable from the first-publication fixings, T6R5(rounded ref / base) reproduces all of them and T6R5(unrounded ref / base) fails on 49 (none the other way round); the rounded reference settles the reading."
+
+[deflation_floor]
+value = "principal_at_maturity"
+source = "boe-es-2036"
+status = "VERIFIED"
+extract = "En el caso de que el Coeficiente de Indexación aplicable en la fecha de vencimiento sea inferior a uno, las Obligaciones se amortizarán a la par."
+note = "tesoro-bonos-indexados words it on the index: « En el caso de que el índice de referencia correspondiente a la fecha de vencimiento fuera inferior al índice base, el importe de la amortización será igual al nominal. » The two readings differ only at a rounding tie."
+
+[coupon_floor]
+value = "none"
+source = "bde-1432"
+status = "VERIFIED"
+extract = "El valor del cupón pagadero podrá ser menor, igual o superior al cupón real, dependiendo de cuál es el valor del coeficiente de indexación aplicado."
+
+[fixing_policy]
+value = "FirstPublication"
+source = "boe-es-2036"
+status = "VERIFIED"
+extract = "Las revisiones que puedan producirse en los Índices de Precios tras su publicación inicial no podrán dar lugar a revisiones en los Índices de Referencia publicados ni el cupón pagadero o nominal actualizado calculados en base a dichos Índices de Referencia."
+
+[rebasing_rule]
+value = "published_base_index"
+switches = [{ from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]
+source = "tesoro-rebase-2025"
+status = "VERIFIED"
+extract = "Los Coeficientes de Indexación calculados para el periodo comprendido entre la fecha de emisión y el 1 de marzo de 2026 no se verán modificados. El nuevo Índice Base (Índice de referencia en la fecha de inicio de devengo del primer cupón) se truncará al sexto decimal y se redondeará al quinto decimal y se aplicará a los Coeficientes de Indexación que se calculen para el 2 de marzo de 2026 y fechas posteriores."
+note = "Rebasing coefficient: CRB = IE Dec2025 Base2025 / IE Dec2025 Base2015 (« no revisado »), IR base 2025 = IR base 2015 x CRB (formulas are images, read in the text extraction). The rebased Índice Base is published per bond in the header of coef_index.xlsx. Check: ES0000012O18, 124.04667 x 100.61/128.89 = 96.829354... -> 96.82935, as published. Legal rule: boe-es-2036 3.k « se efectuará de modo que no se altere la evolución normal del Coeficiente de Indexación. »"
+
+[missing_fixing]
+value = "error"
+source = "project-policy"
+status = "VERIFIED"
+note = "Issuer substitute exists (boe-es-2036 3.j: « ISt = IPCt-1*(IPCt-1/IPCt-13)1/12 », if the index is not published 15 days before the payment date; payments made on a substitute are not revised). ADR-0007: substitutes are data, never computed automatically."

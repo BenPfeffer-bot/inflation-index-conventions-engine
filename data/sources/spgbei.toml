@@ -1,0 +1,58 @@
+# Bibliography of the SPGB€i family (Tesoro Público, Spain): source key -> document, URL, section,
+# retrieved_on. Keys must not repeat a key of data/sources.toml or another family file. The keys
+# ecb-eligible-assets (data/sources/oatei.toml) and ecb-eligible-assets-2023-03-01
+# (data/sources/oati.toml) are defined there and used here for the ISINs (issuer « Central government:
+# Kingdom of Spain »).
+
+[boe-es-2036]
+document = "Orden ECM/1019/2024, de 24 de septiembre, por la que se dispone la emisión de Obligaciones del Estado a doce años indexadas a la inflación europea, mediante el procedimiento de sindicación (BOE-A-2024-19284), ES 1,15 % 30/11/2036"
+url = "https://boe.es/boe/dias/2024/09/25/pdfs/BOE-A-2024-19284.pdf"
+section = "point 3, letters d), e), g), h), j), k), l)"
+retrieved_on = "2026-12-01"
+
+[bde-1432]
+document = "Banco de España, Comunicación 32/14 (May 2014), características generales de la deuda indexada"
+url = "https://www.bde.es/f/webbde/INF/MenuVertical/MercadoDeDeudaPublica/Comunicaciones/2014/comu1432.pdf"
+section = "§1.1 Índice de Referencia diario; §2.3 cupón pagadero"
+retrieved_on = "2026-12-01"
+
+[tesoro-emisiones-indexadas]
+document = "Tesoro Público, page « Emisiones indexadas » (links to the coefficient files, the general characteristics and the rebasing note)"
+url = "https://www.tesoro.es/deuda-publica/valores-del-tesoro/emisiones-indexadas"
+section = "whole page"
+retrieved_on = "2026-12-01"
+
+[tesoro-bonos-indexados]
+document = "Tesoro Público, Características Generales de los Bonos y Obligaciones del Estado indexados a la inflación europea (BonosIndexados.pdf, 2 pages)"
+url = "https://www.tesoro.es/documents/d/tesoro/bonosindexados-pdf"
+section = "whole document; the formulas of Índice de Referencia diario and Coeficiente de Indexación are images, the first is repeated in text in boe-es-2036 3.g"
+retrieved_on = "2026-12-01"
+note = "sha256 e6ad36bcbe29775f048749b564d6f81744750c9ebdd31e4590dc59574ba5f19b"
+
+[tesoro-rebase-2025]
+document = "Tesoro Público, Bonos y Obligaciones del Estado indexados a la inflación europea. Cambio de base en el IPCA (2025=100) (20260211_HIPC nota web.pdf, 1 page)"
+url = "https://www.tesoro.es/documents/d/tesoro/20260211_hipc-nota-web-pdf"
+section = "whole document; the formula of the coeficiente de cambio de base is an image, read in the text extraction"
+retrieved_on = "2026-12-01"
+note = "sha256 f6a432e7e097892fed3ebee080f6bdaec2e7bc4ce85292ca31e0c5c7beab56c2"
+
+[tesoro-coef-b2025]
+document = "Tesoro Público, Coeficientes de Indexación (coef_index.xlsx), base 2025=100, daily 2014-11-30 to 2027-01-01, 8 bonds in life"
+url = "https://www.tesoro.es/documents/d/tesoro/coef_index-xlsx"
+section = "sheet « Hoja 1 »: rows 2-8 bond header (coupon, maturity, start of accrual, Índice Base), then daily rows"
+retrieved_on = "2026-12-01"
+note = "sha256 b1ce014eeddfab2cdd4b71b0069280a969db37a5da204732416eb94744a541b4; coefficients up to 2026-03-01 repeat the base-2015 series, golden rows start on 2026-03-02"
+
+[tesoro-coef-b2015]
+document = "Tesoro Público, Serie Histórica Base 2015 (Serie_historica_B2015_coef_index.xlsx), daily 2014-05-01 to 2026-03-01, 12 bonds"
+url = "https://www.tesoro.es/documents/d/tesoro/serie_historica_b2015_coef_index-xlsx"
+section = "sheet « Hoja 1 »: rows 3-9 bond header, then daily rows"
+retrieved_on = "2026-12-01"
+note = "sha256 9852c4795879ef8bd04903f2c1307e7f99c4dfd9ff790e054044f0c6986c269c"
+
+[tesoro-coef-b2005]
+document = "Tesoro Público, Serie Histórica Base 2005 (Serie_historica_B2005_coef_index.xlsx), until 2016-03-01, 3 bonds"
+url = "https://www.tesoro.es/documents/d/tesoro/serie_historica_b2005_coef_index-xlsx"
+section = "sheet « Hoja 1 »"
+retrieved_on = "2026-12-01"
+note = "sha256 5d95298a47da843ed0b66fbe88d63613b4ed25bc2aa76b161516a0b4b39ff1e7; listed in the manifest, no golden row: the index has no 2005=100 series"
