@@ -105,10 +105,8 @@ def test_na_after_dated_date_is_an_error(tmp_path):
 
 
 def test_instrument_toml_is_valid():
-    import tomllib
-
     cf = aft.parse_coef(SWITCH)
-    d = tomllib.loads(aft.instrument_toml(_bond(cf, "2038-07-25", "0.10")))
+    d = validate.tomllib.loads(aft.instrument_toml(_bond(cf, "2038-07-25", "0.10")))
     assert validate.check_instrument_keys(d) == []
     assert d["family"] == "OAT_EI" and d["dated_date"] == "2021-07-25" and d["coupon_percent"] == "0.10"
     assert d["base_reference_index"] == [{"base": "2025=100", "value": "83.45015", "source": "aft-oatei-coef"}]
