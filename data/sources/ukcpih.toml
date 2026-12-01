@@ -1,0 +1,17 @@
+# Bibliography of the UK CPIH (UKCPIH): source key -> document, URL, section, retrieved_on. Keys must
+# not repeat a key of data/sources.toml or another family file. ons.gov.uk served the CSV generator, the
+# policy page and the QMI to a plain HTTP client (HTTP 200) on 2026-12-01.
+
+[ons-cpih-l522]
+document = "Office for National Statistics, time series L522 « CPIH INDEX 00: ALL ITEMS 2015=100 » (dataset MM23, unit « Index, base year = 100 »), CSV"
+url = "https://www.ons.gov.uk/generator?format=csv&uri=/economy/inflationandpriceindices/timeseries/l522/mm23"
+section = "header rows « \"Title\",\"CPIH INDEX 00: ALL ITEMS 2015=100\" », « \"CDID\",\"L522\" », « \"Source dataset ID\",\"MM23\" »; monthly rows « \"YYYY MON\",\"value\" » from « \"1988 JAN\",\"46.9\" » to « \"2026 OCT\",\"144.6\" » (release date 18-11-2026, next release 16 December 2026)"
+retrieved_on = "2026-12-01"
+note = "Raw file data/raw/ons/l522_mm23.csv, sha256 9d251036cc9f58b8e867dcc12a137c28dce1b3d27df0b5204331d931b6e25ce5 (iice.ingest.ons fetch --series l522). 466 months. JSON form: https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/l522/mm23/data. Base: ONS QMI for CPI, CPIH and RPI, §3 (CPIH): « CPIH was re-referenced to 2015 equals 100 on publication of the January 2016 figures. » Rounding: same QMI, §6: « Rates of change for the CPIH and CPI are calculated from unrounded index levels rather than on the published indices, which are rounded to one decimal place. » (QMI https://www.ons.gov.uk/economy/inflationandpriceindices/methodologies/consumerpriceinflationincludesall3indicescpihcpiandrpiqmi, last revised 25 March 2026). The file's « Important notes » row is empty."
+
+[ons-cpih-revisions]
+document = "Office for National Statistics, Revisions and correction of errors policies for consumer price inflation statistics (December 2025)"
+url = "https://www.ons.gov.uk/economy/inflationandpriceindices/articles/revisionsandcorrectionoferrorspoliciesforconsumerpriceinflationstatistics/december2025"
+section = "CPIH and CPI Revisions Policy: « Our standard practice for the Consumer Prices Index including owner occupiers' housing costs (CPIH) and Consumer Prices Index (CPI) is to not revise when methodological improvements are introduced. Both CPIH and CPI would only be revised in situations where the update is in the public interest. » ; « The CPIH has been revised twice since its launch in 2013. The first revision was on 24 March 2015, which incorporated improvements to the measurement of owner occupiers' housing costs (OOH). The second was on 21 March 2017, incorporating Council Tax and revised weights for OOH. In both cases, the full back series (to 2005) was revised. » ; « At the time of writing, we do not expect to make further revisions to CPIH or CPI. »"
+retrieved_on = "2026-12-01"
+note = "The CPIH is revisable (in the public interest), unlike the RPI (ons-rpi-revisions): a current ONS value is not shown to be the first publication, so no fixing is labelled as one; the value served on the retrieval date is stored as vintage=final, revision=0, and a later change is appended as a revision (ADR-0010). QMI §3 adds: « The full back series of CPIH was revised and published on 14 March 2017, incorporating the inclusion of Council Tax and revision of owner occupiers' housing cost weights to align with revised national accounts data published in the Blue Book 2016. » (the policy page dates the same revision 21 March 2017; both dates are cited as published)."

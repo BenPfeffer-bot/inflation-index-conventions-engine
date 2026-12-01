@@ -1,0 +1,22 @@
+# Consumer Prices Index including owner occupiers' housing costs, all items, United Kingdom (ONS). Schema: SPEC §4.2.
+# Sources: ons-cpih-l522 (series L522, dataset MM23, title « CPIH INDEX 00: ALL ITEMS 2015=100 »,
+# unit « Index, base year = 100 »; values as published, 1 decimal); ons-cpih-revisions (the ONS does not
+# revise the CPIH for methodological improvements, "would only" revise it "in situations where the update
+# is in the public interest", and revised it twice, in 2015 and 2017: a current ONS value is therefore
+# NOT proven to be the first publication).
+# Fixings are stored as vintage=final, revision=0, published_on empty: « final » means only the value the
+# ONS served on the retrieval date; a later change is appended as a revision (ADR-0010).
+# The file starts in January 1988. Per the ONS policy page the full back series (to 2005) was revised in
+# 2015 and 2017; the ONS file carries no flag distinguishing estimated or back-cast months, so the whole
+# series is kept as published.
+# in_flash is left out: the ONS publishes no flash estimate of the CPIH.
+id = "UKCPIH"
+name = "CPIH INDEX 00: ALL ITEMS 2015=100 (ONS)"
+publisher = "ONS"
+series = { dataset = "ONS MM23", key = "L522" }
+published_decimals = 1
+current_base = "2015=100"
+
+[[bases]]
+id = "2015=100"
+series_key = "L522"

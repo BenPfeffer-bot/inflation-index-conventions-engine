@@ -147,3 +147,65 @@ def test_attest_requires_a_d10c_file(tmp_path):
     (tmp_path / "empty").mkdir()
     with pytest.raises(FileNotFoundError):
         ons.attest_dmo(_series(), tmp_path / "empty")
+
+
+# --- CPIH (L522) -----------------------------------------------------------------------------------
+# The fixture is the real L522 file trimmed to its header, one annual row, two quarterly rows and the
+# sixteen contiguous monthly rows 1988 JAN to 1989 APR.
+
+def cpih_sample() -> str:
+    return (FIX / "l522_sample.csv").read_text(encoding="utf-8")
+
+
+def test_cpih_parse_keeps_monthly_rows_as_published_strings():
+    s = ons.parse_ons_csv(cpih_sample(), ons.L522)
+    assert (s.cdid, s.dataset, s.title) == ("L522", "MM23", "CPIH INDEX 00: ALL ITEMS 2015=100")
+    assert len(s.values) == 16 and min(s.values) == "1988-01" and max(s.values) == "1989-04"
+    assert s.values["1988-01"] == "46.9"
+    assert "1988" not in s.values and not any("Q" in m for m in s.values)
+
+
+def test_cpih_and_rpi_files_are_not_interchangeable():
+    with pytest.raises(ValueError, match="expected L522"):
+        ons.parse_ons_csv(sample(), ons.L522)
+    with pytest.raises(ValueError, match="expected CHAW"):
+        ons.parse_ons_csv(cpih_sample())
+
+
+def test_cpih_parse_rejects_a_gap():
+    gap = "\n".join(x for x in cpih_sample().splitlines() if not x.startswith('"1988 MAR"'))
+    with pytest.raises(ValueError, match="missing months"):
+        ons.parse_ons_csv(gap, ons.L522)
+
+
+def test_cpih_snapshot_is_final_revision_zero_with_no_publication_date(tmp_path):
+    s = ons.parse_ons_csv(cpih_sample(), ons.L522)
+    rows = ons.build_snapshot(s, "2026-12-01", ons.L522)
+    assert {(r.index_id, r.vintage, r.revision, r.publisher, r.base, r.source_key, r.published_on) for r in rows} == {
+        ("UKCPIH", "final", 0, "ONS", "2015=100", "ons-cpih-l522", "")}
+
+
+def test_cpih_update_fixings_appends_a_revision_never_rewrites(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    shutil.copy(FIX / "l522_sample.csv", raw / ons.L522.raw_name)
+    out = tmp_path / "UKCPIH.csv"
+    st = ons.update_fixings(out, raw, "2026-12-01", ons.L522)
+    assert st["new"] == st["months"] == 16 and (st["first"], st["last"]) == ("1988-01", "1989-04")
+    st = ons.update_fixings(out, raw, "2026-12-02", ons.L522)
+    assert (st["new"], st["unchanged"], st["revised"]) == (0, 16, 0)
+    last = cpih_sample().splitlines()[-1]
+    (raw / ons.L522.raw_name).write_text(cpih_sample().replace(last, '"1989 APR","99.9"'), encoding="utf-8")
+    assert ons.update_fixings(out, raw, "2026-12-03", ons.L522)["revised"] == 1
+    assert [(f.value, f.revision, f.vintage) for f in read_fixings(out) if f.ref_month == "1989-04"][-1] == ("99.9", 1, "revised")
+
+
+def test_cli_series_selects_the_index_and_leaves_rpi_default(tmp_path):
+    raw = tmp_path / "data" / "raw" / "ons"
+    raw.mkdir(parents=True)
+    shutil.copy(FIX / "l522_sample.csv", raw / ons.L522.raw_name)
+    shutil.copy(FIX / "chaw_sample.csv", raw / ons.CHAW.raw_name)
+    assert ons.main(["build", "--series", "l522", "--data", str(tmp_path / "data"), "--retrieved-on", "2026-12-01"]) == 0
+    assert ons.main(["build", "--data", str(tmp_path / "data"), "--retrieved-on", "2026-12-01"]) == 0
+    assert len(read_fixings(tmp_path / "data" / "fixings" / "UKCPIH.csv")) == 16
+    assert {f.index_id for f in read_fixings(tmp_path / "data" / "fixings" / "UKRPI.csv")} == {"UKRPI"}

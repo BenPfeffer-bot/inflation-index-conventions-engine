@@ -1,4 +1,7 @@
-"""UK RPI All Items ingestion (ONS series CHAW, dataset MM23): RPI All Items Index, Jan 1987=100.
+"""UK RPI (ONS series CHAW) and CPIH (series L522) ingestion, both from dataset MM23.
+
+Series: `chaw` = RPI All Items Index, Jan 1987=100 (UKRPI); `l522` = CPIH INDEX 00: ALL ITEMS
+2015=100 (UKCPIH). The CPIH is described at the end of this docstring; the rest is the RPI.
 
 The ONS CSV generator serves the whole series in one file, as observed on 2026-12-01:
 
@@ -16,6 +19,12 @@ Values are kept as the published strings (1 decimal). The ONS never revises the 
 source ons-rpi-revisions), so the current value of a month is its first publication: each month is
 stored as `vintage=final, revision=0, publisher=ONS`. Months before January 1987 are not in the
 series. The raw file is stored with its sha256 in `chaw_mm23.csv.sha256`.
+
+CPIH (L522): same file layout, first monthly row "1988 JAN", 1 decimal. The ONS may revise the CPIH
+"in situations where the update is in the public interest" and did so twice (2015, 2017; source
+ons-cpih-revisions), so a current value is NOT proven to be the first publication. Rows are stored
+as `vintage=final, revision=0, publisher=ONS, published_on=` (empty): "final" says only that this is
+the value the ONS serves on the retrieval date; a later change is appended as a revision.
 """
 from __future__ import annotations
 
@@ -30,16 +39,34 @@ from pathlib import Path
 
 from iice.ingest.common import Fixing, download, merge_fixings, read_fixings, repo_root, sha256_file, today, write_fixings
 
-SERIES_ID = "CHAW"
-DATASET_ID = "MM23"
-INDEX_ID = "UKRPI"
-BASE = "1987-01=100"
+
+
+@dataclass(frozen=True)
+class SeriesSpec:
+    series_id: str
+    dataset_id: str
+    index_id: str
+    base: str
+    source: str
+    title: str
+    csv_url: str
+    json_url: str
+    raw_name: str
+
+
+_URL = "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/{s}/mm23"
+CHAW = SeriesSpec("CHAW", "MM23", "UKRPI", "1987-01=100", "ons-rpi-chaw", "RPI All Items Index: Jan 1987=100",
+                  "https://www.ons.gov.uk/generator?format=csv&uri=/economy/inflationandpriceindices/timeseries/chaw/mm23",
+                  _URL.format(s="chaw") + "/data", "chaw_mm23.csv")
+L522 = SeriesSpec("L522", "MM23", "UKCPIH", "2015=100", "ons-cpih-l522", "CPIH INDEX 00: ALL ITEMS 2015=100",
+                  "https://www.ons.gov.uk/generator?format=csv&uri=/economy/inflationandpriceindices/timeseries/l522/mm23",
+                  _URL.format(s="l522") + "/data", "l522_mm23.csv")
+SERIES = {"chaw": CHAW, "l522": L522}
+
+# RPI aliases kept for the DMO attestation and existing callers
+SERIES_ID, DATASET_ID, INDEX_ID, BASE = CHAW.series_id, CHAW.dataset_id, CHAW.index_id, CHAW.base
+SOURCE, TITLE, CSV_URL, JSON_URL, RAW_NAME = CHAW.source, CHAW.title, CHAW.csv_url, CHAW.json_url, CHAW.raw_name
 PUBLISHER = "ONS"
-SOURCE = "ons-rpi-chaw"
-TITLE = "RPI All Items Index: Jan 1987=100"
-CSV_URL = "https://www.ons.gov.uk/generator?format=csv&uri=/economy/inflationandpriceindices/timeseries/chaw/mm23"
-JSON_URL = "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/chaw/mm23/data"
-RAW_NAME = "chaw_mm23.csv"
 
 LAG = 3  # Ref RPI on the 1st of M = RPI of M-3 (DMO Information Memorandum 2026 §29)
 MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
@@ -62,7 +89,7 @@ def month_add(month: str, n: int) -> str:
     return f"{k // 12:04d}-{k % 12 + 1:02d}"
 
 
-def parse_ons_csv(text: str) -> OnsSeries:
+def parse_ons_csv(text: str, spec: SeriesSpec = CHAW) -> OnsSeries:
     """Parse the ONS generator CSV: metadata rows, then annual, quarterly and monthly rows."""
     s = OnsSeries()
     for row in csv.reader(io.StringIO(text)):
@@ -86,8 +113,8 @@ def parse_ons_csv(text: str) -> OnsSeries:
         if not _VALUE.match(val):
             raise ValueError(f"ONS CSV: bad value {val!r} for {month}")
         s.values[month] = val
-    if s.cdid != SERIES_ID or s.dataset != DATASET_ID or s.title != TITLE:
-        raise ValueError(f"ONS CSV: expected {SERIES_ID}/{DATASET_ID} {TITLE!r}, got "
+    if s.cdid != spec.series_id or s.dataset != spec.dataset_id or s.title != spec.title:
+        raise ValueError(f"ONS CSV: expected {spec.series_id}/{spec.dataset_id} {spec.title!r}, got "
                          f"{s.cdid!r}/{s.dataset!r} {s.title!r}")
     if not s.values:
         raise ValueError("ONS CSV: no monthly rows")
@@ -106,33 +133,33 @@ def _span(first: str, last: str) -> list[str]:
     return out
 
 
-def load_ons(raw_dir: Path) -> OnsSeries:
-    p = Path(raw_dir) / RAW_NAME
+def load_ons(raw_dir: Path, spec: SeriesSpec = CHAW) -> OnsSeries:
+    p = Path(raw_dir) / spec.raw_name
     if not p.exists():
         raise FileNotFoundError(f"{p} not found (run `fetch` first)")
-    return parse_ons_csv(p.read_text(encoding="utf-8"))
+    return parse_ons_csv(p.read_text(encoding="utf-8"), spec)
 
 
-def fetch_ons(raw_dir: Path) -> OnsSeries:
-    dest = Path(raw_dir) / RAW_NAME
-    data = download(CSV_URL, dest)
+def fetch_ons(raw_dir: Path, spec: SeriesSpec = CHAW) -> OnsSeries:
+    dest = Path(raw_dir) / spec.raw_name
+    data = download(spec.csv_url, dest)
     try:
-        s = parse_ons_csv(data.decode("utf-8"))
+        s = parse_ons_csv(data.decode("utf-8"), spec)
     except (UnicodeDecodeError, ValueError):
         dest.unlink(missing_ok=True)  # not a CSV (HTML, challenge page): do not keep it
         raise
-    (Path(raw_dir) / (RAW_NAME + ".sha256")).write_text(f"{sha256_file(dest)}  {RAW_NAME}\n", encoding="utf-8")
+    (Path(raw_dir) / (spec.raw_name + ".sha256")).write_text(f"{sha256_file(dest)}  {spec.raw_name}\n", encoding="utf-8")
     return s
 
 
-def build_snapshot(s: OnsSeries, retrieved_on: str) -> list[Fixing]:
-    return [Fixing(INDEX_ID, m, BASE, s.values[m], "final", 0, PUBLISHER, "", SOURCE, retrieved_on)
+def build_snapshot(s: OnsSeries, retrieved_on: str, spec: SeriesSpec = CHAW) -> list[Fixing]:
+    return [Fixing(spec.index_id, m, spec.base, s.values[m], "final", 0, PUBLISHER, "", spec.source, retrieved_on)
             for m in sorted(s.values)]
 
 
-def update_fixings(out: Path, raw_dir: Path, retrieved_on: str | None = None) -> dict:
-    s = load_ons(raw_dir)
-    merged, stats = merge_fixings(read_fixings(Path(out)), build_snapshot(s, retrieved_on or today()))
+def update_fixings(out: Path, raw_dir: Path, retrieved_on: str | None = None, spec: SeriesSpec = CHAW) -> dict:
+    s = load_ons(raw_dir, spec)
+    merged, stats = merge_fixings(read_fixings(Path(out)), build_snapshot(s, retrieved_on or today(), spec))
     write_fixings(Path(out), merged)
     months = sorted(s.values)
     stats.update(rows=len(merged), months=len(months), first=months[0], last=months[-1])
@@ -261,30 +288,34 @@ def main(argv: list[str] | None = None) -> int:
     root = repo_root()
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("command", choices=["fetch", "build", "attest"])
+    p.add_argument("--series", choices=sorted(SERIES), default="chaw", help="ONS series (default chaw = UKRPI)")
     p.add_argument("--out", default=None, help="fetch: raw directory (default data/raw/ons); "
-                   "build: fixings CSV (default <data>/fixings/UKRPI.csv)")
+                   "build: fixings CSV (default <data>/fixings/<index>.csv)")
     p.add_argument("--dmo", default=None, help="attest: directory of the DMO files (default <data>/raw/dmo)")
     p.add_argument("--report", default=None, help="attest: also write the report to this file")
     p.add_argument("--data", default=str(root / "data"))
     p.add_argument("--retrieved-on", default=None)
     a = p.parse_args(argv)
+    spec = SERIES[a.series]
     raw = Path(a.out) if a.command == "fetch" and a.out else Path(a.data) / "raw" / "ons"
     if a.command == "fetch":
-        s = fetch_ons(raw)
+        s = fetch_ons(raw, spec)
         months = sorted(s.values)
-        print(f"{SERIES_ID}: {len(months)} months, first {months[0]}, last {months[-1]}, "
-              f"release {s.release_date}, sha256 {sha256_file(raw / RAW_NAME)}")
+        print(f"{spec.series_id}: {len(months)} months, first {months[0]}, last {months[-1]}, "
+              f"release {s.release_date}, sha256 {sha256_file(raw / spec.raw_name)}")
         return 0
     if a.command == "attest":
+        if spec is not CHAW:
+            p.error("attest is only available for the RPI series (chaw)")
         text = attestation_report(attest_dmo(load_ons(raw), Path(a.dmo) if a.dmo else Path(a.data) / "raw" / "dmo"))
         print(text, end="")
         if a.report:
             Path(a.report).parent.mkdir(parents=True, exist_ok=True)
             Path(a.report).write_text(text, encoding="utf-8")
         return 0
-    out = Path(a.out) if a.out else Path(a.data) / "fixings" / f"{INDEX_ID}.csv"
-    stats = update_fixings(out, raw, a.retrieved_on)
-    print(f"{INDEX_ID}: {stats['months']} months ({stats['first']}..{stats['last']}) new={stats['new']} "
+    out = Path(a.out) if a.out else Path(a.data) / "fixings" / f"{spec.index_id}.csv"
+    stats = update_fixings(out, raw, a.retrieved_on, spec)
+    print(f"{spec.index_id}: {stats['months']} months ({stats['first']}..{stats['last']}) new={stats['new']} "
           f"unchanged={stats['unchanged']} revised={stats['revised']} total_rows={stats['rows']}")
     return 0
 
