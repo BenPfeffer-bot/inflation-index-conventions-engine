@@ -498,7 +498,9 @@ optional. ADR-0004.
    rebasing (base 1998 to 2015) is no longer online.
 2. ~~Légifrance~~: the OAT€i 2038 and OATi 2039 decrees were read in their authenticated JO PDFs
    (`/download/file/<id>/JOE_TEXTE`).
-3. UK DMO: D10C and D4O exports (https://www.dmo.gov.uk/data/ExportReport?reportCode=D10C).
+3. ~~UK DMO D10C and D4O~~: saved by hand on 2026-12-01 (D10C for all 37 three-month-lag gilts
+   since 2005; D4O for January 2026 only), with the three DMO PDFs. Still missing: a DMO list with the
+   ISINs of the two 8-month-lag gilts (4⅛% IL 2030, 2% IL 2035).
 4. ~~TreasuryDirect index page~~: not needed. The TIPS golden data come from the Fiscal Data API,
    and the monthly PDFs under /instit/annceresult/tipscpi/<YYYY>/ download without a challenge.
 5. BLS: https://www.bls.gov/cpi/questions-and-answers.htm (NSA revision policy) and

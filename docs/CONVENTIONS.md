@@ -36,6 +36,10 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | `dmo-im-2026` | UK DMO, Information Memorandum, 10 Mar 2026 | https://www.dmo.gov.uk/media/zj2p0lab/infmemadd100326.pdf |
 | `dmo-prosp-2031` | UK DMO, prospectus 0⅛% IL Treasury Gilt 2031 (auction 1 Jul 2026) | https://www.dmo.gov.uk/media/qd2kimrk/prosp240626a.pdf |
 | `hmt-rpi-2020` | HMT/UKSA response on RPI reform, 25 Nov 2020 | https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/938008/RPI_Response_FINAL_VERSION_.pdf |
+| `dmo-d10c` | UK DMO, report D10C « Index Ratio Data for Index-linked Gilts with a 3-month Indexation Lag » (XML, data date 1 Dec 2026, saved by hand: the site refuses automated clients) | https://www.dmo.gov.uk/data/ExportReport?reportCode=D10C |
+| `dmo-d4o` | UK DMO, report D4O « RPI Data » (XLS, January 2026, saved by hand) | https://www.dmo.gov.uk/data/ExportReport?reportCode=D4O |
+| `ons-rpi-chaw` | ONS, time series CHAW « RPI All Items Index: Jan 1987=100 » (dataset MM23), CSV | https://www.ons.gov.uk/generator?format=csv&uri=/economy/inflationandpriceindices/timeseries/chaw/mm23 |
+| `ons-rpi-revisions` | ONS, revisions and correction of errors policies for consumer price inflation statistics (December 2025) | https://www.ons.gov.uk/economy/inflationandpriceindices/articles/revisionsandcorrectionoferrorspoliciesforconsumerpriceinflationstatistics/december2025 |
 | `mof-jgbi` | MoF Japan, 10-year JGBi product page | https://www.mof.go.jp/english/policy/jgbs/topics/bond/10year_inflation/index.htm |
 | `mof-coef` | MoF Japan, Ref Index and Indexation Coefficient | https://www.mof.go.jp/english/policy/jgbs/topics/bond/10year_inflation/coefficient.htm |
 | `mof-notice-77` | 財務省告示第七十七号 (as amended) | https://www.mof.go.jp/jgbs/reference/laws/KO-20040218-0077-14.pdf |
@@ -66,8 +70,8 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | DBR€i/OBL€i | HICPxT EA (unrevised) | 3m | daily linear (1st), (d-1)/D | T6→R5 | T6→R5 | yes | first publication | VERIFIED |
 | SPGB€i | HICPxT EA | 3m | daily linear (1st), (d-1)/dd | T6→R5 | T6→R5 | yes (CI < 1) | revisions ignored | VERIFIED; 2025 rebasing method UNVERIFIED |
 | US TIPS | CPI-U NSA | 3m | daily linear (1st), (t-1)/D | T6→R5 | T6→R5 | yes (par) | first publication (unrevised CPI) | VERIFIED; Oct 2025 = Treasury substitute 325.604 |
-| UK IL gilt, 3m | RPI | 3m | daily linear (1st), (t-1)/D | R5 half-up | R5 half-up | **no** | first publication | VERIFIED |
-| UK IL gilt, 8m | RPI | 8m | none, monthly | UNVERIFIED | UNVERIFIED | UNVERIFIED | first publication (cash flows) | partly UNVERIFIED |
+| UK IL gilt, 3m | RPI | 3m | daily linear (1st), (t-1)/D | R5 half-up | R5 half-up | **no** | first publication (RPI never revised) | VERIFIED; ratio on the rounded reference (ADR-0011) |
+| UK IL gilt, 8m | RPI | 8m | none, monthly | UNVERIFIED | UNVERIFIED | UNVERIFIED | first publication (cash flows) | partly UNVERIFIED; no instrument (no ISIN in the files received) |
 | JGBi | JP CPI ex fresh food | 3m | daily linear (**10th**) | R3 | R5 | issued ≥ 2013 only | UNVERIFIED | mostly VERIFIED |
 | ZC swap EUR HICPxT | HICPxT EA | UNVERIFIED | UNVERIFIED | rebasing: 10 dp (ISDA example), 5 dp (LCH/Eurex) | UNVERIFIED | n/a | UNVERIFIED | 2008 ISDA Definitions are paywalled |
 | ZC swap FRCPI | FR CPI ex tobacco | UNVERIFIED | UNVERIFIED | as above | UNVERIFIED | n/a | UNVERIFIED | same |
@@ -199,6 +203,9 @@ arrêtés (`jo-oati-creations`). Formulas are images in the JO and were read vis
 | Revised fixing | first publication | `dmo-formulae` note 3 p.28 | « Dividends Use first publication [...] Accrued Interest Use first publication » | VERIFIED |
 | Rebasing | notional index = index × old base / new base; unrounded notional figures used | `dmo-im-2026` §35 | « The un-rounded notional Index figures will then be used » | VERIFIED |
 | RPI reform 2030 | CPIH methods in RPI from Feb 2030; no compensation | `hmt-rpi-2020` §12, §16 | « The government will not offer compensation to the holders of index-linked gilts. » | VERIFIED (as of 2020) |
+| Ratio inputs | ratio of the rounded (5 dp) reference index | `dmo-im-2026` §28–29; `dmo-d10c` | « Interpolated values for Ref Index Date should be rounded to the nearest 5th decimal place. » | VERIFIED by the issuer's figures (ADR-0011): on the 130 D10C rows where the two readings differ, the rounded reference is right 130 times and the unrounded one never |
+| First publications | the ONS never revises the RPI; the D10C reference RPI on the 1st of M equals the ONS RPI of M−3 on all 256 months 2005-07..2026-10, and D4O gives 406.4 for January 2026 like the ONS | `ons-rpi-revisions`; `dmo-d10c`; `dmo-d4o` | « Once published, the Retail Prices Index (RPI) is never revised because of user expectations and because it is widely used for indexation. » | VERIFIED |
+| Golden coverage | 151,129 of 151,172 D10C index ratios and 7,771 reference values; 43 ratios left out: the last days of the 5 matured gilts (day after the ex-dividend date to the day before redemption), where D10C repeats the redemption ratio while the reference keeps moving | `dmo-d10c` | — | reason for the frozen ratio UNVERIFIED (no DMO text read on it) |
 
 ## UK index-linked gilts, 8-month lag (DMO): 4⅛% IL 2030, 2% IL 2035
 
