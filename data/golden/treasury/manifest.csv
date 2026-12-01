@@ -1,0 +1,3 @@
+issuer,file,url,retrieved_on,sha256,licence
+US_TREASURY,tips_cpi_data_summary/page-*.json (pages concatenated in order),"https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/tips_cpi_data_summary?sort=cusip,dated_date&page%5Bsize%5D=10000",2026-12-01,0db00d48c9841aab8caed770cf39d64697e5b1725b9bdad0d9e2f30662e61198,UNVERIFIED
+US_TREASURY,tips_cpi_data_detail/page-*.json (pages concatenated in order),"https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/tips_cpi_data_detail?sort=index_date,cusip&page%5Bsize%5D=10000",2026-12-01,2ec0e090e70ef3690d0892c6ad8dc6822a55ba7c1e9a448457914b33b41fb9c9,UNVERIFIED

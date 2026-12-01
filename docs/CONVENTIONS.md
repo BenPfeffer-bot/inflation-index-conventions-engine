@@ -22,6 +22,10 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 |---|---|---|
 | `cfr-356` | 31 CFR Part 356 (eCFR, as of 2026-11-25), §356.2, §356.30, App. B §I.B, App. D | https://www.ecfr.gov/current/title-31/subtitle-B/chapter-II/subchapter-A/part-356 |
 | `td-cpi-2601` | TreasuryDirect, Ref CPI and Index Ratios for January 2026 | https://www.treasurydirect.gov/instit/annceresult/tipscpi/2025/CPI_20251218.pdf |
+| `treasury-tips-announcement-20261112` | Treasury Offering Announcement, 9-Year 8-Month TIPS (reopening), CUSIP 91282CRE3, 12 Nov 2026 | https://www.treasurydirect.gov/instit/annceresult/press/preanre/2026/A_20261112_4.pdf |
+| `fiscaldata-tips-summary` | Fiscal Data, TIPS and CPI Data, table `tips_cpi_data_summary` (dated date, Ref CPI on dated date) | https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/tips_cpi_data_summary |
+| `fiscaldata-tips-detail` | Fiscal Data, TIPS and CPI Data, table `tips_cpi_data_detail` (daily Ref CPI and index ratios) | https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/tips_cpi_data_detail |
+| `bls-cpi-u-api` | BLS Public Data API v2, series CUUR0000SA0 (CPI-U NSA, U.S. city average, all items) | https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0 |
 | `dmo-formulae` | UK DMO, Formulae for Calculating Gilt Prices from Yields, 4th ed., 18 Dec 2024 | https://www.dmo.gov.uk/media/334d05fo/yldeqns_v4.pdf |
 | `dmo-im-2026` | UK DMO, Information Memorandum, 10 Mar 2026 | https://www.dmo.gov.uk/media/zj2p0lab/infmemadd100326.pdf |
 | `dmo-prosp-2031` | UK DMO, prospectus 0⅛% IL Treasury Gilt 2031 (auction 1 Jul 2026) | https://www.dmo.gov.uk/media/qd2kimrk/prosp240626a.pdf |
@@ -55,7 +59,7 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | BTP€i | HICPxT EA | 3m | daily linear (1st), (d-1)/gg | T6→R5 | T6→R5 | yes (CI < 1) | pre-revision index | VERIFIED; coupon floor UNVERIFIED (not used); switch to 2025=100 on **1 Mar 2026** |
 | DBR€i/OBL€i | HICPxT EA (unrevised) | 3m | daily linear (1st), (d-1)/D | T6→R5 | T6→R5 | yes | first publication | VERIFIED |
 | SPGB€i | HICPxT EA | 3m | daily linear (1st), (d-1)/dd | T6→R5 | T6→R5 | yes (CI < 1) | revisions ignored | VERIFIED; 2025 rebasing method UNVERIFIED |
-| US TIPS | CPI-U NSA | 3m | daily linear (1st), (t-1)/D | T6→R5 | T6→R5 | yes (par) | first publication | VERIFIED |
+| US TIPS | CPI-U NSA | 3m | daily linear (1st), (t-1)/D | T6→R5 | T6→R5 | yes (par) | first publication (unrevised CPI) | VERIFIED; Oct 2025 = Treasury substitute 325.604 |
 | UK IL gilt, 3m | RPI | 3m | daily linear (1st), (t-1)/D | R5 half-up | R5 half-up | **no** | first publication | VERIFIED |
 | UK IL gilt, 8m | RPI | 8m | none, monthly | UNVERIFIED | UNVERIFIED | UNVERIFIED | first publication (cash flows) | partly UNVERIFIED |
 | JGBi | JP CPI ex fresh food | 3m | daily linear (**10th**) | R3 | R5 | issued ≥ 2013 only | UNVERIFIED | mostly VERIFIED |
@@ -157,6 +161,8 @@ and node/13670.
 | Missing fixing | Treasury announces a substitute from the last 12-month change; final | `cfr-356` App. B §I.B.4(iv); `isda-cpiu-2025` | « we will announce an index number based on the last available twelve-month change in the CPI [...] We will not replace it with the actual CPI when it is reported » | VERIFIED. Real case: Oct 2025 = 325.604 (`td-cpi-2601`) |
 | Substitute rounding | 3 dp observed in `td-cpi-2601`, recommended by ISDA; no written Treasury rule | `isda-cpiu-2025` p.3 | « Although the TIPS Fallback Methodology does not specify a rounding convention » | UNVERIFIED |
 | Rebasing | keep the base in effect at first issue while published | `cfr-356` App. B §I.B.4(i) | « we will continue to use the CPI based on the base reference period in effect when the security was first issued » | VERIFIED |
+| Base reference period | 1982-1984 | `treasury-tips-announcement-20261112` | « CPI Base Reference Period ..... 1982-1984 » | VERIFIED (the CFR gives 1982-84 only as an example and points to the auction announcement, App. D) |
+| First publications | Ref CPI of the 1st of M = CPI of M−3 in Fiscal Data, 2008-02..2026-08: 218 of 222 months equal the current BLS value; 2016-05..2016-08 differ and the Treasury values are confirmed in its PDFs of July and October 2016 | `fiscaldata-tips-detail` | « we will continue to use the previously reported (unrevised) CPI » (`cfr-356`) | VERIFIED |
 
 ## UK index-linked gilts, 3-month lag (DMO)
 

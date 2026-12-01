@@ -499,7 +499,9 @@ optional. ADR-0004.
    (JORFTEXT000045836816) and of one recent OATi decree. Their formulas are images, so the
    (nj − 1) numerator is not confirmed for France without them.
 3. UK DMO: D10C and D4O exports (https://www.dmo.gov.uk/data/ExportReport?reportCode=D10C).
-4. TreasuryDirect: index page https://www.treasurydirect.gov/instit/annceresult/tipscpi/tipscpi.htm.
-5. BLS: https://www.bls.gov/cpi/questions-and-answers.htm (CPI-U base, NSA revision policy) and
-   https://www.bls.gov/schedule/news_release/cpi.htm (release calendar).
+4. ~~TreasuryDirect index page~~: not needed. The TIPS golden data come from the Fiscal Data API,
+   and the monthly PDFs under /instit/annceresult/tipscpi/<YYYY>/ download without a challenge.
+5. BLS: https://www.bls.gov/cpi/questions-and-answers.htm (NSA revision policy) and
+   https://www.bls.gov/schedule/news_release/cpi.htm (release calendar). The CPI-U base is now
+   sourced from a Treasury auction announcement; these pages are still unread.
 6. Tesoro Público: the page with daily SPGB€i coefficients (not found).

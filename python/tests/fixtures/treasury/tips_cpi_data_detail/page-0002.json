@@ -1,0 +1,88 @@
+{
+ "data": [
+  {
+   "cusip": "91282CNS6",
+   "original_issue_date": "2025-07-31",
+   "index_date": "2026-01-02",
+   "ref_cpi": "325.55619",
+   "index_ratio": "1.01389",
+   "pdf_link": "CPI_20251218.pdf",
+   "xml_link": "CPI_20251218.xml"
+  },
+  {
+   "cusip": "912810FD5",
+   "original_issue_date": "1998-04-15",
+   "index_date": "2026-01-31",
+   "ref_cpi": "324.16981",
+   "index_ratio": "2.00426",
+   "pdf_link": "CPI_20251218.pdf",
+   "xml_link": "CPI_20251218.xml"
+  },
+  {
+   "cusip": "91282CNS6",
+   "original_issue_date": "2025-07-31",
+   "index_date": "2026-01-31",
+   "ref_cpi": "324.16981",
+   "index_ratio": "1.00957",
+   "pdf_link": "CPI_20251218.pdf",
+   "xml_link": "CPI_20251218.xml"
+  },
+  {
+   "cusip": "912810FD5",
+   "original_issue_date": "1998-04-15",
+   "index_date": "2026-02-01",
+   "ref_cpi": "324.12200",
+   "index_ratio": "2.00397",
+   "pdf_link": "CPI_20260113.pdf",
+   "xml_link": "CPI_20260113.xml"
+  },
+  {
+   "cusip": "91282CNS6",
+   "original_issue_date": "2025-07-31",
+   "index_date": "2026-02-01",
+   "ref_cpi": "324.12200",
+   "index_ratio": "1.00942",
+   "pdf_link": "CPI_20260113.pdf",
+   "xml_link": "CPI_20260113.xml"
+  }
+ ],
+ "meta": {
+  "count": 5,
+  "labels": {
+   "cusip": "CUSIP",
+   "original_issue_date": "Original Issue Date",
+   "index_date": "Index Date",
+   "ref_cpi": "Reference CPI",
+   "index_ratio": "Index Ratio",
+   "pdf_link": "PDF Link",
+   "xml_link": "XML Link"
+  },
+  "dataTypes": {
+   "cusip": "STRING",
+   "original_issue_date": "DATE",
+   "index_date": "DATE",
+   "ref_cpi": "NUMBER",
+   "index_ratio": "NUMBER",
+   "pdf_link": "STRING",
+   "xml_link": "STRING"
+  },
+  "dataFormats": {
+   "cusip": "String",
+   "original_issue_date": "YYYY-MM-DD",
+   "index_date": "YYYY-MM-DD",
+   "ref_cpi": "10.2",
+   "index_ratio": "10.2",
+   "pdf_link": "String",
+   "xml_link": "String"
+  },
+  "total-count": 10,
+  "total-pages": 2
+ },
+ "links": {
+  "self": "&page%5Bnumber%5D=2&page%5Bsize%5D=5",
+  "first": "&page%5Bnumber%5D=1&page%5Bsize%5D=5",
+  "prev": "&page%5Bnumber%5D=1&page%5Bsize%5D=5",
+  "next": null,
+  "last": "&page%5Bnumber%5D=2&page%5Bsize%5D=5"
+ }
+}

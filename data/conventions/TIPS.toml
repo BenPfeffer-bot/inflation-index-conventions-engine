@@ -1,0 +1,103 @@
+# Treasury Inflation-Protected Securities (TIPS), US Treasury. Schema: SPEC §4.4.
+# Each field: { value, source, status }, plus `extract` (verbatim from the source, same extracts as
+# docs/CONVENTIONS.md §US TIPS) and `note` (free text). Both are documentation, carried into the
+# trace. cfr-356 = 31 CFR Part 356 (eCFR, up to date as of 2026-11-25).
+id = "TIPS"
+kind = "bond"
+
+[index]
+value = "USCPI_U_NSA"
+source = "cfr-356"
+status = "VERIFIED"
+extract = "the monthly non-seasonally adjusted U.S. City Average All Items Consumer Price Index for All Urban Consumers"
+note = "§356.2, definition of « Consumer Price Index »."
+
+[lag_months]
+value = 3
+source = "cfr-356"
+status = "VERIFIED"
+extract = "The Ref CPI for the first day of any calendar month is the CPI for the third preceding calendar month."
+note = "App. B §I.B.3."
+
+[interpolation]
+value = "daily_linear"
+source = "cfr-356"
+status = "VERIFIED"
+extract = "We determine the Ref CPI for any other day of a month by a linear interpolation between the Ref CPI applicable to the first day of the month in which the day falls (in the example, January) and the Ref CPI applicable to the first day of the next month (in the example, February)."
+note = "App. B §I.B.3. The equation is an image in the eCFR; RefCPI_M + (t-1)/D x (RefCPI_M+1 - RefCPI_M) is rebuilt from the definitions of D and t and the published example: « This value truncated to six decimals is 154.633333; rounded to five decimals it is 154.63333. »"
+
+[anchor_day]
+value = 1
+source = "cfr-356"
+status = "VERIFIED"
+extract = "The Ref CPI for the first day of any calendar month is the CPI for the third preceding calendar month."
+note = "App. B §I.B.3."
+
+[interpolation_daycount]
+value = "actual_days_between_anchors"
+source = "cfr-356"
+status = "VERIFIED"
+extract = "D = the number of days in the month in which Date falls"
+note = "App. B §I.B.3(i); t = the calendar day corresponding to Date."
+
+[ref_index_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "cfr-356"
+status = "VERIFIED"
+extract = "we truncate calculations with regard to the Ref CPI and the Index Ratio for a specific date to six decimal places, and round to five decimal places"
+note = "App. B §I.B.3. Tie mode of « round » not defined: HalfUp per SPEC §13 Q5, checked by the golden tests."
+
+[index_ratio_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "cfr-356"
+status = "VERIFIED"
+extract = "we truncate calculations with regard to the Ref CPI and the Index Ratio for a specific date to six decimal places, and round to five decimal places"
+note = "App. B §I.B.3. Example, §I.B.3(iv): « This value truncated to six decimals is 1.000107; rounded to five decimals it is 1.00011. » Tie mode HalfUp per SPEC §13 Q5, checked by the golden tests."
+
+[ratio_inputs]
+value = "rounded_ref"
+source = "cfr-356"
+status = "VERIFIED"
+extract = "Index Ratio April 16, 1996 = 154.65000/154.63333 = 1.000107803."
+note = "App. B §I.B.3(iv): the numerator and denominator of the published example are the Ref CPIs rounded to five decimals (154.633333 truncated -> 154.63333). Definition, §356.2: « the Reference CPI of a particular date divided by the Reference CPI of the original dated date. »"
+
+[deflation_floor]
+value = "principal_at_maturity"
+source = "cfr-356"
+status = "VERIFIED"
+extract = "we will pay an additional amount so that the additional amount plus the inflation-adjusted principal equals the par amount."
+note = "§356.30(b)(1)(ii)."
+
+[coupon_floor]
+value = "none"
+source = "cfr-356"
+status = "VERIFIED"
+extract = "we will base the final interest payment on the inflation-adjusted principal at maturity."
+note = "§356.30(b)(2): « Regardless of whether or not we pay an additional amount, [...] »."
+
+[fixing_policy]
+value = "FirstPublication"
+source = "cfr-356"
+status = "VERIFIED"
+extract = "we will continue to use the previously reported (unrevised) CPI"
+note = "App. B §I.B.4(i)."
+
+[rebasing_rule]
+value = "none"
+source = "cfr-356"
+status = "VERIFIED"
+extract = "we will continue to use the CPI based on the base reference period in effect when the security was first issued"
+note = "App. B §I.B.4(i): « If the CPI is rebased to a different year, [...] as long as that CPI continues to be published. » Every TIPS of tips_cpi_data_summary uses one base, 1982-84=100."
+
+[missing_fixing]
+value = "error"
+source = "project-policy"
+status = "VERIFIED"
+note = "The Treasury announces a substitute index number (cfr-356 App. B §I.B.4(iv): « we will announce an index number based on the last available twelve-month change in the CPI »). ADR-0007: substitutes are data, never computed by the engine; the announced value is a fixing row with vintage = substitute (see accepts_substitutes)."
+
+[accepts_substitutes]
+value = ["US_TREASURY"]
+source = "cfr-356"
+status = "VERIFIED"
+extract = "We will not replace it with the actual CPI when it is reported"
+note = "App. B §I.B.4(iv)(c): the index number announced by the Treasury is final for the TIPS. Real case: October 2025 = 325.604 (TreasuryDirect CPI_20251218.pdf)."

@@ -1,0 +1,88 @@
+{
+ "data": [
+  {
+   "cusip": "912810FD5",
+   "interest_rate": "3.625000",
+   "security_term": "30-Year",
+   "original_auction_date": "1998-04-08",
+   "maturity_date": "2028-04-15",
+   "series": "TIPS of April 2028",
+   "original_issue_date": "1998-04-15",
+   "dated_date": "1998-04-15",
+   "ref_cpi_on_dated_date": "161.740000",
+   "additional_issue_date": "null"
+  },
+  {
+   "cusip": "91282CNS6",
+   "interest_rate": "1.875000",
+   "security_term": "10-Year",
+   "original_auction_date": "2025-07-24",
+   "maturity_date": "2035-07-15",
+   "series": "D-2035",
+   "original_issue_date": "2025-07-31",
+   "dated_date": "2025-07-15",
+   "ref_cpi_on_dated_date": "321.097580",
+   "additional_issue_date": "null"
+  },
+  {
+   "cusip": "91282CPU9",
+   "interest_rate": "1.875000",
+   "security_term": "10-Year",
+   "original_auction_date": "2026-01-22",
+   "maturity_date": "2036-01-15",
+   "series": "A-2036",
+   "original_issue_date": "2026-01-30",
+   "dated_date": "2026-01-15",
+   "ref_cpi_on_dated_date": "324.934710",
+   "additional_issue_date": "null"
+  }
+ ],
+ "meta": {
+  "count": 3,
+  "labels": {
+   "cusip": "CUSIP",
+   "interest_rate": "Interest Rate",
+   "security_term": "Security Term",
+   "original_auction_date": "Original Auction Date",
+   "maturity_date": "Maturity Date",
+   "series": "Series",
+   "original_issue_date": "Original Issue Date",
+   "dated_date": "Dated Date",
+   "ref_cpi_on_dated_date": "Reference CPI On Dated Date",
+   "additional_issue_date": "Additional Issue Date"
+  },
+  "dataTypes": {
+   "cusip": "STRING",
+   "interest_rate": "PERCENTAGE",
+   "security_term": "STRING",
+   "original_auction_date": "DATE",
+   "maturity_date": "DATE",
+   "series": "STRING",
+   "original_issue_date": "DATE",
+   "dated_date": "DATE",
+   "ref_cpi_on_dated_date": "NUMBER",
+   "additional_issue_date": "STRING"
+  },
+  "dataFormats": {
+   "cusip": "String",
+   "interest_rate": "10.2%",
+   "security_term": "String",
+   "original_auction_date": "YYYY-MM-DD",
+   "maturity_date": "YYYY-MM-DD",
+   "series": "String",
+   "original_issue_date": "YYYY-MM-DD",
+   "dated_date": "YYYY-MM-DD",
+   "ref_cpi_on_dated_date": "10.2",
+   "additional_issue_date": "String"
+  },
+  "total-count": 3,
+  "total-pages": 1
+ },
+ "links": {
+  "self": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000",
+  "first": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000",
+  "prev": null,
+  "next": null,
+  "last": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000"
+ }
+}

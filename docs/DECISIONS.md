@@ -109,3 +109,12 @@ remaining month, 2026-04 (2025=100), shows 102.96 in the AFT's « base 2025 » c
 « indice » column, which the AFT uses in its reference series, shows 103.02, our revision-0 value.
 The AFT also attests 81 months that the Finanzagentur archives don't cover, all equal to the
 current API values. Adding the AFT as a second attestation source in the ingester is a follow-up.
+
+## ADR-0012 — TIPS instruments are identified by ISIN, derived from the CUSIP
+Status: Accepted (2026-12-01).
+Context: every instrument file is named after its ISIN, and the data checks require it. The
+Treasury publishes TIPS data by CUSIP only (Fiscal Data `tips_cpi_data_summary` and
+`tips_cpi_data_detail`).
+Decision: a TIPS instrument id is `US` + CUSIP + the ISO 6166 check digit, computed by the
+Treasury ingester and tested against every ISIN already in `data/instruments`. The CUSIP is kept
+in the instrument `name`, and the golden rows use the ISIN.
