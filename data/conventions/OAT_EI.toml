@@ -1,0 +1,92 @@
+# French OAT€i (OATs indexed on the euro area HICP excluding tobacco), Agence France Trésor.
+# Schema: SPEC §4.4. Each field: { value, source, status }, plus `extract` (verbatim from the
+# source) and `note` (free text). Main source: jo-oatei-2038, the authenticated JO extract of the
+# arrêté du 25 mai 2022 (OAT€i 0,10 % 25 juillet 2038), formulas read visually from the PDF page
+# image. The other creation arrêtés use the same wording (see data/sources/oatei.toml).
+id = "OAT_EI"
+kind = "bond"
+
+[index]
+value = "HICPXT_EA"
+source = "jo-oatei-2038"
+status = "VERIFIED"
+extract = "l'indice harmonisé des prix à la consommation, hors tabac, de la zone euro, calculé par l'Office statistique de l'Union européenne (EUROSTAT)."
+
+[lag_months]
+value = 3
+source = "jo-oatei-2038"
+status = "VERIFIED"
+extract = "la référence quotidienne d'inflation applicable au premier jour d'un mois m est l'indice harmonisé des prix à la consommation, hors tabac, de la zone euro du mois m-3 ;"
+
+[interpolation]
+value = "daily_linear"
+source = "jo-oatei-2038"
+status = "VERIFIED"
+extract = "Référence_j = IPCH_m-3 + (nj - 1)/NJ_m * (IPCH_m-2 - IPCH_m-3)"
+note = "Formula printed as an image in the JO (art. 3), read visually from the authenticated PDF: the numerator is nj - 1. Text: « calculée par interpolation linéaire entre l'indice [...] du mois m-3 et l'indice [...] du mois m-2 par application de la formule suivante »."
+
+[anchor_day]
+value = 1
+source = "jo-oatei-2038"
+status = "VERIFIED"
+extract = "la référence quotidienne d'inflation applicable au premier jour d'un mois m est l'indice harmonisé des prix à la consommation, hors tabac, de la zone euro du mois m-3 ;"
+
+[interpolation_daycount]
+value = "actual_days_between_anchors"
+source = "jo-oatei-2038"
+status = "VERIFIED"
+extract = "NJm : nombre de jours du mois m ; nj : numéro du jour du mois ;"
+
+[ref_index_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "jo-oatei-2038"
+status = "VERIFIED"
+extract = "La référence quotidienne d'inflation ainsi définie est arrondie au plus près à cinq décimales, après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale."
+note = "Tie mode of « au plus près » not defined: HalfUp per SPEC §13 Q5, to be checked by the golden tests."
+
+[index_ratio_rounding]
+value = [{ decimals = 6, mode = "Truncate" }, { decimals = 5, mode = "HalfUp" }]
+source = "jo-oatei-2038"
+status = "VERIFIED"
+extract = "Le coefficient d'indexation ainsi défini est arrondi au plus près à cinq décimales après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale."
+note = "Tie mode of « au plus près » not defined: HalfUp per SPEC §13 Q5, to be checked by the golden tests."
+
+[ratio_inputs]
+value = "rounded_ref"
+source = "jo-oatei-2038"
+status = "VERIFIED"
+extract = "CI = Coefficient d'indexation_date de règlement = Référence d'inflation_date de règlement / Référence de base"
+note = "Formula printed as an image (art. 4), read visually; the numerator is the « référence d'inflation », which art. 3 defines as the rounded value (« La référence quotidienne d'inflation ainsi définie est arrondie [...] »). Settled by the issuer's figures (ADR-0011): all 3,966 computable published coefficients in aft-oatei-coef (base 2025) match rounded_ref; on the 17 rows where the readings differ, raw_ref is wrong every time. Reproduce: python -m iice.golden.aft --ratio-inputs"
+
+[deflation_floor]
+value = "principal_at_maturity"
+source = "jo-oatei-2038"
+status = "VERIFIED"
+extract = "Elles sont remboursées le 25 juillet 2038 par application au nominal du coefficient d'indexation (CI) tel que défini à l'article 4, calculé le 25 juillet 2038 et, en tout état de cause, pour un montant au moins égal à 1 €."
+
+[coupon_floor]
+value = "none"
+source = "jo-oatei-2038"
+status = "UNVERIFIED"
+extract = "L'OAT détache un coupon fixe de 0,10 % appliqué au nominal multiplié par le coefficient d'indexation et calculé à la date de détachement."
+note = "No coupon floor is stated; inferred from the silence of the text (the floor of art. 1 applies to the redemption only)."
+
+[fixing_policy]
+value = "FirstPublication"
+source = "jo-oatei-2038"
+status = "VERIFIED"
+extract = "L'indice harmonisé des prix à la consommation, hors tabac, de la zone euro retenu ci-dessus est le premier publié par EUROSTAT, quelles que soient les révisions ultérieures possibles."
+
+[rebasing_rule]
+value = "published_base_index"
+switches = [{ from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]
+source = "aft-oatei-page"
+status = "VERIFIED"
+extract = "Please note that the coefficients calculated in the previous base, up to the coefficients for 1 March 2026, are not modified. The new base only applies to the coefficients calculated from 2 March 2026 onwards."
+note = "General rule, jo-oatei-2038 art. 6: « la transition entre 2 mois dont les indices sont calculés sur des bases différentes s'effectue de manière à ne pas modifier l'évolution normale du coefficient d'indexation. » Key on the same page: 100.61 / 128.89 (December 2025, base 2025 / base 2015). The référence de base in base 2025=100 is published per bond in aft-oatei-coef (row 8) and carried by data/instruments/FR*.toml; the base-2015 référence de base is not published there and the arrêtés give none, so it is absent and base-2015 computations fail explicitly."
+
+[missing_fixing]
+value = "error"
+source = "project-policy"
+status = "VERIFIED"
+note = "Issuer substitute exists (jo-oatei-2038 art. 3, image read visually: « IPCH de substitution_m = IPCH_m-1 × (IPCH_m-1 / IPCH_m-13)^(1/12) », triggered when « l'indice d'un mois n'est pas publié à la fin du mois suivant »). ADR-0007: substitutes are data, never computed automatically."

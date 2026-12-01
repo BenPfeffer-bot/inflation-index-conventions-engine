@@ -1,0 +1,65 @@
+# Bibliography of the OAT€i family (France, Agence France Trésor): source key -> document, URL,
+# section, retrieved_on. Légifrance pages answer HTTP 403 to plain HTTP clients; they were read
+# with a web-fetch tool. aft.gouv.fr refuses automated clients: its files were saved by hand from
+# the public page in a regular browser, and are parsed offline (iice.golden.aft).
+
+[jo-oatei-2038]
+document = "Arrêté du 25 mai 2022 relatif à la création d'obligations assimilables du Trésor indexées sur l'indice harmonisé des prix à la consommation, hors tabac, de la zone euro 0,10 % 25 juillet 2038 (NOR ECOT2215367A), Journal officiel électronique authentifié n° 0125 du 31/05/2022, texte 2"
+url = "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000045836816"
+section = "art. 1-6; formulas of art. 3 (reference, substitute index) and art. 4 (CI) are images, read visually from the authenticated PDF"
+retrieved_on = "2026-12-01"
+note = "authenticated PDF: https://www.legifrance.gouv.fr/download/file/TAlxD_yP9D1HpzUCdGpUzLzpZd6I8n7FDiJ95W09ZL4=/JOE_TEXTE, sha256 16b8864cbdf1f7677db47e66f2d72b93744dd350aa9e2f882a6d57ff5fb1db63"
+
+[jo-oatei-2026]
+document = "Arrêté du 12 juin 2020 relatif à la création d'obligations assimilables du Trésor indexées sur l'indice harmonisé des prix à la consommation, hors tabac, de la zone euro 0,10 % 1er mars 2026"
+url = "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000041996348"
+section = "art. 1-6"
+retrieved_on = "2026-11-30"
+
+[jo-oatei-2015]
+document = "Arrêté du 29 octobre 2004, OAT€i 1,60 % 25 juillet 2015 (JO n° 264 du 13/11/2004, texte n° 11)"
+url = "https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000002264600"
+section = "art. 3"
+retrieved_on = "2026-11-30"
+
+[jo-oatei-creations]
+document = "Creation arrêtés of the OAT€i outstanding on 2026-12-01 (dated date = « date de jouissance de l'OAT lors de sa première émission », art. 4; same index, rounding, floor and rebasing wording as jo-oatei-2038)"
+url = "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000045836816"
+section = "art. 1, 2, 4. 1,85 % 2027: JORFTEXT000023570930 (dated 2010-07-25); 0,10 % 1/3/2029: JORFTEXT000038250147 (2019-03-01); 0,70 % 2030: JORFTEXT000029075061 (2013-07-25); 0,10 % 2031: JORFTEXT000043005234 (2020-07-25); 3,15 % 2032: JORFTEXT000000774046 (2002-07-25); 0,60 % 2034: JORFTEXT000047858104 (2022-07-25); 0,10 % 2036: JORFTEXT000036756423 (2017-07-25); 2,10 % 1/3/2037: JORFTEXT000054833881 (2026-03-01); 0,10 % 2038: JORFTEXT000045836816 (2021-07-25); 1,80 % 2040: JORFTEXT000000793360 (2006-07-25); 0,95 % 2043: JORFTEXT000049602949 (2023-07-25); 0,10 % 2047: JORFTEXT000033171647 (2016-07-25); 0,10 % 2053: JORFTEXT000045080512 (2021-07-25)"
+retrieved_on = "2026-12-01"
+note = "Each URL is https://www.legifrance.gouv.fr/jorf/id/<JORFTEXT>. Every dated date agrees with row 6 of aft-oatei-coef. None of the arrêtés gives a numeric référence de base."
+
+[aft-oatei-page]
+document = "Agence France Trésor, OAT€is key figures (web page)"
+url = "https://www.aft.gouv.fr/en/oateuroi-key-figures"
+section = "base change 2015 -> 2025 (key 100.61/128.89); first published indices; list of the 12 OAT€is"
+retrieved_on = "2026-12-01"
+note = "redirect from https://www.aft.gouv.fr/en/node/546; page text copied by hand from a regular browser (aft.gouv.fr refuses automated clients)"
+
+[aft-oatei-coef]
+document = "Agence France Trésor, OAT€i indexation coefficients up to 01 January 2027 (XLSX), file 2026-11_coef_oatei_janvier_2027.xlsx"
+url = "https://www.aft.gouv.fr/en/oateuroi-key-figures"
+section = "sheet Coeff_ZE: header rows 2-8 (coupon, maturity, dated date, référence de base in base 2025=100), daily rows from row 10"
+retrieved_on = "2026-12-01"
+note = "link text « Download indexation coefficients up to 01 January 2027 (XLSX - 779 Ko) »; no stable direct link; sha256 743806beaead58f41254516237f8f67dd441784ae27a3aab59033679f072bb66"
+
+[aft-oatei-ipch]
+document = "Agence France Trésor, long series of price indexes used for the OAT€is, first Eurostat publications (XLSX, source Euroclear), file 2026-11_IPCH.xlsx"
+url = "https://www.aft.gouv.fr/en/oateuroi-key-figures"
+section = "sheet Ind_ZE: columns index, base 2025, base 2015, base 2005, base 1996 (hand-entered cells; other cells are base conversions)"
+retrieved_on = "2026-12-01"
+note = "link text « Long series of price indexes ... Source : Euroclear ... Download the data (XLSX - 41 Ko) »; sha256 88491a6f29fbe6518086ac3918f5f3bb3bea297a304d271a911f0552bcff64b2"
+
+[aft-oatei-coef-2005]
+document = "Agence France Trésor, historical data, base 2005 indexation coefficients from 25 July 2001 to 1 March 2016 (XLS), file coef_oatEi_2001_2016.xls"
+url = "https://www.aft.gouv.fr/en/oateuroi-key-figures"
+section = "whole file (not parsed: base 2005=100 is not a base of HICPXT_EA in data/indices)"
+retrieved_on = "2026-12-01"
+note = "link text « Historical data - Base 2005 indexation coefficients since 25 July 2001 to 1 March 2016 (XLS - 822 Ko) »; sha256 28a298024bdaf18934a13cb1e0de3259a44c6ec64b974e0e0d3ef733e9a56538"
+
+[ecb-eligible-assets]
+document = "European Central Bank, list of eligible marketable assets, file ea_csv_261130.csv (issuer « Central government: French Republic »)"
+url = "https://www.ecb.europa.eu/paym/coll/assets/html/dla/ea_MID/ea_csv_261130.csv.gz"
+section = "columns ISIN_CODE, MATURITY_DATE, COUPON_RATE (%)"
+retrieved_on = "2026-12-01"
+note = "used only for the ISIN of each OAT€i, matched on (maturity date, coupon); sha256 of the decompressed CSV 9764c6fcdea3795752390871e8d8dd373d331b22abec450970a334e341459460"

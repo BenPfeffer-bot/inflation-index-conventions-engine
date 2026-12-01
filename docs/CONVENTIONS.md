@@ -32,6 +32,9 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | `jo-oatei-2038` | Arrêté du 25 mai 2022, OAT€i 0,10 % 25 juillet 2038 | https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000045836816 |
 | `jo-oatei-2026` | Arrêté du 12 juin 2020, OAT€i 0,10 % 1er mars 2026 | https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000041996348 |
 | `jo-oatei-2015` | Arrêté du 29 octobre 2004, OAT€i 1,60 % 2015, art. 3 | https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000002264600 |
+| `aft-oatei-page` | AFT, OAT€is key figures page (opened in a browser; the site blocks automated clients) | https://www.aft.gouv.fr/en/oateuroi-key-figures |
+| `aft-oatei-coef` | AFT, OAT€i indexation coefficients up to 1 Jan 2027 (XLSX, linked from `aft-oatei-page`) | https://www.aft.gouv.fr/en/oateuroi-key-figures |
+| `aft-oatei-ipch` | AFT, long series of first-published HICP indices (XLSX, source Euroclear, linked from `aft-oatei-page`) | https://www.aft.gouv.fr/en/oateuroi-key-figures |
 | `mef-btpei` | MEF Dipartimento del Tesoro, BTP€i page, §2.1–2.5 | https://www.dt.mef.gov.it/it/debito_pubblico/titoli_di_stato/quali_sono_titoli/btpei/ |
 | `mef-rebase-2025` | MEF, Nota sul ribasamento dell'indice IAPC 2025=100 | https://www.dt.mef.gov.it/export/sites/sitodt/modules/documenti_it/debito_pubblico/coefficienti_indicizzazione/BTPi-Nota-sul-ribasamento-dellIndice-IAPC-2025100.pdf |
 | `bund-ilb-2015` | Finanzagentur, Emissionsbedingungen ILB, 2 Jun 2015 | https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionelle-investoren/emissionsbedingungen/de/Emissionsbedingungen_ILB_2015_dt.pdf |
@@ -47,7 +50,7 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 
 | Family | Index | Lag | Interpolation (anchor) | Ref index rounding | Ratio rounding | Principal floor | Revised fixing | Status |
 |---|---|---|---|---|---|---|---|---|
-| OAT€i | HICPxT EA | 3m (m-3 → m-2) | daily linear (1st) | T6→R5 | T6→R5 | yes (≥ 1 €) | first publication | formula numerator UNVERIFIED (JO image) |
+| OAT€i | HICPxT EA | 3m (m-3 → m-2) | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | first publication | VERIFIED; coupon floor UNVERIFIED (not used) |
 | OATi | FR CPI ex tobacco | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | **all UNVERIFIED** (aft.gouv.fr 403, no OATi decree read) |
 | BTP€i | HICPxT EA | 3m | daily linear (1st), (d-1)/gg | T6→R5 | T6→R5 | yes (CI < 1) | pre-revision index | VERIFIED |
 | DBR€i/OBL€i | HICPxT EA (unrevised) | 3m | daily linear (1st), (d-1)/D | T6→R5 | T6→R5 | yes | first publication | VERIFIED |
@@ -68,7 +71,8 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | Index | HICPxT euro area, first Eurostat publication | `jo-oatei-2015` art. 3; `jo-oatei-2038` art. 3 | « l'indice harmonisé des prix à la consommation, hors tabac, de la zone euro du mois m - 3 » / « est le premier publié par EUROSTAT, quelles que soient les révisions ultérieures possibles. » | VERIFIED |
 | Lag | ref on 1st of m = index of m-3 | `jo-oatei-2015` art. 3 | « la référence quotidienne d'inflation applicable au premier jour d'un mois m est l'indice harmonisé [...] du mois m - 3 » | VERIFIED |
 | Interpolation | daily linear between m-3 and m-2 | `jo-oatei-2015` art. 3 | « calculée par interpolation linéaire entre l'indice [...] du mois m - 3 et l'indice [...] du mois m - 2 » | VERIFIED |
-| Formula | variables NJm (days in m), nj (day number); formula itself is an image, numerator (nj-1) not read | `jo-oatei-2038` art. 3 | « NJm : nombre de jours du mois m ; nj : numéro du jour du mois » | UNVERIFIED (needs the authenticated JO PDF) |
+| Formula | Réf = IPCH(m-3) + (nj-1)/NJm × (IPCH(m-2) − IPCH(m-3)) | `jo-oatei-2038` art. 3, authenticated JO no. 0125 of 31 May 2022 (formula read from image) | « NJm : nombre de jours du mois m ; nj : numéro du jour du mois » | VERIFIED |
+| Ratio inputs | rounded reference divided by the base reference | `jo-oatei-2038` art. 4; settled by AFT figures (ADR-0011): 17 discriminating rows, all for `rounded_ref` | « CI = Coefficient d'indexation_date de règlement = Référence d'inflation_date de règlement / Référence de base » | VERIFIED |
 | Ref index rounding | T6→R5 | `jo-oatei-2038` art. 3 | « arrondie au plus près à cinq décimales, après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale. » | VERIFIED |
 | Index ratio | ref(settlement) / ref at first-issue dated date | `jo-oatei-2038` art. 4 | « la référence de base est la référence quotidienne d'inflation à la date de jouissance de l'OAT lors de sa première émission » | VERIFIED |
 | Ratio rounding | T6→R5 | `jo-oatei-2038` art. 4 | « arrondi au plus près à cinq décimales [...] après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale. » | VERIFIED |
@@ -76,7 +80,8 @@ mode is half-up but `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5
 | Coupon floor | none stated | `jo-oatei-2038` art. 2 | — | UNVERIFIED (inferred from silence) |
 | Missing fixing | substitute index if not published by end of following month; formula is an image | `jo-oatei-2038`, `jo-oatei-2015` art. 3 | « Dans le cas où l'indice d'un mois n'est pas publié à la fin du mois suivant, il est retenu un indice de substitution » | trigger VERIFIED, formula UNVERIFIED |
 | Rebasing rule | chain so the ratio's normal evolution is unchanged | `jo-oatei-2038` art. 6 | « s'effectue de manière à ne pas modifier l'évolution normale du coefficient d'indexation. » | VERIFIED |
-| Rebasing 2015→2025 | AFT notice (switch on 2 Mar 2026, per search summary) | aft.gouv.fr node/13675 | — | UNVERIFIED (403) |
+| Rebasing 2015→2025 | key 100.61/128.89; coefficients up to 1 Mar 2026 unchanged, new base from 2 Mar 2026; base reference published restated in 2025=100 | `aft-oatei-page` | « The new base only applies to the coefficients calculated from 2 March 2026 onwards. » | VERIFIED |
+| First-publication fixings | the AFT publishes the HICPxT series it uses (first Eurostat publications) | `aft-oatei-page`, `aft-oatei-ipch` | « we use the first indices published by Eurostat to calculate the indexation coefficients, independently of subsequent statistical revisions » | VERIFIED; matches our revision-0 fixings on 131 of 132 months (see ADR-0010 note) |
 
 ## OATi (France, INSEE CPI ex tobacco)
 

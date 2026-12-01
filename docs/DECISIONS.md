@@ -101,3 +101,11 @@ Applied to DBR€i/OBL€i `ratio_inputs = rounded_ref`: out of 18,702 published
 18,699 that can be computed match `rounded_ref`. On the 35 rows where the two readings differ,
 `raw_ref` is wrong all 35 times (`python -m iice.golden.ratio_inputs`). The 3 rows dated
 2027-01-01 were skipped because the November 2026 fixing is not yet published.
+
+**ADR-0010 update (2026-12-01).** The AFT publishes the HICPxT series it uses for the OAT€i,
+which is a second, independent record of first publications. On the 132 months both series
+cover (2015=100 and 2025=100), the AFT series matches our revision-0 fixings 131 times. The
+remaining month, 2026-04 (2025=100), shows 102.96 in the AFT's « base 2025 » column, whereas its
+« indice » column, which the AFT uses in its reference series, shows 103.02, our revision-0 value.
+The AFT also attests 81 months that the Finanzagentur archives don't cover, all equal to the
+current API values. Adding the AFT as a second attestation source in the ingester is a follow-up.

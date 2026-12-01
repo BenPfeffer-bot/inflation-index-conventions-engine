@@ -118,9 +118,14 @@ def test_month_minus_crosses_year():
 
 
 def _mini_data(tmp_path: Path) -> Path:
+    # Only the DBR€i family, so that other families being added to data/ cannot break these tests.
     data = tmp_path / "data"
-    for sub in ("indices", "conventions", "instruments"):
-        shutil.copytree(REPO / "data" / sub, data / sub)
+    shutil.copytree(REPO / "data" / "indices", data / "indices")
+    (data / "conventions").mkdir(parents=True)
+    shutil.copy(REPO / "data" / "conventions" / "DBR_EI.toml", data / "conventions" / "DBR_EI.toml")
+    (data / "instruments").mkdir()
+    for ins in sorted((REPO / "data" / "instruments").glob("DE*.toml")):
+        shutil.copy(ins, data / "instruments" / ins.name)
     shutil.copy(REPO / "data" / "sources.toml", data / "sources.toml")
     (data / "fixings").mkdir()
     (data / "fixings" / "HICPXT_EA.csv").write_text(
