@@ -29,7 +29,8 @@ def _copy_mini(dst: Path) -> Path:
 
 def test_data_dir_editable_install_reads_the_working_copy(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("IICE_DATA_DIR", raising=False)
-    # this test suite runs from the checkout, as an editable install does
+    if not iice._is_checkout(Path(iice.__file__).resolve().parent):
+        pytest.skip("iice is installed from a wheel (CI runs `pip install .`): no working copy to read")
     assert iice._default_data_dir() == str(REPO / "data")
 
 
