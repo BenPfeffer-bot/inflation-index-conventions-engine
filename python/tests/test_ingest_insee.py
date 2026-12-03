@@ -6,6 +6,7 @@ for 1998, 1999-01..02, 2006-01..02, 2015-11..2016-01 and 2025-11..2026-02.
 
 import re
 import shutil
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -111,11 +112,33 @@ def test_build_refuses_a_series_whose_title_has_another_base(tmp_path):
     assert not (tmp_path / "out.csv").exists()
 
 
+def _latest(rows) -> dict:
+    """(ref_month, base) -> (value, source_key) of the highest revision; the store keeps the older ones."""
+    out = {}
+    for r in sorted(rows, key=lambda r: r.revision):
+        out[(r.ref_month, r.base)] = (Decimal(r.value), r.source_key)
+    return out
+
+
+def _assert_store_matches_a_fresh_build(raw: Path, store: Path, tmp_path: Path) -> None:
+    out = tmp_path / "fresh.csv"
+    insee.update_fixings(out, raw, retrieved_on="2026-12-01")
+    assert _latest(read_fixings(out)) == _latest(read_fixings(store))
+
+
 def test_stored_fixings_match_a_fresh_build_from_the_raw_files(tmp_path):
     raw, store = ROOT / "data/raw/insee", ROOT / "data/fixings/FRCPI_XT.csv"
     if not (raw.exists() and store.exists()):
         pytest.skip("raw files not present")
-    out = tmp_path / "FRCPI_XT.csv"
-    insee.update_fixings(out, raw, retrieved_on="2026-12-01")
-    key = lambda r: (r.ref_month, r.base, r.value, r.vintage, r.revision, r.source_key)  # noqa: E731
-    assert sorted(map(key, read_fixings(out))) == sorted(map(key, read_fixings(store)))
+    _assert_store_matches_a_fresh_build(raw, store, tmp_path)
+
+
+def test_a_store_holding_revisions_matches_a_fresh_build(tmp_path):
+    store = tmp_path / "store.csv"
+    insee.update_fixings(store, FIXTURES, retrieved_on="2026-12-01")
+    raw = tmp_path / "raw"
+    shutil.copytree(FIXTURES, raw)
+    p = raw / "011814056.xml"
+    p.write_text(p.read_text(encoding="utf-8").replace('OBS_VALUE="99.57"', 'OBS_VALUE="99.58"'), encoding="utf-8")
+    insee.update_fixings(store, raw, retrieved_on="2026-12-02")
+    _assert_store_matches_a_fresh_build(raw, store, tmp_path)
