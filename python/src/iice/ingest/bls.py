@@ -50,7 +50,7 @@ import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from iice.ingest.common import Fixing, download, merge_fixings, read_fixings, repo_root, today, write_fixings
+from iice.ingest.common import Fixing, download, merge_fixings, read_fixings, redact, repo_root, today, write_fixings
 
 SERIES_ID = "CUUR0000SA0"
 INDEX_ID = "USCPI_U_NSA"
@@ -72,6 +72,7 @@ YEARS_PER_REQUEST = 10
 BLS_PAUSE_S = 2.0
 FISCAL_PAUSE_S = 1.0
 FISCAL_BATCH = 40  # index dates per `in:(...)` filter (60 dates: HTTP 404, URL too long)
+FISCAL_FIRST_DATE = "2008-05-01"  # first index_date of tips_cpi_data_detail (observed 2026-12-03)
 LAG_MONTHS = 3  # Ref CPI on the 1st of M = CPI of M-3 (31 CFR 356 App. B §I.B.3)
 
 # Treasury substitutes for months the BLS did not publish (ADR-0007): ref_month -> (value, source).
@@ -103,7 +104,7 @@ def parse_bls_json(text: str, into: BlsSeries | None = None) -> BlsSeries:
     out = into if into is not None else BlsSeries()
     doc = json.loads(text)
     if doc.get("status") != "REQUEST_SUCCEEDED":
-        raise ValueError(f"BLS API: status {doc.get('status')!r}, message {doc.get('message')!r}")
+        raise ValueError(redact(f"BLS API: status {doc.get('status')!r}, message {doc.get('message')!r}"))
     series = doc.get("Results", {}).get("series", [])
     if len(series) != 1 or series[0].get("seriesID") != SERIES_ID:
         raise ValueError(f"BLS API: expected one series {SERIES_ID}, got {[s.get('seriesID') for s in series]}")
@@ -204,15 +205,24 @@ def load_fiscal(attest_dir: Path) -> dict[str, set[str]]:
     return out
 
 
-def fetch_fiscal(months: list[str], attest_dir: Path) -> None:
+def fetch_fiscal(months: list[str], attest_dir: Path, today_: dt.date | None = None) -> None:
+    """Download the Ref CPI on the index date of each month, in batches aligned on the first month.
+
+    Only dates Fiscal Data serves are asked for: from FISCAL_FIRST_DATE to the 1st of the previous
+    month (the dataset lists no future date and the current month arrives late). A response with no
+    row is then refused like any empty download, and one with fewer dates than the stored file too."""
+    last = month_add((today_ or dt.date.today()).strftime("%Y-%m"), -1) + "-01"
     dates = [index_date_for(m) for m in months]
+    asked = False
     for i in range(0, len(dates), FISCAL_BATCH):
-        if i:
+        batch = [d for d in dates[i:i + FISCAL_BATCH] if d <= last]
+        if not batch or batch[-1] < FISCAL_FIRST_DATE:
+            continue
+        if asked:
             time.sleep(FISCAL_PAUSE_S)
-        batch = dates[i:i + FISCAL_BATCH]
+        asked = True
         dest = Path(attest_dir) / f"ref_cpi_1st_{batch[0]}_{batch[-1]}.json"
-        # A batch of dates the dataset does not cover (before 2003) answers with no row: a valid answer.
-        download(fiscal_url(batch), dest, lambda p: [parse_fiscal_json(p.read_text(encoding="utf-8"))])
+        download(fiscal_url(batch), dest, lambda p: parse_fiscal_json(p.read_text(encoding="utf-8")))
 
 
 def decimals(s: str) -> int:

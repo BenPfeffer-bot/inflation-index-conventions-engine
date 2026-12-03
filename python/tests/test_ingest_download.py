@@ -310,3 +310,43 @@ def test_concurrent_downloads_of_one_name_use_their_own_temporary_file(tmp_path,
     assert len(set(temps)) == 2 and all(p.suffix == ".csv" and p.parent.name == ".part" for p in temps)
     assert dest.read_bytes() == EUROSTAT_RAW.read_bytes() and not (dest.parent / ".part").exists()
 
+
+def _fiscal(*dates: str) -> bytes:
+    return json.dumps({"data": [{"index_date": d, "ref_cpi": "238.13200"} for d in dates],
+                       "meta": {"total-count": len(dates), "total-pages": 1}}).encode()
+
+
+@pytest.mark.parametrize("body, reason", [(b"{}", "no record"),
+                                          (_fiscal("2016-05-01"), "1 records, fewer than the 2")])
+def test_fiscal_attestation_refuses_an_empty_or_shorter_answer(tmp_path, serve, body, reason):
+    dest = tmp_path / "raw" / "ref_cpi_1st_2016-05-01_2016-06-01.json"
+    dest.parent.mkdir()
+    dest.write_bytes(_fiscal("2016-05-01", "2016-06-01"))
+    before = dest.read_bytes()
+    serve(body)
+    with pytest.raises(ValueError) as err:
+        bls.fetch_fiscal(["2016-02", "2016-03"], dest.parent)
+    _assert_rejected(dest, before, err, reason)
+
+
+def test_fiscal_attestation_asks_only_for_dates_the_dataset_serves(tmp_path, monkeypatch):
+    """Fiscal Data has no Ref CPI before 2008-05-01 nor for the current month: those batches would
+    answer with no row, so they are not requested."""
+    import datetime as dt
+
+    asked = []
+    monkeypatch.setattr(bls, "download", lambda url, dest, validate: asked.append(dest.name))
+    monkeypatch.setattr(bls.time, "sleep", lambda s: None)
+    months = [bls.month_add("1913-01", i) for i in range(12 * 114)]  # 1913-01 .. 2026-12
+    bls.fetch_fiscal(months, tmp_path, today_=dt.date(2026, 12, 3))
+    assert asked[0] == "ref_cpi_1st_2006-08-01_2009-11-01.json"  # batches stay aligned on 1913-04-01
+    assert asked[-1] == "ref_cpi_1st_2026-08-01_2026-11-01.json"
+    assert len(asked) == 7
+
+
+def test_bls_refusal_message_hides_the_registration_key():
+    refused = json.dumps({"status": "REQUEST_NOT_PROCESSED", "Results": {},
+                          "message": ["invalid key: https://api.bls.gov/x?registrationkey=SECRET"]})
+    with pytest.raises(ValueError) as e:
+        bls.parse_bls_json(refused)
+    assert "SECRET" not in str(e.value) and "registrationkey=***" in str(e.value)
