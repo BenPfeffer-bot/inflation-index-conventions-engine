@@ -223,7 +223,7 @@ All endpoints were opened on 2026-11-30. "Key needed" means an API key, not a pa
 | Index | Publisher | Series | Endpoint | Decimals | Notes |
 |---|---|---|---|---|---|
 | `HICPXT_EA` | Eurostat | `prc_hicp_minr` / `M.I25.TOT_X_TBC.EA` (and `I15`) | SDMX 2.1 REST, no key | 2 | base 2025=100 since Jan 2026 data; old `prc_hicp_midx` archived at 2025-12, 0 differences with `I15` over 2000-12..2025-12 |
-| `FRCPI_XT` | INSEE | idbank `011814056` (France, base 2025); `001763852` (base 2015, discontinued, Dec 2025 = 119.76) | BDM SDMX, no key | 2 | provisional "should not be used for contractual revaluations"; final around the 13th; metropolitan series `011814062` also exists, which one OATi use is UNVERIFIED |
+| `FRCPI_XT` | INSEE | idbank `011814056` (France, base 2025); `001763852` (base 2015, discontinued, Dec 2025 = 119.76) | BDM SDMX, no key | 2 | provisional "should not be used for contractual revaluations"; final around the 13th; the metropolitan series `011814062` is not the one OATi use (ADR-0011) |
 | `USCPI_U_NSA` | BLS | `CUUR0000SA0` | API v2, works without key | 3 | Oct 2025 = "-" (lapse in appropriations); bls.gov pages return 403 to automated clients |
 | `UKRPI` | ONS | `CHAW` / `MM23` | CSV/JSON generator, no key | 1 | Jan 1987=100; never revised |
 | `UKCPIH` | ONS | `L522` / `MM23` | CSV/JSON generator, no key | 1 | 2015=100 |
@@ -574,4 +574,4 @@ reason given.
 | A test that recomputes every `base_reference_index` from the fixings | Not written. Base references are stored as published. The golden tests check every ratio that uses them. |
 | The convention fields `rebased_inputs` and `index_reference` | Not in the schema. No shipped convention needs them. The only family with a rebasing clause on unrounded notional figures is GILT_3M, and the RPI has a single base. |
 | Refreshed AFT and DMO golden files | Those sites refuse automated clients. Their files are frozen snapshots of 2026-12-01 in the repository and are not shipped (ADR-0017). |
-| `FRCPI_XT` first publications attested by AFT | The 336 rows copied from an AFT file are dropped. INSEE BDM alone feeds `FRCPI_XT` (ADR-0017). |
+| `FRCPI_XT` first publications attested by AFT | INSEE BDM alone feeds `FRCPI_XT`. The 336 rows once taken from an AFT file now carry an INSEE BDM source key, with the same values (ADR-0017). |
