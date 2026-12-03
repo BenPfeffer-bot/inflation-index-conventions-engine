@@ -4,12 +4,16 @@
 
     iice explain DE0001030559 2026-03-15 [--quantity ref_index|index_ratio] [--data DIR]
     iice verify-golden [ISSUER] [--data DIR]
-    iice fetch eurostat|insee|bls|ons|statjp [--data DIR]
+    iice fetch all|SOURCE [--data DIR]
     iice status [--data DIR] [--today YYYY-MM-DD] [--json]
 
 Without --data, every command uses the same directory: IICE_DATA_DIR, else the
 data/ of the source checkout (editable install), else the per-user data
 directory that ``iice fetch`` fills.
+
+``iice fetch`` copies the definitions shipped with the package (indices,
+conventions, instruments, calendars, sources) into that directory, then runs the
+sources of ``iice.ingest.registry``: every one in registry order, or the one named.
 
 Exit codes: 0 success, 1 error (typed engine error, golden mismatch, failed
 update, an index late for ``status``), 2 usage error (unknown issuer or source,
@@ -21,11 +25,11 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
-import importlib
 import json
+import shutil
 import sys
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Optional, Sequence
 
 import iice
 
@@ -161,78 +165,51 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
 # ---- fetch ----------------------------------------------------------------------
 
 
-def _run_ingest(module: str, argv: list[str]) -> int:
-    """Run ``python -m iice.ingest.<module>`` in process (the modules' own ``main``)."""
-    mod = importlib.import_module(f"iice.ingest.{module}")
-    return int(mod.main(argv) or 0)
+DEFINITIONS = ("indices", "conventions", "instruments", "calendars", "sources")
 
 
-def _plan_eurostat(d: Path, _a: argparse.Namespace) -> list[list[str]]:
-    return [["--out", str(d / "fixings"), "--raw", str(d / "raw" / "eurostat"),
-             "--golden", str(d / "golden" / "finanzagentur")]]
+def _shipped_data() -> Path:
+    """The definitions the package ships: iice/data in a wheel, the checkout data/ in an editable install."""
+    pkg = Path(iice.__file__).resolve().parent
+    return pkg.parents[2] / "data" if iice._is_checkout(pkg) else pkg / "data"
 
 
-def _plan_insee(d: Path, _a: argparse.Namespace) -> list[list[str]]:
-    raw = ["--raw", str(d / "raw" / "insee")]
-    return [["fetch", *raw], ["build", *raw, "--out", str(d / "fixings" / "FRCPI_XT.csv")]]
-
-
-def _plan_bls(d: Path, _a: argparse.Namespace) -> list[list[str]]:
-    paths = ["--raw", str(d / "raw" / "bls"), "--attest-raw", str(d / "raw" / "treasury-attest")]
-    return [["fetch", *paths], ["attest", *paths],
-            ["build", *paths, "--out", str(d / "fixings" / "USCPI_U_NSA.csv")]]
-
-
-def _plan_statjp(d: Path, _a: argparse.Namespace) -> list[list[str]]:
-    return [["fetch", "--out", str(d / "raw" / "statjp")], ["build", "--data", str(d)]]
-
-
-def _plan_ons(d: Path, a: argparse.Namespace) -> list[list[str]]:
-    from iice.ingest import ons
-
-    keys = [a.series] if a.series else sorted(ons.SERIES)
-    plan: list[list[str]] = []
-    for k in keys:
-        plan += [["fetch", "--series", k, "--data", str(d)], ["build", "--series", k, "--data", str(d)]]
-    return plan
-
-
-# source -> (module, plan builder). Sources without an update function are not listed.
-FETCH_SOURCES: dict[str, tuple[str, Callable[[Path, argparse.Namespace], list[list[str]]]]] = {
-    "eurostat": ("eurostat", _plan_eurostat),
-    "insee": ("insee", _plan_insee),
-    "bls": ("bls", _plan_bls),
-    "ons": ("ons", _plan_ons),
-    "statjp": ("statjp", _plan_statjp),
-}
+def _copy_definitions(target: Path) -> None:
+    """Overwrite the target's definitions with the shipped ones: the package is authoritative."""
+    src = _shipped_data()
+    if target.resolve() == src.resolve():
+        return
+    for name in DEFINITIONS:
+        shutil.copytree(src / name, target / name, dirs_exist_ok=True)
+    shutil.copy2(src / "sources.toml", target / "sources.toml")
 
 
 def cmd_fetch(args: argparse.Namespace) -> int:
+    from iice.ingest import registry
+
     source = args.source.lower()
-    if source not in FETCH_SOURCES:
-        print(f"error: no update function for source {args.source!r}; available: {', '.join(sorted(FETCH_SOURCES))}",
+    if source != "all" and source not in registry.SOURCES:
+        print(f"error: no update function for source {args.source!r}; available: all, {', '.join(registry.SOURCES)}",
               file=sys.stderr)
         return 2
-    module, plan = FETCH_SOURCES[source]
     root = Path(args.data) if args.data else iice._data_dir()
     if {"site-packages", "dist-packages"} & set(root.resolve().parts):
         print(f"error: refusing to write into an installed package ({root}); pass --data DIR or set IICE_DATA_DIR",
               file=sys.stderr)
         return 2
-    try:
-        steps = plan(root, args)
-        for step in steps:
-            print(f"+ iice.ingest.{module} {' '.join(step)}", flush=True)
-            code = _run_ingest(module, step)
-            if code != 0:
-                print(f"error: iice.ingest.{module} {' '.join(step[:1])} exited with {code}", file=sys.stderr)
-                return code
-    except SystemExit as e:  # argparse inside an ingest module
-        return int(e.code) if isinstance(e.code, int) and e.code else 1
-    except Exception as e:  # CLI boundary: a network or parse failure (XML, xlrd, curl) is a message, not a traceback
-        print(f"error: {source}: {type(e).__name__}: {e}", file=sys.stderr)
-        return 1
-    return 0
+    root.mkdir(parents=True, exist_ok=True)
+    _copy_definitions(root)  # first: the calendars build reads indices/HICPXT_EA.toml in the target
+    failed = 0
+    # Registry order: the golden sources run before the fixings (eurostat reads the finanzagentur archives).
+    for name in registry.SOURCES if source == "all" else [source]:
+        try:
+            stats = registry.SOURCES[name](root)
+        except (Exception, SystemExit) as e:  # CLI boundary: one failing source does not stop the others
+            failed += 1
+            print(f"{name}: error: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            continue
+        print(f"{name}: " + " ".join(f"{k}={v}" for k, v in stats.items() if not isinstance(v, dict)), flush=True)
+    return 1 if failed else 0
 
 
 # ---- status ---------------------------------------------------------------------
@@ -284,10 +261,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--data", default=None, help="data directory")
     g.set_defaults(func=cmd_verify_golden)
 
-    f = sub.add_parser("fetch", help="update the fixings of a source with its ingest module")
-    f.add_argument("source", help=", ".join(sorted(FETCH_SOURCES)))
-    f.add_argument("--series", default=None, help="ons only: one series (default: all)")
-    f.add_argument("--data", default=None, help="data directory to read raw files from and write fixings to "
+    f = sub.add_parser("fetch", help="download the official sources into the data directory")
+    f.add_argument("source", help="all, or one source of iice.ingest.registry (e.g. eurostat)")
+    f.add_argument("--data", default=None, help="data directory to fill "
                    "(default: IICE_DATA_DIR, working copy, user data directory)")
     f.set_defaults(func=cmd_fetch)
 

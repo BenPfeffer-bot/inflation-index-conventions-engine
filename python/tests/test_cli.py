@@ -1,6 +1,6 @@
 """Tests of the ``iice`` command line and of ``Engine.from_data_dir()`` without argument.
 
-No test touches the network: ingest entry points are replaced by a recorder.
+No test touches the network: the registry of sources is replaced by simulated sources.
 """
 
 from __future__ import annotations
@@ -13,12 +13,14 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import xlrd
 
 import iice
 from iice import cli
+from iice.ingest import registry
 
 REPO = Path(__file__).resolve().parents[2]
 MINI = REPO / "cpp" / "tests" / "fixtures" / "mini_data"
@@ -215,115 +217,114 @@ def test_verify_golden_counts_equal_python_golden_suite(capsys: pytest.CaptureFi
 
 
 @pytest.fixture
-def ingest_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[str]]]:
-    calls: list[tuple[str, list[str]]] = []
+def sources(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """A simulated registry: each source writes fixings/<name>.csv, or raises if it is in `failing`."""
+    state = SimpleNamespace(calls=[], failing={})
 
-    def fake(module: str, argv: list[str]) -> int:
-        calls.append((module, argv))
-        return 0
+    def entry(name: str):
+        def run(d: Path) -> dict:
+            state.calls.append(name)
+            if name in state.failing:
+                raise state.failing[name]
+            (d / "fixings").mkdir(exist_ok=True)
+            (d / "fixings" / f"{name}.csv").write_text("row\n")
+            return {"new": 1, "unchanged": 0, "series": {"nested": "not printed"}}
+        return run
 
-    monkeypatch.setattr(cli, "_run_ingest", fake)
-    return calls
-
-
-def test_fetch_eurostat_calls_the_ingest_module(ingest_calls, tmp_path: Path) -> None:
-    assert cli.main(["fetch", "eurostat", "--data", str(tmp_path)]) == 0
-    assert len(ingest_calls) == 1
-    module, argv = ingest_calls[0]
-    assert module == "eurostat"
-    assert argv[argv.index("--out") + 1] == str(tmp_path / "fixings")
-    assert argv[argv.index("--raw") + 1] == str(tmp_path / "raw" / "eurostat")
+    monkeypatch.setattr(registry, "SOURCES", {n: entry(n) for n in ("golden", "fixings", "calendars")})
+    return state
 
 
-@pytest.mark.parametrize(
-    "source,steps",
-    [("insee", ["fetch", "build"]), ("bls", ["fetch", "attest", "build"]), ("ons", ["fetch", "build"]),
-     ("statjp", ["fetch", "build"])],
-)
-def test_fetch_runs_fetch_then_build(ingest_calls, tmp_path: Path, source: str, steps: list[str]) -> None:
-    assert cli.main(["fetch", source, "--data", str(tmp_path)]) == 0
-    assert {m for m, _ in ingest_calls} == {source}
-    commands = [a[0] for _, a in ingest_calls]
-    # ons runs the pair once per registered series
-    assert commands == steps * (len(commands) // len(steps))
-    assert str(tmp_path) in " ".join(ingest_calls[-1][1])
+def test_fetch_all_a_failing_source_does_not_stop_the_others(sources, tmp_path: Path, capsys) -> None:
+    sources.failing["fixings"] = RuntimeError("HTTP 403 for https://example.invalid")
+    data = tmp_path / "d"
+    assert cli.main(["fetch", "all", "--data", str(data)]) == 1
+    assert sources.calls == ["golden", "fixings", "calendars"]
+    assert sorted(p.name for p in (data / "fixings").iterdir()) == ["calendars.csv", "golden.csv"]
+    captured = capsys.readouterr()
+    assert "golden: new=1 unchanged=0\n" in captured.out and "calendars: new=1 unchanged=0\n" in captured.out
+    assert captured.err == "fixings: error: RuntimeError: HTTP 403 for https://example.invalid\n"
 
 
-def test_fetch_insee_reads_no_aft_file(ingest_calls, tmp_path: Path) -> None:
-    assert cli.main(["fetch", "insee", "--data", str(tmp_path)]) == 0
-    assert not any("--aft" in argv or "aft-oati" in " ".join(argv) for _, argv in ingest_calls)
+def test_fetch_all_copies_the_shipped_definitions(sources, tmp_path: Path) -> None:
+    data = tmp_path / "d"
+    (data / "indices").mkdir(parents=True)
+    (data / "indices" / "HICPXT_EA.toml").write_text("stale = true\n")
+    assert cli.main(["fetch", "all", "--data", str(data)]) == 0
+    shipped = cli._shipped_data()
+    for name in cli.DEFINITIONS:
+        assert sorted(p.relative_to(data / name) for p in (data / name).rglob("*.*")) == \
+            sorted(p.relative_to(shipped / name) for p in (shipped / name).rglob("*.*")), name
+    assert (data / "indices" / "HICPXT_EA.toml").read_bytes() == (shipped / "indices" / "HICPXT_EA.toml").read_bytes()
+    assert (data / "sources.toml").read_bytes() == (shipped / "sources.toml").read_bytes()
 
 
-def test_fetch_without_data_writes_where_the_engine_reads(ingest_calls, tmp_path: Path,
+def test_fetch_into_the_checkout_data_skips_the_copy(sources, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    checkout = tmp_path / "checkout"
+    pkg = checkout / "python" / "src" / "iice"
+    pkg.mkdir(parents=True)
+    (checkout / "pyproject.toml").write_text("[project]\nname = 'iice'\n")
+    data = _copy_mini(checkout / "data")
+    monkeypatch.setattr(iice, "__file__", str(pkg / "__init__.py"))
+    copied: list[object] = []
+    monkeypatch.setattr(cli.shutil, "copytree", lambda *a, **k: copied.append(a))
+    monkeypatch.setattr(cli.shutil, "copy2", lambda *a, **k: copied.append(a))
+    assert cli._shipped_data() == data
+    assert cli.main(["fetch", "all", "--data", str(data)]) == 0
+    assert copied == []
+    assert sources.calls == ["golden", "fixings", "calendars"]
+
+
+def test_fetch_one_source_runs_its_registry_entry_only(sources, tmp_path: Path, capsys) -> None:
+    assert cli.main(["fetch", "Fixings", "--data", str(tmp_path)]) == 0
+    assert sources.calls == ["fixings"]
+    assert capsys.readouterr().out == "fixings: new=1 unchanged=0\n"
+
+
+def test_fetch_without_data_writes_where_the_engine_reads(sources, tmp_path: Path,
                                                            monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("IICE_DATA_DIR", str(tmp_path / "mine"))
-    assert cli.main(["fetch", "eurostat"]) == 0
-    argv = ingest_calls[0][1]
-    assert argv[argv.index("--out") + 1] == str(tmp_path / "mine" / "fixings")
+    assert cli.main(["fetch", "golden"]) == 0
+    assert (tmp_path / "mine" / "fixings" / "golden.csv").is_file()
 
 
-def test_fetch_installed_package_writes_to_the_user_data_dir(ingest_calls, tmp_path: Path,
+def test_fetch_installed_package_writes_to_the_user_data_dir(sources, tmp_path: Path,
                                                               monkeypatch: pytest.MonkeyPatch) -> None:
     pkg = _wheel_install(tmp_path, monkeypatch)
     real = iice._data_dir
     monkeypatch.setattr(iice, "_data_dir", lambda package_dir=None: real(pkg))
-    assert cli.main(["fetch", "eurostat"]) == 0
-    argv = ingest_calls[0][1]
-    out = Path(argv[argv.index("--out") + 1])
-    assert out == iice._user_data_dir() / "fixings"
-    assert "site-packages" not in out.parts
+    assert cli.main(["fetch", "golden"]) == 0
+    assert (iice._user_data_dir() / "fixings" / "golden.csv").is_file()
+    assert "site-packages" not in iice._user_data_dir().parts
 
 
 @pytest.mark.parametrize("parent", ["site-packages", "dist-packages"])
-def test_fetch_refuses_to_write_into_an_installed_package(ingest_calls, tmp_path: Path, capsys, parent: str) -> None:
+def test_fetch_refuses_to_write_into_an_installed_package(sources, tmp_path: Path, capsys, parent: str) -> None:
     target = tmp_path / "venv" / "lib" / parent / "iice" / "data"
-    assert cli.main(["fetch", "eurostat", "--data", str(target)]) == 2
+    assert cli.main(["fetch", "all", "--data", str(target)]) == 2
     assert "--data" in capsys.readouterr().err
-    assert ingest_calls == []
-
-
-def test_fetch_ons_single_series(ingest_calls, tmp_path: Path) -> None:
-    assert cli.main(["fetch", "ons", "--series", "l522", "--data", str(tmp_path)]) == 0
-    assert [a[:3] for _, a in ingest_calls] == [["fetch", "--series", "l522"], ["build", "--series", "l522"]]
-
-
-def test_fetch_stops_at_first_failing_step(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys) -> None:
-    seen: list[list[str]] = []
-
-    def fake(module: str, argv: list[str]) -> int:
-        seen.append(argv)
-        return 3
-
-    monkeypatch.setattr(cli, "_run_ingest", fake)
-    assert cli.main(["fetch", "bls", "--data", str(tmp_path)]) == 3
-    assert len(seen) == 1
-    assert "exited with 3" in capsys.readouterr().err
+    assert sources.calls == []
+    assert not target.exists()
 
 
 @pytest.mark.parametrize("exc", [
     OSError("connection refused"),
-    RuntimeError("HTTP 403 for https://example.invalid"),
     ET.ParseError("not well-formed (invalid token): line 1, column 0"),
     subprocess.CalledProcessError(22, ["curl", "-f", "https://example.invalid"]),
     xlrd.XLRDError("Unsupported format, or corrupt file"),
+    SystemExit("missing raw/calendars/ecb_t2.html"),
 ])
-def test_fetch_reports_ingest_exceptions(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys,
-                                         exc: Exception) -> None:
-    def boom(module: str, argv: list[str]) -> int:
-        raise exc
-
-    monkeypatch.setattr(cli, "_run_ingest", boom)
-    assert cli.main(["fetch", "eurostat", "--data", str(tmp_path)]) == 1
-    err = capsys.readouterr().err
-    assert err.startswith("error: eurostat: ") and type(exc).__name__ in err
+def test_fetch_reports_source_exceptions(sources, tmp_path: Path, capsys, exc: BaseException) -> None:
+    sources.failing["golden"] = exc
+    assert cli.main(["fetch", "golden", "--data", str(tmp_path)]) == 1
+    assert capsys.readouterr().err.startswith(f"golden: error: {type(exc).__name__}: ")
 
 
-def test_fetch_source_without_update_function(ingest_calls, capsys) -> None:
+def test_fetch_unknown_source(capsys) -> None:
     assert cli.main(["fetch", "dmo"]) == 2
     err = capsys.readouterr().err
     assert "no update function for source 'dmo'" in err
-    assert "eurostat" in err
-    assert ingest_calls == []
+    assert "all, finanzagentur, eurostat" in err
 
 
 # ---- status ---------------------------------------------------------------------------
