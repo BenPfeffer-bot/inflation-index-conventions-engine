@@ -1,0 +1,176 @@
+"""What a fetch changed in the fixings store, and what the weekly freshness workflow does about it.
+
+A row is identified by (index_id, ref_month, base, publisher, revision); the store is append-only
+(`iice.ingest.common.merge_fixings`), so a publisher's revision of a stored month is a new row with
+the next revision number.
+
+- new: a row of a (index_id, ref_month, base, publisher) series the old store did not have;
+- revised: a row of a series the old store had, either at a revision the old store did not have, or
+  at the same revision with another value (compared as decimals: "100.2" is "100.20") or another
+  field;
+- removed: a row of the old store missing from the new one.
+
+`decide` turns the diff and the results of fetch, validate and status into one action:
+`pr` when the only changes are new rows and every check is green, `issue` when anything needs a
+human (a revised or removed row, a failed fetch, validate or status, a late index), `none` otherwise.
+
+Usage (.github/workflows/freshness.yml):
+    python -m iice.ingest.diff_fixings OLD_FIXINGS NEW_FIXINGS --fetch-code N --fetch-log FILE
+        --validate-code N --validate-log FILE --status-code N --status-json FILE --body OUT [--run-url URL]
+prints the action and writes the PR or issue body to OUT.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
+from pathlib import Path
+from typing import Optional
+
+from iice.ingest.common import Fixing, read_fixings
+
+SHOWN_ROWS = 50
+LOG_LINES = 40
+
+
+@dataclass
+class FixingsDiff:
+    new: list[Fixing] = field(default_factory=list)
+    revised: list[tuple[Optional[Fixing], Fixing]] = field(default_factory=list)  # (stored row or None, new row)
+    removed: list[Fixing] = field(default_factory=list)
+
+
+def _rows(fixings_dir: Path) -> dict[tuple, Fixing]:
+    return {(f.index_id, f.ref_month, f.base, f.publisher, f.revision): f
+            for p in sorted(Path(fixings_dir).glob("*.csv")) for f in read_fixings(p)}
+
+
+def _same(a: Fixing, b: Fixing) -> bool:
+    return Decimal(a.value) == Decimal(b.value) and replace(a, value="") == replace(b, value="")
+
+
+def diff_fixings(old_dir: Path, new_dir: Path) -> FixingsDiff:
+    old, new = _rows(old_dir), _rows(new_dir)
+    series = {k[:4] for k in old}
+    d = FixingsDiff(removed=[f for k, f in old.items() if k not in new])
+    for k, f in new.items():
+        if k in old:
+            if not _same(old[k], f):
+                d.revised.append((old[k], f))
+        elif k[:4] in series:
+            d.revised.append((old.get((*k[:4], f.revision - 1)), f))
+        else:
+            d.new.append(f)
+    return d
+
+
+# ---- decision -------------------------------------------------------------------
+
+
+def _label(f: Fixing) -> str:
+    return f"{f.index_id} {f.ref_month} base {f.base} {f.publisher} rev {f.revision}"
+
+
+def _listing(title: str, lines: list[str]) -> list[str]:
+    if not lines:
+        return []
+    more = [f"- ... and {len(lines) - SHOWN_ROWS} more"] if len(lines) > SHOWN_ROWS else []
+    return [f"### {title} ({len(lines)})", "", *lines[:SHOWN_ROWS], *more, ""]
+
+
+def _log(title: str, text: str) -> list[str]:
+    tail = text.rstrip().splitlines()[-LOG_LINES:]
+    return [f"### {title}", "", "```", *tail, "```", ""] if tail else []
+
+
+def decide(diff: FixingsDiff, fetch_code: int, validate_code: int, status: Optional[list[dict]], status_code: int,
+           fetch_log: str = "", validate_log: str = "", run_url: str = "") -> tuple[str, str]:
+    """(action, Markdown body). action is "pr", "issue" or "none"."""
+    problems = []
+    if fetch_code:
+        failed = [line.split(":", 1)[0] for line in fetch_log.splitlines() if ": error:" in line]
+        problems.append(f"`iice fetch all` exited with {fetch_code}; failed: {', '.join(failed) or 'see the fetch log'}.")
+        if "bls" in failed:
+            problems.append("bls: without a key the BLS daily quota is shared by every GitHub runner on the same IP. "
+                            "Setting the `BLS_API_KEY` repository secret (free BLS registration key) fixes a quota refusal.")
+    if validate_code:
+        problems.append(f"`python -m iice.ingest.validate data` exited with {validate_code}, see the validate log.")
+    if status is None:
+        problems.append(f"`iice status --json` gave no readable output (exit code {status_code}).")
+    else:
+        late = [s["index"] for s in status if s["state"] == "late"]
+        if late:
+            problems.append(f"Late against the publication calendar: {', '.join(late)}.")
+        elif status_code:
+            problems.append(f"`iice status` exited with {status_code} with no late index.")
+    if diff.revised:
+        problems.append(f"{len(diff.revised)} stored fixing row(s) revised: check them before they enter the data.")
+    if diff.removed:
+        problems.append(f"{len(diff.removed)} stored fixing row(s) missing after the fetch.")
+    action = "issue" if problems else "pr" if diff.new else "none"
+
+    body = []
+    if run_url:
+        body += [f"Run: {run_url}", ""]
+    if problems:
+        body += ["## Needs a human", "", *(f"- {p}" for p in problems), ""]
+    if action == "pr":
+        body += ["## New fixings", "",
+                 "Only new rows; validate and status are green. No stored row changed.", "",
+                 "CI does not start on a pull request opened with GITHUB_TOKEN: close and reopen it to run CI.", ""]
+    body += ["## Fixings diff", "",
+             f"new {len(diff.new)}, revised {len(diff.revised)}, removed {len(diff.removed)}", ""]
+    body += _listing("Revised", [f"- {_label(n)}: {o.value if o else '?'} -> {n.value}" for o, n in diff.revised])
+    body += _listing("Removed", [f"- {_label(f)}: {f.value}" for f in diff.removed])
+    body += _listing("New", [f"- {_label(f)}: {f.value} ({f.vintage}, {f.source_key})" for f in diff.new])
+    if status:
+        body += ["## Status", "", "| index | last | next | due | state |", "|---|---|---|---|---|",
+                 *(f"| {s['index']} | {s['last'] or '-'} | {s['next'] or '-'} | {s['due'] or '-'} | {s['state']} |"
+                   for s in status), ""]
+    body += _log("Fetch log (tail)", fetch_log)
+    if validate_code:
+        body += _log("Validate log (tail)", validate_log)
+    return action, "\n".join(body)
+
+
+def _read(path: Optional[str]) -> str:
+    return Path(path).read_text(encoding="utf-8", errors="replace") if path and Path(path).is_file() else ""
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    p = argparse.ArgumentParser(prog="python -m iice.ingest.diff_fixings", description=__doc__.splitlines()[0])
+    p.add_argument("old", type=Path, help="fixings directory before the fetch")
+    p.add_argument("new", type=Path, help="fixings directory after the fetch")
+    p.add_argument("--fetch-code", type=int, required=True)
+    p.add_argument("--fetch-log")
+    p.add_argument("--validate-code", type=int, required=True)
+    p.add_argument("--validate-log")
+    p.add_argument("--status-code", type=int, required=True)
+    p.add_argument("--status-json")
+    p.add_argument("--run-url", default="")
+    p.add_argument("--body", type=Path, required=True, help="file to write the PR or issue body to")
+    a = p.parse_args(argv)
+
+    try:
+        diff = diff_fixings(a.old, a.new)
+        diff_error = ""
+    except Exception as e:  # a store that no longer parses is a finding for the issue, not a crash
+        diff, diff_error = FixingsDiff(), f"{type(e).__name__}: {e}"
+    try:
+        status = json.loads(_read(a.status_json))
+    except json.JSONDecodeError:
+        status = None
+    action, body = decide(diff, a.fetch_code, a.validate_code, status, a.status_code,
+                          _read(a.fetch_log), _read(a.validate_log), a.run_url)
+    if diff_error:
+        action, body = "issue", f"## Needs a human\n\n- The fixings diff failed: {diff_error}\n\n{body}"
+    a.body.write_text(body + "\n", encoding="utf-8")
+    print(action)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
