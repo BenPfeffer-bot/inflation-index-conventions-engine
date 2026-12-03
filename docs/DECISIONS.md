@@ -106,6 +106,12 @@ ratios, all 18,699 that can be computed match `rounded_ref`. On the 35 rows wher
 differ, `raw_ref` is wrong all 35 times. `python -m iice.golden.ratio_inputs` reproduces the
 check. The 3 rows dated 2027-01-01 were skipped because the November 2026 fixing is not yet
 published.
+For `FRCPI_XT`, the same rule chose the INSEE series. The OATi text names the France series
+(métropole et DOM), and the BDM also serves a metropolitan France series in each base. On
+2026-12-01 both were compared with the AFT long series of the CPI used for the OATi. In each base
+the France series equalled every AFT figure and the metropolitan series differed on most months.
+The series ids are now fixed in `iice.ingest.insee.SERIES`. The comparison was done once, on
+2026-12-01. It is not repeated, because aft.gouv.fr refuses automated clients (ADR-0017).
 
 **ADR-0010 update (2026-12-01).** The AFT publishes the HICPxT series it uses for the OAT€i,
 which is a second, independent record of first publications. On the 132 months both series
@@ -113,7 +119,8 @@ cover (2015=100 and 2025=100), the AFT series matches our revision-0 fixings 131
 remaining month is 2026-04 (2025=100). The AFT's « base 2025 » column shows 102.96 for it. Its
 « indice » column, which the AFT uses in its reference series, shows 103.02, our revision-0 value.
 The AFT also attests 81 months that the Finanzagentur archives don't cover. All of them equal the
-current API values. Adding the AFT as a second attestation source in the ingester is a follow-up.
+current API values. The AFT is not added as a second attestation source in the ingester, because
+aft.gouv.fr refuses automated clients (ADR-0017).
 
 ## ADR-0012. TIPS instruments are identified by ISIN, derived from the CUSIP
 Status: Accepted (2026-12-01).
@@ -192,8 +199,9 @@ Decision: data collection is automatic only. The following leave v0.1.0.
 - The AFT golden files for OAT€i and OATi and the DMO golden files for gilts stay in the repository
   as frozen snapshots of 2026-12-01. They are never refreshed and never shipped in the wheel.
   A change in those issuers' figures after that date would go unnoticed.
-- The 336 rows of `FRCPI_XT` copied from an AFT file are dropped. INSEE BDM alone feeds
-  `FRCPI_XT`.
+- INSEE BDM alone feeds `FRCPI_XT`. The 336 rows once taken from an AFT file now carry
+  `source_key = insee-bdm-<idbank>`. On each of those months the BDM served the same value on
+  2026-12-01, so values, vintages and revisions are unchanged.
 - The wheel ships definitions only. These are indices, conventions, instruments, calendars and
   sources. `iice fetch all` downloads the fixings and the golden files that can be fetched
   automatically into a user data directory.
