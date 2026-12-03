@@ -69,8 +69,8 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
   (ADR-0014).
 - UK index-linked gilts with an 8-month lag, the 4⅛% IL 2030 and the 2% IL 2035. No
   automatic source gives their ISINs, and no golden data covers them.
-- First publications of `FRCPI_XT` copied from an AFT file. INSEE BDM alone feeds
-  `FRCPI_XT`.
+- The AFT file as a source of `FRCPI_XT` fixings. INSEE BDM alone feeds `FRCPI_XT`, with
+  the same values on the 336 months the AFT file used to attest.
 
 ### Known limitations
 
