@@ -287,9 +287,10 @@ def check_detail(detail: list[dict[str, str]]) -> None:
     appears once."""
     seen: set[tuple[str, str]] = set()
     for r in detail:
-        cusip, d = str(r.get("cusip") or "").strip(), r.get("index_date")
-        if not cusip or not isinstance(d, str) or not _DATE.match(d):
+        cusip, d = r.get("cusip"), r.get("index_date")
+        if not isinstance(cusip, str) or not cusip.strip() or not isinstance(d, str) or not _DATE.match(d):
             raise ValueError(f"detail row with CUSIP {cusip!r}, index_date {d!r}")
+        cusip = cusip.strip()
         for k in ("ref_cpi", "index_ratio"):
             if not isinstance(r.get(k), str) or not _DEC.match(r[k]):
                 raise ValueError(f"{cusip} {d}: {k} = {r.get(k)!r}")

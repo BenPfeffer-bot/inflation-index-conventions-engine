@@ -227,6 +227,19 @@ def test_treasury_keeps_stored_pages_when_a_row_lacks_a_value(tmp_path, serve, d
     assert len(treasury.load_rows(raw, ds)) == len(rows)
 
 
+@pytest.mark.parametrize("cusip", [912828123, "  "])
+def test_treasury_keeps_stored_pages_when_a_cusip_is_not_a_nonempty_string(tmp_path, serve, cusip):
+    raw = tmp_path / "treasury"
+    shutil.copytree(TREASURY_FIX, raw)
+    before = treasury.raw_sha256(raw, treasury.DETAIL)
+    rows = _treasury_rows(treasury.DETAIL)
+    rows[1]["cusip"] = cusip
+    serve(_treasury_page(1, 1, rows))
+    with pytest.raises(ValueError, match=f"content rejected.*CUSIP {cusip!r}"):
+        treasury.fetch_dataset(treasury.DETAIL, raw)
+    assert treasury.raw_sha256(raw, treasury.DETAIL) == before
+
+
 def test_download_retries_transient_errors(tmp_path, monkeypatch):
     import urllib.error
     from iice.ingest import common
