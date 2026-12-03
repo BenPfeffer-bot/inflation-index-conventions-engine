@@ -482,9 +482,35 @@ TEST(LoaderIndex, UnknownKeyIsDataFormat) {
     expect_data_error(parse_index_toml("id = \"X\"\ncurrent_base = \"B\"\nfrequency = \"M\"\n", "inline"), "frequency");
 }
 
+TEST(LoaderIndex, CurrentBaseMustBeABaseOfTheIndex) {
+    const char* text = R"(id = "X"
+current_base = "B3"
+[[bases]]
+id = "B1"
+[[bases]]
+id = "B2"
+[[rebasings]]
+from_base = "B1"
+to_base = "B2"
+link_month = "2025-12"
+old_value = "128.89"
+new_value = "100.61"
+source = "s"
+)";
+    expect_data_error(parse_index_toml(text, "inline"), "current_base", "B3");
+}
+
+TEST(LoaderIndex, IndexWithoutBasesIsDataFormat) {
+    expect_data_error(parse_index_toml("id = \"X\"\ncurrent_base = \"B\"\n", "inline"), "bases");
+}
+
 TEST(LoaderIndex, RebasingValuesMustBeStrings) {
     const char* text = R"(id = "X"
 current_base = "B2"
+[[bases]]
+id = "B1"
+[[bases]]
+id = "B2"
 [[rebasings]]
 from_base = "B1"
 to_base = "B2"

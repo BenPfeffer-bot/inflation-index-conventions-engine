@@ -373,10 +373,12 @@ Expected<IndexDefinition> parse_index_toml(std::string_view text, std::string_vi
             def.bases.push_back(std::move(b));
         }
     }
-    if (def.bases.empty() && def.current_base.empty()) {
-        return make_error(data_error(origin, "bases", "an index needs at least one base or a current_base"));
-    }
+    if (def.bases.empty()) return make_error(data_error(origin, "bases", "an index needs at least one base"));
     if (def.current_base.empty()) def.current_base = def.bases.back().id;
+    if (!def.has_base(def.current_base)) {
+        return make_error(data_error(origin, "current_base",
+                                     "current_base " + def.current_base.str() + " is not a base of the index"));
+    }
     if (const toml::node* n = root.get("rebasings")) {
         const toml::array* a = n->as_array();
         if (!a) return make_error(data_error(origin, "rebasings", "expected an array of tables"));

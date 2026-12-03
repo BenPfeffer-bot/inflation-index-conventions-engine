@@ -37,7 +37,6 @@ struct IndexDefinition {
     std::vector<Rebasing> rebasings;
 
     [[nodiscard]] bool has_base(const BaseId& b) const {
-        if (b == current_base) return true;
         for (const auto& x : bases) {
             if (x.id == b) return true;
         }
