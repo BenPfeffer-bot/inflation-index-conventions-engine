@@ -60,23 +60,22 @@ int stage(Vintage v) {
     return 5;
 }
 
-// Chronological order used by the "latest" policies: vintage stage, then
-// revision, then publication date when both are known.
+// Both orders are total over one bucket: (vintage, revision, publisher) is unique there,
+// and an unknown publication date sorts before every known one.
+// Chronological order: vintage stage, revision, publication date, publisher.
 bool earlier(const Fixing* a, const Fixing* b) {
-    if (stage(a->vintage) != stage(b->vintage)) return stage(a->vintage) < stage(b->vintage);
-    if (a->revision != b->revision) return a->revision < b->revision;
-    if (a->published_on && b->published_on) return *a->published_on < *b->published_on;
-    return false;
+    const int sa = stage(a->vintage), sb = stage(b->vintage);
+    return std::tie(sa, a->revision, a->published_on, a->publisher) <
+           std::tie(sb, b->revision, b->published_on, b->publisher);
 }
 
 // FirstPublication: the smallest revision among non-flash rows; ties (one
 // revision 0 per vintage) go to the earlier vintage stage, then the earlier
 // publication date.
 bool first_published(const Fixing* a, const Fixing* b) {
-    if (a->revision != b->revision) return a->revision < b->revision;
-    if (stage(a->vintage) != stage(b->vintage)) return stage(a->vintage) < stage(b->vintage);
-    if (a->published_on && b->published_on) return *a->published_on < *b->published_on;
-    return false;
+    const int sa = stage(a->vintage), sb = stage(b->vintage);
+    return std::tie(a->revision, sa, a->published_on, a->publisher) <
+           std::tie(b->revision, sb, b->published_on, b->publisher);
 }
 
 std::vector<std::pair<std::string, std::string>> query_payload(const FixingQuery& q) {
@@ -137,10 +136,10 @@ Expected<Fixing> FixingStore::get(const FixingQuery& q) const {
     std::sort(flash.begin(), flash.end(), earlier);
     std::sort(substitutes.begin(), substitutes.end(), earlier);
 
-    // Substitutes stand in only when the index itself was never published.
-    if (regular.empty() && !substitutes.empty() && q.policy != FixingPolicy::LatestIncludingFlash) {
-        return *substitutes.front();
-    }
+    // Substitutes stand in only when the index itself has no eligible value (a flash counts
+    // only under LatestIncludingFlash).
+    const bool flash_eligible = q.policy == FixingPolicy::LatestIncludingFlash && !flash.empty();
+    if (regular.empty() && !flash_eligible && !substitutes.empty()) return *substitutes.front();
 
     switch (q.policy) {
         case FixingPolicy::FirstPublication: {
@@ -160,7 +159,6 @@ Expected<Fixing> FixingStore::get(const FixingQuery& q) const {
         case FixingPolicy::LatestIncludingFlash: {
             std::vector<const Fixing*> pool = regular;
             pool.insert(pool.end(), flash.begin(), flash.end());
-            pool.insert(pool.end(), substitutes.begin(), substitutes.end());
             if (pool.empty()) return make_error(missing(q, "no value and no accepted substitute"));
             std::sort(pool.begin(), pool.end(), earlier);
             return *pool.back();

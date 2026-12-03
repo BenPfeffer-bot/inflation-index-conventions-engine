@@ -29,7 +29,7 @@ def mini() -> iice.Engine:
 
 @pytest.fixture(scope="module")
 def shipped() -> iice.Engine:
-    return iice.Engine.from_data_dir()
+    return iice.Engine.from_data_dir(str(REPO / "data"))
 
 
 # ---- values ---------------------------------------------------------------------
@@ -61,7 +61,17 @@ def test_published_precision_is_kept(mini: iice.Engine) -> None:
 
 def test_dates_as_iso_strings(mini: iice.Engine) -> None:
     assert mini.index_ratio(BOND, "2026-03-02").value == mini.index_ratio(BOND, dt.date(2026, 3, 2)).value
-    assert mini.index_ratio(BOND, dt.datetime(2026, 3, 2, 12, 0)).value == Decimal("1.09073")
+
+
+def test_datetime_is_refused(mini: iice.Engine) -> None:
+    with pytest.raises(iice.InvalidArgument):
+        mini.index_ratio(BOND, dt.datetime(2026, 3, 2, 12, 0))
+    with pytest.raises(iice.InvalidArgument):
+        mini.fixings.get("TESTIDX", dt.datetime(2026, 1, 1))
+
+
+def test_from_data_dir_accepts_a_path() -> None:
+    assert len(iice.Engine.from_data_dir(MINI).fixings) == 8
 
 
 def test_redemption_ratio_is_decimal(shipped: iice.Engine) -> None:
@@ -100,6 +110,14 @@ def test_fixing_store_policies(mini: iice.Engine) -> None:
     assert latest.vintage == "revised"
     assert len(mini.fixings.rows("TESTIDX", "2025-12", base="B1")) == 2
     assert len(mini.fixings) == 8
+
+
+def test_fixing_without_base_uses_the_current_base(mini: iice.Engine) -> None:
+    # TESTIDX current_base = B2; 2026-01 is 119.40 in B1 and 99.50 in B2.
+    assert mini.fixings.get("TESTIDX", "2026-01").published == "99.50"
+    assert mini.fixings.get("TESTIDX", "2026-01", policy="final").base == "B2"
+    with pytest.raises(iice.UnknownIndex):
+        mini.fixings.get("NOPE", "2026-01")
 
 
 # ---- exceptions ---------------------------------------------------------------------

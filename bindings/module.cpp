@@ -5,6 +5,7 @@
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <pybind11/stl/filesystem.h>
 
 #include <map>
 #include <memory>
@@ -73,12 +74,16 @@ py::object decimal_of(const Decimal& d) {
 
 [[noreturn]] void invalid(const std::string& what) { raise(Error(ErrorCode::InvalidArgument, what)); }
 
-// datetime.date (or datetime.datetime) or an ISO "YYYY-MM-DD" string.
+// datetime.date or an ISO "YYYY-MM-DD" string. A datetime.datetime is refused: its time would be dropped.
 Date to_date(const py::handle& o, const char* name) {
     if (py::isinstance<py::str>(o)) {
         auto d = Date::parse(o.cast<std::string>());
         if (!d) invalid(std::string(name) + ": expected a date or 'YYYY-MM-DD', got '" + o.cast<std::string>() + "'");
         return *d;
+    }
+    static py::object datetime_cls = py::module_::import("datetime").attr("datetime");
+    if (py::isinstance(o, datetime_cls)) {
+        invalid(std::string(name) + ": expected datetime.date, got datetime.datetime (pass .date())");
     }
     if (py::hasattr(o, "year") && py::hasattr(o, "month") && py::hasattr(o, "day")) {
         auto d = Date::make(o.attr("year").cast<int>(), o.attr("month").cast<unsigned>(), o.attr("day").cast<unsigned>());
@@ -173,6 +178,19 @@ Result from(Computed<IndexValue> c) {
 
 Result from(Computed<IndexRatio> c) { return Result{c.value.value, std::nullopt, std::nullopt, std::move(c.trace)}; }
 
+// Engine.fixings: the fixing store plus the index registry, so a query without a base
+// uses the index's current base (SPEC §6.2).
+struct EngineFixings {
+    const Engine* engine;
+
+    [[nodiscard]] BaseId base_or_current(const std::string& index, const std::optional<std::string>& base) const {
+        if (base) return BaseId(*base);
+        const IndexDefinition* def = engine->indices().find(IndexId(index));
+        if (!def) raise(Error(ErrorCode::UnknownIndex, "unknown index " + index).with("index", index));
+        return def->current_base;
+    }
+};
+
 // Default data directory, resolved by the Python package.
 std::string default_data_dir() { return py::module_::import("iice").attr("_default_data_dir")().cast<std::string>(); }
 
@@ -237,26 +255,29 @@ PYBIND11_MODULE(_core, m) {
                    f.published + " " + std::string(to_string(f.vintage)) + " rev " + std::to_string(f.revision) + ">";
         });
 
-    py::class_<FixingStore>(m, "FixingStore")
+    py::class_<EngineFixings>(m, "FixingStore")
         .def(
             "get",
-            [](const FixingStore& s, const std::string& index, const py::object& month, const std::string& base,
-               const std::string& policy, const std::vector<std::string>& accepted_substitutes) {
+            [](const EngineFixings& s, const std::string& index, const py::object& month,
+               const std::optional<std::string>& base, const std::string& policy,
+               const std::vector<std::string>& accepted_substitutes) {
                 auto p = parse_fixing_policy(policy);
                 if (!p) invalid("policy: expected first_publication | final | latest_including_flash, got '" + policy + "'");
-                FixingQuery q{IndexId(index), BaseId(base), to_month(month), *p, accepted_substitutes};
-                return unwrap(s.get(q));
+                FixingQuery q{IndexId(index), s.base_or_current(index, base), to_month(month), *p, accepted_substitutes};
+                return unwrap(s.engine->fixings().get(q));
             },
-            py::arg("index"), py::arg("month"), py::kw_only(), py::arg("base"), py::arg("policy") = "first_publication",
-            py::arg("accepted_substitutes") = std::vector<std::string>{},
-            "Select one published value. policy: first_publication | final | latest_including_flash.")
+            py::arg("index"), py::arg("month"), py::kw_only(), py::arg("base") = py::none(),
+            py::arg("policy") = "first_publication", py::arg("accepted_substitutes") = std::vector<std::string>{},
+            "Select one published value. policy: first_publication | final | latest_including_flash. "
+            "Without base, the index's current base.")
         .def(
             "rows",
-            [](const FixingStore& s, const std::string& index, const py::object& month, const std::string& base) {
-                return s.rows(IndexId(index), BaseId(base), to_month(month));
+            [](const EngineFixings& s, const std::string& index, const py::object& month,
+               const std::optional<std::string>& base) {
+                return s.engine->fixings().rows(IndexId(index), s.base_or_current(index, base), to_month(month));
             },
-            py::arg("index"), py::arg("month"), py::kw_only(), py::arg("base"))
-        .def("__len__", &FixingStore::size);
+            py::arg("index"), py::arg("month"), py::kw_only(), py::arg("base") = py::none())
+        .def("__len__", [](const EngineFixings& s) { return s.engine->fixings().size(); });
 
     py::class_<BusinessCalendar>(m, "BusinessCalendar")
         .def_property_readonly("id", [](const BusinessCalendar& c) { return c.id().str(); })
@@ -311,13 +332,13 @@ PYBIND11_MODULE(_core, m) {
     py::class_<Engine>(m, "Engine")
         .def_static(
             "from_data_dir",
-            [](const std::optional<std::string>& path) {
-                const std::string dir = path ? *path : default_data_dir();
+            [](const std::optional<std::filesystem::path>& path) {
+                const std::filesystem::path dir = path ? *path : std::filesystem::path(default_data_dir());
                 return std::make_unique<Engine>(unwrap(Engine::from_data_dir(dir)));
             },
             py::arg("path") = py::none(),
-            "Load a data directory (SPEC §3); without a path, the data bundled with the package or found in the "
-            "source checkout (IICE_DATA_DIR overrides both).")
+            "Load a data directory (SPEC §3). Without a path: IICE_DATA_DIR, else the data/ directory of an "
+            "editable checkout, else the per-user directory filled by `iice fetch all`.")
         .def(
             "reference_index",
             [](const Engine& e, const std::string& id, const py::object& date, bool allow_unverified, bool trace, const std::optional<std::string>& base) {
@@ -376,7 +397,7 @@ PYBIND11_MODULE(_core, m) {
                                    for (const auto& [id, c] : e.publication_calendars().all()) ids.push_back(id);
                                    return ids;
                                })
-        .def_property_readonly("fixings", &Engine::fixings, py::return_value_policy::reference_internal)
+        .def_property_readonly("fixings", [](const Engine& e) { return EngineFixings{&e}; }, py::keep_alive<0, 1>())
         .def_property_readonly("instruments",
                                [](const Engine& e) {
                                    std::vector<std::string> ids;

@@ -1,6 +1,7 @@
 """Type stubs for the C++ extension iice._core."""
 
 import datetime
+import os
 from decimal import Decimal
 from typing import Any, Literal, Optional, Sequence, Union
 
@@ -78,11 +79,11 @@ class FixingStore:
         index: str,
         month: MonthLike,
         *,
-        base: str,
+        base: Optional[str] = None,
         policy: str = "first_publication",
         accepted_substitutes: Sequence[str] = (),
     ) -> Fixing: ...
-    def rows(self, index: str, month: MonthLike, *, base: str) -> list[Fixing]: ...
+    def rows(self, index: str, month: MonthLike, *, base: Optional[str] = None) -> list[Fixing]: ...
     def __len__(self) -> int: ...
 
 class Release:
@@ -121,7 +122,7 @@ class PublicationCalendar:
 
 class Engine:
     @staticmethod
-    def from_data_dir(path: Optional[str] = None) -> Engine: ...
+    def from_data_dir(path: Optional[Union[str, os.PathLike[str]]] = None) -> Engine: ...
     def reference_index(
         self,
         instrument_id: str,

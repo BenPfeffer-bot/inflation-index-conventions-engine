@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #include "iice/fixings/fixing_store.hpp"
 #include "support.hpp"
@@ -112,6 +114,34 @@ TEST(FixingStorePolicy, SubstitutesFromAcceptedPublishersOnly) {
     EXPECT_EQ(got(s.get(q)), "325.604");
     q.accepted_substitutes = {"ISDA"};
     EXPECT_EQ(got(s.get(q)), "325.500");
+}
+
+TEST(FixingStorePolicy, SubstituteNeverBeatsTheIndexUnderLatestIncludingFlash) {
+    FixingQuery q = query("2025-10", FixingPolicy::LatestIncludingFlash);
+    q.accepted_substitutes = {"US_TREASURY"};
+    FixingStore s;
+    ASSERT_TRUE(s.add(row("2025-10", "325.604", Vintage::Substitute, 0, "2025-11-13", "US_TREASURY")).has_value());
+    EXPECT_EQ(got(s.get(q)), "325.604");
+    ASSERT_TRUE(s.add(row("2025-10", "325.100", Vintage::Flash, 0, "2025-11-01")).has_value());
+    EXPECT_EQ(got(s.get(q)), "325.100");
+    ASSERT_TRUE(s.add(row("2025-10", "325.300", Vintage::Final, 0, "2025-12-01")).has_value());
+    EXPECT_EQ(got(s.get(q)), "325.300");
+}
+
+// Rows of one stage and revision, one without a date: the answer must not depend on
+// insertion order (the comparator is a strict weak ordering).
+TEST(FixingStorePolicy, SelectionIgnoresInsertionOrder) {
+    std::vector<Fixing> rows{row("2026-01", "100.30", Vintage::Final, 0, "2026-03-01", "A"),
+                             row("2026-01", "100.20", Vintage::Final, 0, "", "B"),
+                             row("2026-01", "100.10", Vintage::Final, 0, "2026-01-01", "C")};
+    std::vector<int> order{0, 1, 2};
+    do {
+        FixingStore s;
+        for (const int i : order) ASSERT_TRUE(s.add(rows[static_cast<std::size_t>(i)]).has_value());
+        EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::LatestIncludingFlash))), "100.30");
+        EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::FirstPublication))), "100.20");
+        EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::Final))), "100.20");
+    } while (std::next_permutation(order.begin(), order.end()));
 }
 
 TEST(FixingStorePolicy, BasesAreSeparate) {
