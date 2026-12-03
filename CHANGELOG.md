@@ -27,9 +27,11 @@ First public release.
     source that can be downloaded automatically;
   - `status`, which gives the last published month and the expected next publication
     of each index.
-- Wheels ship the definitions only. These are the indices, conventions, instruments,
-  calendars and sources. They ship no fixings and no golden files. `iice fetch all`
-  downloads them into a user data directory, and `iice.Engine.from_data_dir()` reads it.
+- Wheels ship the definitions only: indices, conventions, instruments, calendars and
+  sources. They ship no fixings and no golden files. `iice fetch all` fills the user
+  data directory with the definitions, the fixings and the golden files that the
+  official sources serve to scripts, and `iice.Engine.from_data_dir()` reads it. The
+  AFT and DMO golden files stay in the repository and the sdist only.
 
 ### Families
 
