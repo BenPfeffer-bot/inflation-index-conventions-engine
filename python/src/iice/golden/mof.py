@@ -188,13 +188,18 @@ def _period_records(path: Path) -> list:
     return [(p.issues, p.reference_cpi)] + p.rows
 
 
+def _complete_page(path: Path) -> list[str]:
+    text = _text(path)
+    return [text] if "</html>" in text.lower() else []
+
+
 def fetch(out: Path) -> list[str]:
     out.mkdir(parents=True, exist_ok=True)
     # The page lists the periods still offered: its link count may fall, so it is not compared.
     page = download(PAGE_URL, out / "coefficient.htm", lambda p: sorted(set(_LINK.findall(_text(p)))),
                     shrink_ok=True).decode("utf-8", errors="replace")
     time.sleep(1.2)
-    download(INDEX_URL, out / "index.htm", lambda p: [1] if "</html>" in _text(p).lower() else [], shrink_ok=True)
+    download(INDEX_URL, out / "index.htm", _complete_page, shrink_ok=True)
     names = sorted(set(_LINK.findall(page)))
     for n in names:
         time.sleep(1.2)

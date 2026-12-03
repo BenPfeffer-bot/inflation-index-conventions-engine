@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from iice.golden import treasury
+from iice.golden import mof, treasury
 from iice.ingest import bls, common, eurostat, insee, ons
 from iice.ingest.common import Fixing, merge_fixings
 
@@ -151,6 +151,18 @@ def test_insee_quality_change_alone_replaces_the_stored_file(tmp_path, serve):
     serve({i: (FIX / "insee" / f"{i}.xml").read_bytes() for i in insee.SERIES.values()})
     insee.fetch(raw)
     assert dest.read_bytes() == served
+
+
+def test_mof_changed_index_page_replaces_the_stored_one(tmp_path, serve):
+    pytest.importorskip("xlrd")
+    xls = "Ekeisuu20260910.xls"
+    bodies = {"coefficient.htm": f'<a href="./{xls}">'.encode(), xls: (FIX / "mof" / xls).read_bytes(),
+              ".pdf": b"%PDF-1.4", "index.htm": b"<html>old</html>"}
+    serve(bodies)
+    mof.fetch(tmp_path)
+    bodies["index.htm"] = b"<html>new</html>"
+    mof.fetch(tmp_path)
+    assert (tmp_path / "index.htm").read_bytes() == b"<html>new</html>"
 
 
 def _fx(value: str, retrieved_on: str = "2026-12-01") -> Fixing:
