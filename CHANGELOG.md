@@ -86,6 +86,10 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
   the ex-dividend date and redemption.
 - The AFT and DMO golden files are never refreshed. A change in those issuers' figures
   after 2026-12-01 would go unnoticed.
+- The BLS API without a key allows a small number of requests per day and per IP address.
+  When `iice fetch bls` is refused, set `BLS_API_KEY` to a free BLS registration key.
+- US CPI first publications are attested by Fiscal Data for CPI months from February 2008
+  only (reference CPI dates from May 2008).
 - Out of scope: pricing, curve building, market quotes.
 
 [0.1.0]: https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/releases/tag/v0.1.0
