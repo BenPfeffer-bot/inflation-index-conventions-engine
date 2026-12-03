@@ -1,17 +1,19 @@
-"""Command line interface: ``iice explain | verify-golden | fetch``.
+"""Command line interface: ``iice explain | verify-golden | fetch | status``.
 
 ::
 
     iice explain DE0001030559 2026-03-15 [--quantity ref_index|index_ratio] [--data DIR]
     iice verify-golden [ISSUER] [--data DIR]
     iice fetch eurostat|insee|bls|ons|statjp [--data DIR]
+    iice status [--data DIR] [--today YYYY-MM-DD] [--json]
 
 Without --data, every command uses the same directory: IICE_DATA_DIR, else the
 data/ of the source checkout (editable install), else the per-user data
 directory that ``iice fetch`` fills.
 
 Exit codes: 0 success, 1 error (typed engine error, golden mismatch, failed
-update), 2 usage error (unknown issuer or source, bad arguments).
+update, an index late for ``status``), 2 usage error (unknown issuer or source,
+bad arguments).
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ import argparse
 import csv
 import datetime as dt
 import importlib
+import json
 import sys
 from pathlib import Path
 from typing import Callable, Optional, Sequence
@@ -232,6 +235,33 @@ def cmd_fetch(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---- status ---------------------------------------------------------------------
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    """One line per index: last month, next month, its expected release date, state (iice.freshness)."""
+    from iice import freshness
+
+    try:
+        root = _data_root(args.data)
+    except iice.Error as e:
+        print(_error_line(e), file=sys.stderr)
+        return 1
+    rows = freshness.status(root, args.today or dt.date.today())
+    if not rows:
+        print(f"error: no index definitions under {root / 'indices'}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps([{**vars(r), "due": r.due and r.due.isoformat()} for r in rows], indent=2))
+    else:
+        table = [("index", "last", "next", "due", "state")]
+        table += [(r.index, r.last or "-", r.next or "-", r.due.isoformat() if r.due else "-", r.state) for r in rows]
+        widths = [max(len(row[i]) for row in table) for i in range(4)]
+        for row in table:
+            print("  ".join(c.ljust(w) for c, w in zip(row, widths)) + "  " + row[4])
+    return 1 if any(r.state == "late" for r in rows) else 0
+
+
 # ---- entry point ----------------------------------------------------------------
 
 
@@ -260,6 +290,12 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--data", default=None, help="data directory to read raw files from and write fixings to "
                    "(default: IICE_DATA_DIR, working copy, user data directory)")
     f.set_defaults(func=cmd_fetch)
+
+    s = sub.add_parser("status", help="last published month of each index against its publication calendar")
+    s.add_argument("--data", default=None, help="data directory")
+    s.add_argument("--today", type=_date, default=None, help="date to judge lateness at, YYYY-MM-DD (default: today)")
+    s.add_argument("--json", action="store_true", help="print a JSON list of {index, last, next, due, state}")
+    s.set_defaults(func=cmd_status)
     return p
 
 

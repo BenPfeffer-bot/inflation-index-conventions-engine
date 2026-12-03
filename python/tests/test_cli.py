@@ -6,6 +6,7 @@ No test touches the network: ingest entry points are replaced by a recorder.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import shutil
 import subprocess
@@ -324,3 +325,45 @@ def test_fetch_source_without_update_function(ingest_calls, capsys) -> None:
     assert "eurostat" in err
     assert ingest_calls == []
 
+
+# ---- status ---------------------------------------------------------------------------
+
+FRESHNESS = Path(__file__).resolve().parent / "fixtures" / "freshness"
+
+
+def test_status_text_one_line_per_index(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["status", "--data", str(FRESHNESS), "--today", "2026-12-03"]) == 1  # LATE is late
+    lines = [line.split() for line in capsys.readouterr().out.splitlines()]
+    assert lines == [
+        ["index", "last", "next", "due", "state"],
+        ["LATE", "2026-09", "2026-10", "2026-11-18", "late"],
+        ["NOCAL", "2026-10", "2026-11", "-", "no_calendar"],
+        ["ONTIME", "2026-10", "2026-11", "2026-12-11", "ok"],
+        ["UNCOVERED", "2026-10", "2026-11", "-", "no_calendar"],
+    ]
+
+
+def test_status_json(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["status", "--data", str(FRESHNESS), "--today", "2026-12-03", "--json"]) == 1
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0] == {"index": "LATE", "last": "2026-09", "next": "2026-10", "due": "2026-11-18", "state": "late"}
+    assert rows[1] == {"index": "NOCAL", "last": "2026-10", "next": "2026-11", "due": None, "state": "no_calendar"}
+
+
+def test_status_exit_zero_when_nothing_is_late(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["status", "--data", str(FRESHNESS), "--today", "2026-11-18"]) == 0
+    assert " late" not in capsys.readouterr().out
+
+
+def test_status_bad_today_and_missing_definitions(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as e:
+        cli.main(["status", "--data", str(FRESHNESS), "--today", "2026-13-01"])
+    assert e.value.code == 2
+    assert cli.main(["status", "--data", str(tmp_path)]) == 1
+    assert "no index definitions" in capsys.readouterr().err
+
+
+def test_status_shipped_data_lists_every_index(capsys: pytest.CaptureFixture[str]) -> None:
+    cli.main(["status", "--data", str(REPO / "data"), "--today", "2026-12-03"])
+    indices = [line.split()[0] for line in capsys.readouterr().out.splitlines()[1:]]
+    assert indices == sorted(p.stem for p in (REPO / "data" / "indices").glob("*.toml"))

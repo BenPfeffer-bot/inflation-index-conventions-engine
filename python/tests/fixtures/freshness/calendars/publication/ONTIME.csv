@@ -1,0 +1,4 @@
+# coverage: 2026-11..2026-11
+index_id,ref_month,release,release_date,release_time,tz,status,source_key
+ONTIME,2026-11,provisional,2026-11-27,08:45,Europe/Paris,published,test
+ONTIME,2026-11,final,2026-12-11,08:45,Europe/Paris,scheduled,test
