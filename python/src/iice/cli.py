@@ -221,7 +221,8 @@ def cmd_fetch(args: argparse.Namespace) -> int:
             failed += 1
             print(f"{name}: error: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             continue
-        print(f"{name}: " + " ".join(f"{k}={v}" for k, v in stats.items() if not isinstance(v, dict)), flush=True)
+        line = " ".join(f"{k}={len(v) if isinstance(v, list) else v}" for k, v in stats.items() if not isinstance(v, dict))
+        print(f"{name}: {line}", flush=True)  # a list is counted (eurostat's not_attested months)
     return 1 if failed else 0
 
 

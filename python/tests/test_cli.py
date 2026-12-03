@@ -244,7 +244,7 @@ def sources(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
                 raise state.failing[name]
             (d / "fixings").mkdir(exist_ok=True)
             (d / "fixings" / f"{name}.csv").write_text("row\n")
-            return {"new": 1, "unchanged": 0, "series": {"nested": "not printed"}}
+            return {"new": 1, "unchanged": 0, "series": {"nested": "not printed"}, "not_attested": [("2000-01", "b")]}
         return run
 
     monkeypatch.setattr(registry, "SOURCES", {n: entry(n) for n in ("golden", "fixings", "calendars")})
@@ -258,7 +258,7 @@ def test_fetch_all_a_failing_source_does_not_stop_the_others(sources, tmp_path: 
     assert sources.calls == ["golden", "fixings", "calendars"]
     assert sorted(p.name for p in (data / "fixings").iterdir()) == ["calendars.csv", "golden.csv"]
     captured = capsys.readouterr()
-    assert "golden: new=1 unchanged=0\n" in captured.out and "calendars: new=1 unchanged=0\n" in captured.out
+    assert captured.out == "golden: new=1 unchanged=0 not_attested=1\ncalendars: new=1 unchanged=0 not_attested=1\n"
     assert captured.err == "fixings: error: RuntimeError: HTTP 403 for https://example.invalid\n"
 
 
@@ -294,7 +294,7 @@ def test_fetch_into_the_checkout_data_skips_the_copy(sources, tmp_path: Path, mo
 def test_fetch_one_source_runs_its_registry_entry_only(sources, tmp_path: Path, capsys) -> None:
     assert cli.main(["fetch", "Fixings", "--data", str(tmp_path)]) == 0
     assert sources.calls == ["fixings"]
-    assert capsys.readouterr().out == "fixings: new=1 unchanged=0\n"
+    assert capsys.readouterr().out == "fixings: new=1 unchanged=0 not_attested=1\n"
 
 
 def test_fetch_without_data_writes_where_the_engine_reads(sources, tmp_path: Path,
