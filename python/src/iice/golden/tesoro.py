@@ -55,7 +55,7 @@ from iice.ingest.common import download, repo_root, sha256_file, today
 ISSUER = "TESORO"
 PAGE_URL = "https://www.tesoro.es/deuda-publica/valores-del-tesoro/emisiones-indexadas"
 RETRIEVED_ON = "2026-12-01"  # files saved before `fetch` existed carry no retrieved_on.txt
-LICENCE = "UNVERIFIED"  # no licence statement on the page
+LICENCE = "Tesoro-AvisoLegal"  # docs/DATA_LICENCES.md
 GOLDEN_HEADER = ["issuer", "instrument_id", "date", "quantity", "expected", "base", "source_key"]
 MANIFEST_HEADER = ["issuer", "file", "url", "retrieved_on", "sha256", "licence"]
 SWITCH_DATE = dt.date(2026, 3, 2)  # first day on the 2025=100 base (nota Tesoro)

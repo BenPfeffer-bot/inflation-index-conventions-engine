@@ -38,7 +38,7 @@ from iice.ingest.common import download, repo_root, sha256_file, today
 
 ISSUER = "FINANZAGENTUR"
 BASE_URL = "https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionelle-investoren/indexverhaeltnis/"
-LICENCE = "UNVERIFIED"  # the files carry a disclaimer ("unverbindlich", "zu Informationszwecken"), no licence
+LICENCE = "Finanzagentur-Impressum"  # docs/DATA_LICENCES.md
 
 # file -> (golden csv name, source key, index base)
 ARCHIVES = {

@@ -46,7 +46,7 @@ API = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accoun
 PAGE_SIZE = 10000
 MIN_INTERVAL = 1.0  # seconds between two requests
 RETRY_INTERVAL = 1.0
-LICENCE = "UNVERIFIED"
+LICENCE = "FiscalData-open"  # docs/DATA_LICENCES.md
 
 # dataset -> (sort, source key)
 DATASETS = {

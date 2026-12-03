@@ -51,7 +51,7 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
-from iice.ingest.common import download, repo_root, sha256_file
+from iice.ingest.common import download, repo_root, sha256_file, today
 
 ISSUER = "MOF"
 BASE_URL = "https://www.mof.go.jp/english/policy/jgbs/topics/bond/10year_inflation/"
@@ -59,8 +59,8 @@ PAGE_URL = BASE_URL + "coefficient.htm"
 INDEX_URL = BASE_URL + "index.htm"
 NOTICE_URL = "https://www.mof.go.jp/jgbs/reference/laws/KO-20040218-0077-14.pdf"
 NOTICE_FILE = "KO-20040218-0077-14.pdf"
-RETRIEVED_ON = "2026-12-01"
-LICENCE = "UNVERIFIED"  # no licence statement on the page
+RETRIEVED_ON = "2026-12-01"  # files saved before `fetch` stamped retrieved_on.txt
+LICENCE = "PDL-1.0"  # docs/DATA_LICENCES.md
 SOURCE_KEY = "mof-coef"
 SWITCH_2025 = dt.date(2026, 9, 11)  # first day in base 2025 (mof-notice-77 art. 2)
 FIRST_GOLDEN_ISSUE = 22  # issues 17-21 are not reproduced by the current chain
@@ -201,6 +201,7 @@ def fetch(out: Path) -> list[str]:
         download(BASE_URL + n, out / n, _period_records)
     time.sleep(1.2)
     download(NOTICE_URL, out / NOTICE_FILE, lambda p: [p.read_bytes()] if p.read_bytes().startswith(b"%PDF") else [])
+    (out / "retrieved_on.txt").write_text(today() + "\n", encoding="utf-8")
     return [f"files: {len(names)}  ({names[0]} .. {names[-1]})"] + report_lines(load_periods(out))
 
 
@@ -399,7 +400,9 @@ def run_golden(out_dir: Path, raw_dir: Path, ids: Path | None = None) -> int:
         return 2
     rows, skipped = golden_rows(periods, isins)
     _write_csv(out_dir / "ekeisuu_2023_2027.csv", GOLDEN_HEADER, rows)
-    manifest = [[ISSUER, p.name, BASE_URL + p.name, RETRIEVED_ON, sha256_file(raw_dir / p.name), LICENCE] for p in periods]
+    stamp = raw_dir / "retrieved_on.txt"
+    retrieved_on = stamp.read_text(encoding="utf-8").strip() if stamp.exists() else RETRIEVED_ON
+    manifest = [[ISSUER, p.name, BASE_URL + p.name, retrieved_on, sha256_file(raw_dir / p.name), LICENCE] for p in periods]
     _write_csv(out_dir / "manifest.csv", MANIFEST_HEADER, manifest)
     print(f"golden rows written: {len(rows)}; left out: {skipped}")
     return 0
