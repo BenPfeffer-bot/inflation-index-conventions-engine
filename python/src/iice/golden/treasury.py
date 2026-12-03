@@ -121,8 +121,8 @@ def fetch_dataset(dataset: str, raw_dir: Path, retries: int = 3) -> tuple[int, i
     """Download every page of `dataset`. Returns (total-count announced, rows received, missing pages).
 
     Pages go to <raw_dir>/.part/<dataset>/ first. The stored pages are replaced, as a whole, only
-    when every page arrived, the rows add up to total-count and they are not fewer than the stored
-    rows; otherwise the stored pages stay and ValueError says why (missing pages are returned)."""
+    when every page arrived, the rows add up to total-count, every row holds what the golden build
+    reads (CHECKS) and they are not fewer than the stored rows; otherwise the stored pages stay and ValueError says why (missing pages are returned)."""
     base = query_url(dataset)
     last = [0.0]
     stage = raw_dir / ".part"
@@ -150,7 +150,12 @@ def fetch_dataset(dataset: str, raw_dir: Path, retries: int = 3) -> tuple[int, i
         missing = still
     if missing:
         return total, 0, missing
-    received = len(load_rows(stage, dataset))
+    rows = load_rows(stage, dataset)
+    try:
+        CHECKS[dataset](rows)  # what the golden build reads, checked before the stored pages go
+    except (KeyError, TypeError, ValueError) as e:
+        raise ValueError(f"{dataset}: content rejected ({type(e).__name__}: {e}); stored pages kept") from e
+    received = len(rows)
     try:
         stored = len(load_rows(raw_dir, dataset))
     except (OSError, ValueError, KeyError):  # no stored pages, or pages that no longer add up
@@ -277,24 +282,32 @@ class GoldenSet:
     excluded_cusips: dict[str, int]  # CUSIP absent from the summary -> detail rows excluded
 
 
+def check_detail(detail: list[dict[str, str]]) -> None:
+    """Every detail row has a CUSIP, an index_date, a ref_cpi and an index_ratio as published, and
+    appears once."""
+    seen: set[tuple[str, str]] = set()
+    for r in detail:
+        cusip, d = str(r.get("cusip") or "").strip(), r.get("index_date")
+        if not cusip or not isinstance(d, str) or not _DATE.match(d):
+            raise ValueError(f"detail row with CUSIP {cusip!r}, index_date {d!r}")
+        for k in ("ref_cpi", "index_ratio"):
+            if not isinstance(r.get(k), str) or not _DEC.match(r[k]):
+                raise ValueError(f"{cusip} {d}: {k} = {r.get(k)!r}")
+        if (cusip, d) in seen:
+            raise ValueError(f"duplicate detail row {cusip} {d}")
+        seen.add((cusip, d))
+
+
 def golden_rows(detail: list[dict[str, str]], instruments: dict[str, Tips]) -> GoldenSet:
     """index_ratio: every detail row (CUSIP in the summary). ref_index: one row per index_date,
     attached to the first CUSIP (sorted) alive that date. The Ref CPI must be the same for every
     CUSIP on a date."""
     src = DATASETS[DETAIL][1]
+    check_detail(detail)
     excluded: dict[str, int] = {}
     per_date: dict[str, list[dict[str, str]]] = {}
-    seen: set[tuple[str, str]] = set()
     for r in detail:
         cusip, d = r["cusip"].strip(), r["index_date"]
-        if not _DATE.match(d):
-            raise ValueError(f"{cusip}: index_date {d!r}")
-        for k in ("ref_cpi", "index_ratio"):
-            if not _DEC.match(r[k]):
-                raise ValueError(f"{cusip} {d}: {k} = {r[k]!r}")
-        if (cusip, d) in seen:
-            raise ValueError(f"duplicate detail row {cusip} {d}")
-        seen.add((cusip, d))
         if cusip not in instruments:
             excluded[cusip] = excluded.get(cusip, 0) + 1
             continue
@@ -314,6 +327,10 @@ def golden_rows(detail: list[dict[str, str]], instruments: dict[str, Tips]) -> G
             out.append([ISSUER, instruments[r["cusip"].strip()].isin, d, "index_ratio", r["index_ratio"], BASE, src])
             ratio_rows += 1
     return GoldenSet(by_year, ratio_rows, ref_rows, len(per_date), excluded)
+
+
+# dataset -> check of its rows, run on a download before it replaces the stored pages
+CHECKS = {SUMMARY: summary_instruments, DETAIL: check_detail}
 
 
 def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -> int:

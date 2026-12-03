@@ -2,6 +2,7 @@
 (simulated HTTP responses, no network)."""
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -157,23 +158,48 @@ def _treasury_page(n: int, pages: int, rows: list[dict]) -> bytes:
                        "links": {"self": f"&page%5Bnumber%5D={n}&page%5Bsize%5D=10000"}}).encode()
 
 
+TREASURY_FIX = FIX / "treasury"
+
+
+def _treasury_rows(ds: str) -> list[dict]:
+    return [r for p in sorted((TREASURY_FIX / ds).glob("page-*.json")) for r in json.loads(p.read_bytes())["data"]]
+
+
 def test_treasury_keeps_stored_pages_when_the_new_set_is_shorter(tmp_path, serve):
     raw = tmp_path / "treasury"
     ds = treasury.SUMMARY
+    tips = _treasury_rows(ds)[0]  # a CUSIP may have several identical rows (reopenings)
     for n in (1, 2):
         p = treasury.page_path(raw, ds, n)
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(_treasury_page(n, 2, [{"cusip": "X"}] * 2))
+        p.write_bytes(_treasury_page(n, 2, [tips] * 2))
     before = treasury.raw_sha256(raw, ds)
-    serve(_treasury_page(1, 1, [{"cusip": "X"}] * 3))
+    serve(_treasury_page(1, 1, [tips] * 3))
     with pytest.raises(ValueError, match="3 rows received, fewer than the 4 stored"):
         treasury.fetch_dataset(ds, raw)
     assert treasury.raw_sha256(raw, ds) == before
 
-    serve(_treasury_page(1, 1, [{"cusip": "X"}] * 5))
+    serve(_treasury_page(1, 1, [tips] * 5))
     assert treasury.fetch_dataset(ds, raw) == (5, 5, [])
     assert [p.name for p in treasury.page_files(raw, ds)] == ["page-0001.json"]
     assert sorted(p.name for p in raw.iterdir()) == [ds]
+
+
+@pytest.mark.parametrize("ds, field", [(treasury.DETAIL, "ref_cpi"), (treasury.DETAIL, "index_ratio"),
+                                       (treasury.SUMMARY, "ref_cpi_on_dated_date")])
+def test_treasury_keeps_stored_pages_when_a_row_lacks_a_value(tmp_path, serve, ds, field):
+    """Same number of rows as the stored pages, but one row without the value the golden build
+    reads: the stored pages stay."""
+    raw = tmp_path / "treasury"
+    shutil.copytree(TREASURY_FIX, raw)
+    before = treasury.raw_sha256(raw, ds)
+    rows = _treasury_rows(ds)
+    del rows[1][field]
+    serve(_treasury_page(1, 1, rows))
+    with pytest.raises(ValueError, match=f"content rejected.*{field}"):
+        treasury.fetch_dataset(ds, raw)
+    assert treasury.raw_sha256(raw, ds) == before
+    assert len(treasury.load_rows(raw, ds)) == len(rows)
 
 
 def test_download_retries_transient_errors(tmp_path, monkeypatch):
