@@ -15,7 +15,8 @@ First public release.
 - Reference index and index ratio for each supported family. An optional audit trace,
   `Result.explain()`, shows every fixing, interpolation weight and rounding step.
 - Typed errors carry the names of the core error codes, such as `MissingFixing`,
-  `UnverifiedConvention` and `RebasingRuleMissing`. All are subclasses of `iice.Error`.
+  `UnverifiedConvention`, `RebasingRuleMissing` and `OutsideInstrumentLife`. All are subclasses
+  of `iice.Error`.
 - The engine refuses to compute with a convention field marked `UNVERIFIED` unless the
   caller passes `allow_unverified=True`.
 - Business calendars and publication calendars.

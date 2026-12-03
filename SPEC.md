@@ -36,7 +36,7 @@ conventions (ADR-0014), and the C ABI. The design keeps the C ABI possible (§9)
    `UNVERIFIED`. By default the engine **refuses** to compute with an unverified convention
    unless the caller passes `allow_unverified=True`. The trace then records that it did.
 5. **No silent fallback.** A missing fixing, a missing vintage, a date outside calendar coverage,
-   or an ambiguous rebasing each raises a typed error that names exactly what is missing.
+   a date outside the instrument life, or an ambiguous rebasing each raises a typed error that names exactly what is missing.
 6. **Auditability.** Every public computation can return a trace (§7).
 
 ## 3. Repository layout
@@ -360,7 +360,7 @@ public:
 Errors are values, not exceptions. The value type is `Expected<T, Error>`, a small in-house type
 until C++23 `std::expected`. This maps one-to-one onto C error codes later. `Error` has a `code` enum
 (`MissingFixing`, `UnverifiedConvention`, `RebasingRuleMissing`, `CalendarCoverageError`,
-`UnknownInstrument`, `Overflow`, `DataFormat`, …) and a structured payload. The full list is
+`UnknownInstrument`, `OutsideInstrumentLife`, `Overflow`, `DataFormat`, …) and a structured payload. The full list is
 `iice::ErrorCode` in `core/error.hpp`. ADR-0003.
 
 ### 6.2 Python (main user-facing API)
@@ -477,6 +477,7 @@ Fields per family are those in §4.4.
 - `flat_monthly` interpolation: one value for every day of a month, a jump on the 1st;
 - missing fixing: typed error with the exact month;
 - calendar query outside coverage;
+- date before the dated date or after the maturity date: `OutsideInstrumentLife`;
 - unverified convention without `allow_unverified`: error.
 
 **Golden sources.** Automated downloads were tested on 2026-11-30 and again on 2026-12-03. The
