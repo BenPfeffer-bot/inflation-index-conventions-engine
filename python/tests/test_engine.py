@@ -8,6 +8,7 @@ cpp/tests/edge_cases/test_edge_cases.cpp.
 from __future__ import annotations
 
 import datetime as dt
+import gc
 import json
 import shutil
 from decimal import Decimal
@@ -118,6 +119,13 @@ def test_fixing_without_base_uses_the_current_base(mini: iice.Engine) -> None:
     assert mini.fixings.get("TESTIDX", "2026-01", policy="final").base == "B2"
     with pytest.raises(iice.UnknownIndex):
         mini.fixings.get("NOPE", "2026-01")
+
+
+def test_fixings_view_outlives_its_engine() -> None:
+    view = iice.Engine.from_data_dir(str(REPO / "data")).fixings
+    gc.collect()
+    _ = [bytearray(1 << 16) for _ in range(2000)]  # reuse the freed memory if the engine died
+    assert view.get("HICPXT_EA", "2026-03", base="2025=100").value == Decimal("101.96")
 
 
 # ---- exceptions ---------------------------------------------------------------------

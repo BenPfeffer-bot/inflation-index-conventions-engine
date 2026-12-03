@@ -181,6 +181,7 @@ Result from(Computed<IndexRatio> c) { return Result{c.value.value, std::nullopt,
 // Engine.fixings: the fixing store plus the index registry, so a query without a base
 // uses the index's current base (SPEC §6.2).
 struct EngineFixings {
+    py::object owner;  // keeps the Engine alive: keep_alive is ignored on def_property_readonly
     const Engine* engine;
 
     [[nodiscard]] BaseId base_or_current(const std::string& index, const std::optional<std::string>& base) const {
@@ -397,7 +398,7 @@ PYBIND11_MODULE(_core, m) {
                                    for (const auto& [id, c] : e.publication_calendars().all()) ids.push_back(id);
                                    return ids;
                                })
-        .def_property_readonly("fixings", [](const Engine& e) { return EngineFixings{&e}; }, py::keep_alive<0, 1>())
+        .def_property_readonly("fixings", [](const py::object& self) { return EngineFixings{self, &self.cast<const Engine&>()}; })
         .def_property_readonly("instruments",
                                [](const Engine& e) {
                                    std::vector<std::string> ids;
