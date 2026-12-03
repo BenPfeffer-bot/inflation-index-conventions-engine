@@ -4,7 +4,11 @@
 
     iice explain DE0001030559 2026-03-15 [--quantity ref_index|index_ratio] [--data DIR]
     iice verify-golden [ISSUER] [--data DIR]
-    iice fetch eurostat|insee|bls|ons [--data DIR]
+    iice fetch eurostat|insee|bls|ons|statjp [--data DIR]
+
+Without --data, every command uses the same directory: IICE_DATA_DIR, else the
+data/ of the source checkout (editable install), else the per-user data
+directory that ``iice fetch`` fills.
 
 Exit codes: 0 success, 1 error (typed engine error, golden mismatch, failed
 update), 2 usage error (unknown issuer or source, bad arguments).
@@ -14,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import importlib
 import sys
 from pathlib import Path
@@ -33,6 +38,13 @@ def _error_line(e: iice.Error) -> str:
 
 def _engine(data: Optional[str]) -> iice.Engine:
     return iice.Engine.from_data_dir(data)
+
+
+def _date(text: str) -> dt.date:
+    try:
+        return dt.date.fromisoformat(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid date {text!r}, expected YYYY-MM-DD") from None
 
 
 def _data_root(data: Optional[str]) -> Path:
@@ -159,15 +171,17 @@ def _plan_eurostat(d: Path, _a: argparse.Namespace) -> list[list[str]]:
 
 def _plan_insee(d: Path, _a: argparse.Namespace) -> list[list[str]]:
     raw = ["--raw", str(d / "raw" / "insee")]
-    return [["fetch", *raw],
-            ["build", *raw, "--aft", str(d / "raw" / "aft-oati" / "2026-11_IPC.xls"),
-             "--out", str(d / "fixings" / "FRCPI_XT.csv")]]
+    return [["fetch", *raw], ["build", *raw, "--out", str(d / "fixings" / "FRCPI_XT.csv")]]
 
 
 def _plan_bls(d: Path, _a: argparse.Namespace) -> list[list[str]]:
     paths = ["--raw", str(d / "raw" / "bls"), "--attest-raw", str(d / "raw" / "treasury-attest")]
     return [["fetch", *paths], ["attest", *paths],
             ["build", *paths, "--out", str(d / "fixings" / "USCPI_U_NSA.csv")]]
+
+
+def _plan_statjp(d: Path, _a: argparse.Namespace) -> list[list[str]]:
+    return [["fetch", "--out", str(d / "raw" / "statjp")], ["build", "--data", str(d)]]
 
 
 def _plan_ons(d: Path, a: argparse.Namespace) -> list[list[str]]:
@@ -186,23 +200,22 @@ FETCH_SOURCES: dict[str, tuple[str, Callable[[Path, argparse.Namespace], list[li
     "insee": ("insee", _plan_insee),
     "bls": ("bls", _plan_bls),
     "ons": ("ons", _plan_ons),
+    "statjp": ("statjp", _plan_statjp),
 }
 
 
 def cmd_fetch(args: argparse.Namespace) -> int:
     source = args.source.lower()
     if source not in FETCH_SOURCES:
-        print(f"error: no update function for source {args.source!r}; available: {', '.join(sorted(FETCH_SOURCES))}. "
-              "Other sources (AFT, DMO, MEF, Finanzagentur, Treasury golden files) are loaded from manually "
-              "downloaded files, see docs/.", file=sys.stderr)
+        print(f"error: no update function for source {args.source!r}; available: {', '.join(sorted(FETCH_SOURCES))}",
+              file=sys.stderr)
         return 2
     module, plan = FETCH_SOURCES[source]
-    if args.data:
-        root = Path(args.data)
-    else:
-        from iice.ingest.common import repo_root
-
-        root = repo_root() / "data"
+    root = Path(args.data) if args.data else iice._data_dir()
+    if {"site-packages", "dist-packages"} & set(root.resolve().parts):
+        print(f"error: refusing to write into an installed package ({root}); pass --data DIR or set IICE_DATA_DIR",
+              file=sys.stderr)
+        return 2
     try:
         steps = plan(root, args)
         for step in steps:
@@ -213,7 +226,7 @@ def cmd_fetch(args: argparse.Namespace) -> int:
                 return code
     except SystemExit as e:  # argparse inside an ingest module
         return int(e.code) if isinstance(e.code, int) and e.code else 1
-    except (OSError, ValueError, ImportError) as e:
+    except Exception as e:  # CLI boundary: a network or parse failure (XML, xlrd, curl) is a message, not a traceback
         print(f"error: {source}: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
     return 0
@@ -229,10 +242,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     e = sub.add_parser("explain", help="print a value and its audit trace")
     e.add_argument("instrument", help="instrument id (ISIN), e.g. DE0001030559")
-    e.add_argument("date", help="date, YYYY-MM-DD")
+    e.add_argument("date", type=_date, help="date, YYYY-MM-DD")
     e.add_argument("--quantity", choices=["ref_index", "index_ratio"], default="index_ratio")
     e.add_argument("--allow-unverified", action="store_true", help="accept UNVERIFIED convention fields")
-    e.add_argument("--data", default=None, help="data directory (default: IICE_DATA_DIR, working copy, bundled)")
+    e.add_argument("--data", default=None,
+                   help="data directory (default: IICE_DATA_DIR, working copy, user data directory)")
     e.set_defaults(func=cmd_explain)
 
     g = sub.add_parser("verify-golden", help="replay the golden rows and count exact matches per file")
@@ -241,10 +255,10 @@ def build_parser() -> argparse.ArgumentParser:
     g.set_defaults(func=cmd_verify_golden)
 
     f = sub.add_parser("fetch", help="update the fixings of a source with its ingest module")
-    f.add_argument("source", help="eurostat, insee, bls or ons")
+    f.add_argument("source", help=", ".join(sorted(FETCH_SOURCES)))
     f.add_argument("--series", default=None, help="ons only: one series (default: all)")
     f.add_argument("--data", default=None, help="data directory to read raw files from and write fixings to "
-                   "(default: data/ of the working copy)")
+                   "(default: IICE_DATA_DIR, working copy, user data directory)")
     f.set_defaults(func=cmd_fetch)
     return p
 

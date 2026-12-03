@@ -6,10 +6,15 @@ No test touches the network: ingest entry points are replaced by a recorder.
 from __future__ import annotations
 
 import datetime as dt
+import os
 import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+import xlrd
 
 import iice
 from iice import cli
@@ -62,13 +67,46 @@ def test_data_dir_env_variable_wins(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert iice.Engine.from_data_dir().instruments == [BOND]
 
 
-def test_data_dir_installed_package_uses_bundled_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Not a checkout: the data next to the package is used."""
+def _wheel_install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A package outside any checkout, data bundled next to it, and an empty home directory."""
     monkeypatch.delenv("IICE_DATA_DIR", raising=False)
-    pkg = tmp_path / "site-packages" / "iice"
+    for var in ("XDG_DATA_HOME", "LOCALAPPDATA"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    pkg = tmp_path / "venv" / "lib" / "site-packages" / "iice"
     pkg.mkdir(parents=True)
     _copy_mini(pkg / "data")
-    assert iice._default_data_dir(package_dir=pkg) == str(pkg / "data")
+    return pkg
+
+
+def test_data_dir_installed_package_reads_the_user_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pkg = _wheel_install(tmp_path, monkeypatch)
+    user = iice._user_data_dir()
+    assert tmp_path / "home" in user.parents and user.name == "iice"
+    _copy_mini(user)
+    assert iice._default_data_dir(package_dir=pkg) == str(user)
+
+
+def test_data_dir_xdg_data_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    if sys.platform == "darwin" or os.name == "nt":
+        pytest.skip("XDG_DATA_HOME is read on Linux and other Unix systems only")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    assert iice._user_data_dir() == tmp_path / "xdg" / "iice"
+
+
+def test_data_dir_fresh_install_asks_to_fetch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No fetched data: the data bundled in the package is not a fallback, the error names the fix."""
+    pkg = _wheel_install(tmp_path, monkeypatch)
+    with pytest.raises(iice.IoError, match="iice fetch all"):
+        iice._default_data_dir(package_dir=pkg)
+
+
+def test_engine_without_path_on_fresh_install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("IICE_DATA_DIR", raising=False)
+    monkeypatch.setattr(iice, "_data_dir", lambda package_dir=None: tmp_path / "nothing")
+    with pytest.raises(iice.IoError, match="iice fetch all"):
+        iice.Engine.from_data_dir()
 
 
 # ---- explain --------------------------------------------------------------------------
@@ -95,11 +133,24 @@ def test_explain_missing_fixing_exits_nonzero(capsys: pytest.CaptureFixture[str]
     assert "no TESTIDX fixing" in captured.err or "TESTIDX" in captured.err
 
 
-def test_explain_unknown_instrument_and_bad_date(capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["explain", "XX0000000000", "2026-03-01", "--data", str(MINI)]) != 0
+def test_explain_unknown_instrument(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["explain", "XX0000000000", "2026-03-01", "--data", str(MINI)]) == 1
     assert "UnknownInstrument" in capsys.readouterr().err
-    assert cli.main(["explain", BOND, "2026-02-30", "--data", str(MINI)]) != 0
-    assert capsys.readouterr().err.startswith("error: ")
+
+
+@pytest.mark.parametrize("date", ["2026-02-30", "15/03/2026", "soon"])
+def test_explain_bad_date_is_a_usage_error(date: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as e:
+        cli.main(["explain", BOND, date, "--data", str(MINI)])
+    assert e.value.code == 2
+    assert f"invalid date {date!r}" in capsys.readouterr().err
+
+
+def test_explain_without_data_on_fresh_install(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys) -> None:
+    monkeypatch.delenv("IICE_DATA_DIR", raising=False)
+    monkeypatch.setattr(iice, "_data_dir", lambda package_dir=None: tmp_path / "nothing")
+    assert cli.main(["explain", BOND, "2026-03-01"]) == 1
+    assert "iice fetch all" in capsys.readouterr().err
 
 
 def test_explain_rejects_unknown_quantity() -> None:
@@ -185,7 +236,8 @@ def test_fetch_eurostat_calls_the_ingest_module(ingest_calls, tmp_path: Path) ->
 
 @pytest.mark.parametrize(
     "source,steps",
-    [("insee", ["fetch", "build"]), ("bls", ["fetch", "attest", "build"]), ("ons", ["fetch", "build"])],
+    [("insee", ["fetch", "build"]), ("bls", ["fetch", "attest", "build"]), ("ons", ["fetch", "build"]),
+     ("statjp", ["fetch", "build"])],
 )
 def test_fetch_runs_fetch_then_build(ingest_calls, tmp_path: Path, source: str, steps: list[str]) -> None:
     assert cli.main(["fetch", source, "--data", str(tmp_path)]) == 0
@@ -194,6 +246,39 @@ def test_fetch_runs_fetch_then_build(ingest_calls, tmp_path: Path, source: str, 
     # ons runs the pair once per registered series
     assert commands == steps * (len(commands) // len(steps))
     assert str(tmp_path) in " ".join(ingest_calls[-1][1])
+
+
+def test_fetch_insee_reads_no_aft_file(ingest_calls, tmp_path: Path) -> None:
+    assert cli.main(["fetch", "insee", "--data", str(tmp_path)]) == 0
+    assert not any("--aft" in argv or "aft-oati" in " ".join(argv) for _, argv in ingest_calls)
+
+
+def test_fetch_without_data_writes_where_the_engine_reads(ingest_calls, tmp_path: Path,
+                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("IICE_DATA_DIR", str(tmp_path / "mine"))
+    assert cli.main(["fetch", "eurostat"]) == 0
+    argv = ingest_calls[0][1]
+    assert argv[argv.index("--out") + 1] == str(tmp_path / "mine" / "fixings")
+
+
+def test_fetch_installed_package_writes_to_the_user_data_dir(ingest_calls, tmp_path: Path,
+                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    pkg = _wheel_install(tmp_path, monkeypatch)
+    real = iice._data_dir
+    monkeypatch.setattr(iice, "_data_dir", lambda package_dir=None: real(pkg))
+    assert cli.main(["fetch", "eurostat"]) == 0
+    argv = ingest_calls[0][1]
+    out = Path(argv[argv.index("--out") + 1])
+    assert out == iice._user_data_dir() / "fixings"
+    assert "site-packages" not in out.parts
+
+
+@pytest.mark.parametrize("parent", ["site-packages", "dist-packages"])
+def test_fetch_refuses_to_write_into_an_installed_package(ingest_calls, tmp_path: Path, capsys, parent: str) -> None:
+    target = tmp_path / "venv" / "lib" / parent / "iice" / "data"
+    assert cli.main(["fetch", "eurostat", "--data", str(target)]) == 2
+    assert "--data" in capsys.readouterr().err
+    assert ingest_calls == []
 
 
 def test_fetch_ons_single_series(ingest_calls, tmp_path: Path) -> None:
@@ -214,13 +299,22 @@ def test_fetch_stops_at_first_failing_step(monkeypatch: pytest.MonkeyPatch, tmp_
     assert "exited with 3" in capsys.readouterr().err
 
 
-def test_fetch_reports_ingest_exceptions(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys) -> None:
+@pytest.mark.parametrize("exc", [
+    OSError("connection refused"),
+    RuntimeError("HTTP 403 for https://example.invalid"),
+    ET.ParseError("not well-formed (invalid token): line 1, column 0"),
+    subprocess.CalledProcessError(22, ["curl", "-f", "https://example.invalid"]),
+    xlrd.XLRDError("Unsupported format, or corrupt file"),
+])
+def test_fetch_reports_ingest_exceptions(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys,
+                                         exc: Exception) -> None:
     def boom(module: str, argv: list[str]) -> int:
-        raise OSError("connection refused")
+        raise exc
 
     monkeypatch.setattr(cli, "_run_ingest", boom)
     assert cli.main(["fetch", "eurostat", "--data", str(tmp_path)]) == 1
-    assert "connection refused" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert err.startswith("error: eurostat: ") and type(exc).__name__ in err
 
 
 def test_fetch_source_without_update_function(ingest_calls, capsys) -> None:
@@ -229,3 +323,4 @@ def test_fetch_source_without_update_function(ingest_calls, capsys) -> None:
     assert "no update function for source 'dmo'" in err
     assert "eurostat" in err
     assert ingest_calls == []
+
