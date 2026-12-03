@@ -339,8 +339,8 @@ def validate(data: Path) -> Report:
         _collect_sources(d, rep, p.name)
         if d.get("id") != p.stem:
             rep.err(p.name, f"id {d.get('id')!r} != file name")
-        if d.get("kind") not in ("bond", "swap"):
-            rep.err(p.name, "kind must be bond or swap")
+        if d.get("kind", "bond") != "bond":
+            rep.err(p.name, "kind must be bond")
         for f in CONVENTION_FIELDS:
             if f not in d:
                 rep.err(p.name, f"missing field {f}")

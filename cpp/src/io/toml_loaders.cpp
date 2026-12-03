@@ -420,8 +420,8 @@ Expected<Convention> parse_convention_toml(std::string_view text, std::string_vi
     IICE_TRY(const std::string id, req_string(root, "id", origin, "id"));
     c.id = ConventionId(id);
     c.kind = opt_string(root, "kind").value_or("bond");
-    if (c.kind != "bond" && c.kind != "swap") {
-        return make_error(data_error(origin, "kind", "kind must be bond or swap, got " + c.kind));
+    if (c.kind != "bond") {
+        return make_error(data_error(origin, "kind", "kind must be bond, got " + c.kind));
     }
 
     // Closed schema (shared contract): an unknown top-level key is an error.
