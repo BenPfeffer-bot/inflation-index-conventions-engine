@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 import iice
+from iice.ingest.common import redact
 
 SHOWN_MISMATCHES = 3
 
@@ -39,8 +40,9 @@ SHOWN_MISMATCHES = 3
 # ---- shared ---------------------------------------------------------------------
 
 
-def _error_line(e: iice.Error) -> str:
-    return f"error: {e}"
+def _error(message: str) -> None:
+    """Print an error to stderr, with any BLS registration key hidden (the workflow copies stderr into an issue)."""
+    print(redact(message), file=sys.stderr, flush=True)
 
 
 def _engine(data: Optional[str]) -> iice.Engine:
@@ -67,7 +69,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
         compute = eng.reference_index if args.quantity == "ref_index" else eng.index_ratio
         result = compute(args.instrument, args.date, trace=True, allow_unverified=args.allow_unverified)
     except iice.Error as e:
-        print(_error_line(e), file=sys.stderr)
+        _error(f"error: {e}")
         return 1
     print(f"{args.quantity} = {result.value}")
     print(result.explain())
@@ -118,17 +120,15 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
         if issuer and issuer not in present:
             if issuer in GOLDEN_ISSUERS:
                 return 0  # a known issuer this directory does not hold: nothing to replay, nothing differs
-            print(f"error: unknown issuer {args.issuer!r} (golden directories: {', '.join(sorted(present)) or 'none'})",
-                  file=sys.stderr)
+            _error(f"error: unknown issuer {args.issuer!r} (golden directories: {', '.join(sorted(present)) or 'none'})")
             return 2
         files = _golden_files(golden, issuer)
         if not files:
-            print(f"error: no golden CSV under {golden}" + (f" for issuer {args.issuer}" if args.issuer else ""),
-                  file=sys.stderr)
+            _error(f"error: no golden CSV under {golden}" + (f" for issuer {args.issuer}" if args.issuer else ""))
             return 1
         eng = _engine(str(root))
     except iice.Error as e:
-        print(_error_line(e), file=sys.stderr)
+        _error(f"error: {e}")
         return 1
 
     total = matched = 0
@@ -167,10 +167,10 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
     print("UNVERIFIED fields used (allow_unverified): " + (", ".join(sorted(unverified)) or "none"))
     print(f"golden total: {matched}/{total} rows match")
     if total == 0:
-        print("error: golden files contain no rows", file=sys.stderr)
+        _error("error: golden files contain no rows")
         return 1
     if matched != total:
-        print(f"error: {total - matched} golden rows differ", file=sys.stderr)
+        _error(f"error: {total - matched} golden rows differ")
         return 1
     return 0
 
@@ -202,13 +202,11 @@ def cmd_fetch(args: argparse.Namespace) -> int:
 
     source = args.source.lower()
     if source != "all" and source not in registry.SOURCES:
-        print(f"error: no update function for source {args.source!r}; available: all, {', '.join(registry.SOURCES)}",
-              file=sys.stderr)
+        _error(f"error: no update function for source {args.source!r}; available: all, {', '.join(registry.SOURCES)}")
         return 2
     root = Path(args.data) if args.data else iice._data_dir()
     if {"site-packages", "dist-packages"} & set(root.resolve().parts):
-        print(f"error: refusing to write into an installed package ({root}); pass --data DIR or set IICE_DATA_DIR",
-              file=sys.stderr)
+        _error(f"error: refusing to write into an installed package ({root}); pass --data DIR or set IICE_DATA_DIR")
         return 2
     root.mkdir(parents=True, exist_ok=True)
     _copy_definitions(root)  # first: the calendars build reads indices/HICPXT_EA.toml in the target
@@ -219,7 +217,7 @@ def cmd_fetch(args: argparse.Namespace) -> int:
             stats = registry.SOURCES[name](root)
         except (Exception, SystemExit) as e:  # CLI boundary: one failing source does not stop the others
             failed += 1
-            print(f"{name}: error: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            _error(f"{name}: error: {type(e).__name__}: {e}")
             continue
         line = " ".join(f"{k}={len(v) if isinstance(v, list) else v}" for k, v in stats.items() if not isinstance(v, dict))
         print(f"{name}: {line}", flush=True)  # a list is counted (eurostat's not_attested months)
@@ -236,11 +234,11 @@ def cmd_status(args: argparse.Namespace) -> int:
     try:
         root = _data_root(args.data)
     except iice.Error as e:
-        print(_error_line(e), file=sys.stderr)
+        _error(f"error: {e}")
         return 1
     rows = freshness.status(root, args.today or dt.date.today())
     if not rows:
-        print(f"error: no index definitions under {root / 'indices'}", file=sys.stderr)
+        _error(f"error: no index definitions under {root / 'indices'}")
         return 1
     if args.json:
         print(json.dumps([{**vars(r), "due": r.due and r.due.isoformat()} for r in rows], indent=2))

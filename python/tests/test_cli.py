@@ -336,6 +336,17 @@ def test_fetch_reports_source_exceptions(sources, tmp_path: Path, capsys, exc: B
     assert capsys.readouterr().err.startswith(f"golden: error: {type(exc).__name__}: ")
 
 
+@pytest.mark.parametrize("exc", [
+    RuntimeError("HTTP 403 for https://api.bls.gov/x?startyear=2020&registrationkey=SECRET123&catalog=false"),
+    subprocess.CalledProcessError(22, ["curl", "-f", "https://api.bls.gov/x?registrationkey=SECRET123"]),
+])
+def test_fetch_error_hides_the_bls_registration_key(sources, tmp_path: Path, capsys, exc: BaseException) -> None:
+    sources.failing["golden"] = exc
+    assert cli.main(["fetch", "golden", "--data", str(tmp_path)]) == 1
+    err = capsys.readouterr().err
+    assert "SECRET123" not in err and "registrationkey=***" in err
+
+
 def test_fetch_unknown_source(capsys) -> None:
     assert cli.main(["fetch", "dmo"]) == 2
     err = capsys.readouterr().err
