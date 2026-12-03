@@ -65,7 +65,7 @@ build-verbosity = 1
 test-extras = ["dev", "ingest"]
 test-command = [
   "pytest {project}/python/tests -q -p no:cacheprovider",
-  "iice verify-golden",
+  "iice verify-golden --data {project}/data",
 ]
 
 [[tool.cibuildwheel.overrides]]

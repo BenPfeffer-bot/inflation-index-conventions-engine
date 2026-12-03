@@ -70,7 +70,7 @@ jobs:
           sdist=$(ls dist/*.tar.gz)
           python -m pip install "${sdist}[dev,ingest]"
           IICE_SDIST="$sdist" python -m pytest python/tests -q
-          cd "$RUNNER_TEMP" && iice verify-golden
+          cd "$RUNNER_TEMP" && iice verify-golden --data "$GITHUB_WORKSPACE/data"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist-sdist
