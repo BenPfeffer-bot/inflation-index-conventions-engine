@@ -137,9 +137,12 @@ Expected<Fixing> FixingStore::get(const FixingQuery& q) const {
     std::sort(substitutes.begin(), substitutes.end(), earlier);
 
     // Substitutes stand in only when the index itself has no eligible value (a flash counts
-    // only under LatestIncludingFlash).
-    const bool flash_eligible = q.policy == FixingPolicy::LatestIncludingFlash && !flash.empty();
-    if (regular.empty() && !flash_eligible && !substitutes.empty()) return *substitutes.front();
+    // only under LatestIncludingFlash, which then takes the latest substitute revision).
+    const bool latest = q.policy == FixingPolicy::LatestIncludingFlash;
+    const bool flash_eligible = latest && !flash.empty();
+    if (regular.empty() && !flash_eligible && !substitutes.empty()) {
+        return latest ? *substitutes.back() : *substitutes.front();
+    }
 
     switch (q.policy) {
         case FixingPolicy::FirstPublication: {
