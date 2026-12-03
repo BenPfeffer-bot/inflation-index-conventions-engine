@@ -213,6 +213,22 @@ def test_verify_golden_counts_equal_python_golden_suite(capsys: pytest.CaptureFi
     assert matched == total and int(total) > 0
 
 
+def test_verify_golden_reports_issuers_absent_from_the_data_dir(tmp_path: Path, capsys) -> None:
+    """A user data directory holds no AFT or DMO snapshot: named on one line each, not a failure."""
+    data = _golden_data(tmp_path, [f"TEST,{BOND},2026-03-01,ref_index,120.00000,,test-fixings"])
+    assert cli.main(["verify-golden", "--data", str(data)]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert "mef: not in this data directory" in out
+    for frozen in ("aft", "aft-oati", "dmo"):
+        line = next(text for text in out if text.startswith(f"{frozen}: "))
+        assert line.startswith(f"{frozen}: not in this data directory (frozen snapshot")
+        assert "source repository" in line
+    assert "golden total: 1/1 rows match" in out
+
+    assert cli.main(["verify-golden", "DMO", "--data", str(data)]) == 0
+    assert capsys.readouterr().out.startswith("dmo: not in this data directory (frozen snapshot")
+
+
 # ---- fetch ----------------------------------------------------------------------------
 
 

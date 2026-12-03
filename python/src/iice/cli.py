@@ -77,6 +77,14 @@ def cmd_explain(args: argparse.Namespace) -> int:
 # ---- verify-golden --------------------------------------------------------------
 
 
+# Golden directories: those `iice fetch all` writes, and the snapshots of issuers that refuse
+# automated clients, which only the source repository holds.
+GOLDEN_FETCHED = ("finanzagentur", "mef", "tesoro", "mof", "treasury")
+GOLDEN_FROZEN = ("aft", "aft-oati", "dmo")
+GOLDEN_ISSUERS = GOLDEN_FETCHED + GOLDEN_FROZEN
+FROZEN_NOTE = " (frozen snapshot of 2026-12-01, kept in the source repository: the issuer refuses automated downloads)"
+
+
 def _golden_files(golden: Path, issuer: Optional[str]) -> list[Path]:
     files = sorted(p for p in golden.rglob("*.csv") if p.name != "manifest.csv")
     if issuer:
@@ -95,20 +103,25 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
     """Replay data/golden/**/*.csv; same rules as cpp/tests/golden/test_golden.cpp.
 
     A row is compared as a string. allow_unverified is passed only for rows whose
-    computation reads an UNVERIFIED convention field. Any difference, or an empty
-    selection, is a failure.
+    computation reads an UNVERIFIED convention field. Any difference, or no golden
+    file at all, is a failure. A known issuer whose directory is absent (a user data
+    directory holds no AFT or DMO snapshot) is reported on one line, not failed.
     """
     try:
         root = _data_root(args.data)
         golden = root / "golden"
-        if args.issuer and not (golden / args.issuer).is_dir():
-            known = sorted(p.name for p in golden.iterdir() if p.is_dir()) if golden.is_dir() else []
-            match = [k for k in known if k.lower() == args.issuer.lower()]
-            if not match:
-                print(f"error: unknown issuer {args.issuer!r} (golden directories: {', '.join(known) or 'none'})",
-                      file=sys.stderr)
-                return 2
-        files = _golden_files(golden, args.issuer)
+        present = {p.name.lower() for p in golden.iterdir() if p.is_dir()} if golden.is_dir() else set()
+        issuer = args.issuer.lower() if args.issuer else None
+        for name in [issuer] if issuer else GOLDEN_ISSUERS:
+            if name in GOLDEN_ISSUERS and name not in present:
+                print(f"{name}: not in this data directory" + (FROZEN_NOTE if name in GOLDEN_FROZEN else ""))
+        if issuer and issuer not in present:
+            if issuer in GOLDEN_ISSUERS:
+                return 0  # a known issuer this directory does not hold: nothing to replay, nothing differs
+            print(f"error: unknown issuer {args.issuer!r} (golden directories: {', '.join(sorted(present)) or 'none'})",
+                  file=sys.stderr)
+            return 2
+        files = _golden_files(golden, issuer)
         if not files:
             print(f"error: no golden CSV under {golden}" + (f" for issuer {args.issuer}" if args.issuer else ""),
                   file=sys.stderr)
