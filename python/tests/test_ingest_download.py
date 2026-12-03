@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from iice.golden import treasury
-from iice.ingest import bls, common, eurostat, ons
+from iice.ingest import bls, common, eurostat, insee, ons
 from iice.ingest.common import Fixing, merge_fixings
 
 FIX = Path(__file__).parent / "fixtures"
@@ -138,6 +138,19 @@ def test_shrink_ok_accepts_a_rolling_page(tmp_path, serve):
     serve(shorter)
     common.download("https://x/eurostat", dest, _eurostat_months, shrink_ok=True)
     assert dest.read_bytes() == shorter
+
+
+def test_insee_quality_change_alone_replaces_the_stored_file(tmp_path, serve):
+    """PROV to DEF with the same value: the build reads OBS_QUAL, so the stored PROV file must go."""
+    raw = tmp_path / "insee"
+    shutil.copytree(FIX / "insee", raw)
+    dest = raw / "011814056.xml"
+    served = dest.read_bytes()
+    feb = b'OBS_VALUE="100.2" OBS_STATUS="A" OBS_QUAL='
+    dest.write_bytes(served.replace(feb + b'"DEF"', feb + b'"PROV"'))
+    serve({i: (FIX / "insee" / f"{i}.xml").read_bytes() for i in insee.SERIES.values()})
+    insee.fetch(raw)
+    assert dest.read_bytes() == served
 
 
 def _fx(value: str, retrieved_on: str = "2026-12-01") -> Fixing:

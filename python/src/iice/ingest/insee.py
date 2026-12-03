@@ -127,11 +127,16 @@ def load_series(raw_dir: Path, idbank: str) -> Series:
     return parse_sdmx(p.read_bytes(), idbank)
 
 
+def _records(path: Path, idbank: str) -> dict[str, tuple[str, str]]:
+    """Value and OBS_QUAL per month: a PROV to DEF change with the same value is a new record."""
+    s = parse_sdmx(path.read_bytes(), idbank)
+    return {m: (v, s.qual[m]) for m, v in s.values.items()}
+
+
 def fetch(raw_dir: Path) -> list[Series]:
     out = []
     for idbank in SERIES.values():
-        download(BDM_API.format(idbank=idbank), raw_path(raw_dir, idbank),
-                 lambda p, i=idbank: parse_sdmx(p.read_bytes(), i).values)
+        download(BDM_API.format(idbank=idbank), raw_path(raw_dir, idbank), lambda p, i=idbank: _records(p, i))
         out.append(load_series(raw_dir, idbank))
     return out
 
