@@ -337,6 +337,18 @@ def test_concurrent_downloads_of_one_name_use_their_own_temporary_file(tmp_path,
     assert dest.read_bytes() == EUROSTAT_RAW.read_bytes() and not (dest.parent / ".part").exists()
 
 
+def test_downloads_from_one_host_are_a_second_apart(tmp_path, serve, monkeypatch):
+    clock, waits = [100.0], []
+    monkeypatch.setattr(common.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(common.time, "sleep", lambda s: (waits.append(s), clock.__setitem__(0, clock[0] + s)))
+    monkeypatch.setattr(common, "_last_request", {})
+    serve(EUROSTAT_RAW.read_bytes())
+    for i, host in enumerate(["a.test", "a.test", "b.test"]):
+        common.download(f"https://{host}/f", tmp_path / f"{i}.csv", _eurostat_months)
+        clock[0] += 0.25
+    assert waits == [0.75]  # the second a.test download waited; b.test did not
+
+
 def _fiscal(*dates: str) -> bytes:
     return json.dumps({"data": [{"index_date": d, "ref_cpi": "238.13200"} for d in dates],
                        "meta": {"total-count": len(dates), "total-pages": 1}}).encode()

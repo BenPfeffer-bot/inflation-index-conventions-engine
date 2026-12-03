@@ -24,6 +24,7 @@ import subprocess
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -87,6 +88,7 @@ def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_
     rewrite it) and its bytes are returned. A stored file that no longer parses is replaced. HTTP
     errors and any status other than 200 raise before anything is written.
     """
+    _pace(url)
     data = _fetch(url, timeout)
     while True:
         dest.parent.joinpath(".part").mkdir(parents=True, exist_ok=True)
@@ -129,6 +131,17 @@ def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_
 
 
 RETRY_DELAYS_S = (2.0, 10.0)
+MIN_INTERVAL_S = 1.0  # between two downloads from one host
+_last_request: dict[str, float] = {}
+
+
+def _pace(url: str) -> None:
+    """Wait until MIN_INTERVAL_S has passed since the previous download from the host of `url`."""
+    host = urllib.parse.urlsplit(url).hostname or ""
+    wait = _last_request.get(host, float("-inf")) + MIN_INTERVAL_S - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)
+    _last_request[host] = time.monotonic()
 
 
 def redact(url: str) -> str:
