@@ -99,7 +99,7 @@ def _html(path: Path) -> str:
     return path.read_bytes().decode("utf-8", errors="replace")
 
 
-def _get(url: str, dest: Path, count: Callable[[str], int]) -> str:
+def _get(url: str, dest: Path, count: Callable[[str], list]) -> str:
     """An inventory page; `count` gives the links or options that prove it is the expected page.
     The inventory follows the site (bonds mature, years are added), so the count may fall."""
     data = download(url, dest, lambda p: count(_html(p)), shrink_ok=True)
@@ -107,12 +107,20 @@ def _get(url: str, dest: Path, count: Callable[[str], int]) -> str:
     return data.decode("utf-8", errors="replace")
 
 
-def _year_options(page_html: str) -> int:
-    return len(_YEAR_OPT.findall(page_html))
+def _year_options(page_html: str) -> list:
+    return _YEAR_OPT.findall(page_html) + csv_links(page_html)
 
 
-def _csv_values(path: Path) -> int:
-    return parse_csv(path.read_bytes(), path.name).nonempty_values
+def _bond_page(page_html: str) -> list:
+    """A bond page: its title, years and CSV links. Some bonds listed in the archive lead to the
+    site's « Errore 404 » page (served with HTTP 200, no year): kept as the site serves it, it lists
+    no file."""
+    return _TITLE.findall(page_html) + _year_options(page_html)
+
+
+def _csv_values(path: Path) -> list:
+    cf = parse_csv(path.read_bytes(), path.name)
+    return [(cf.isin, cf.dated_date, cf.maturity_date, cf.coupon, cf.base, cf.base_date, cf.base_ir)] + cf.rows
 
 
 def bond_pages(listing_html: str) -> list[str]:
@@ -138,10 +146,10 @@ def inventory(raw_dir: Path) -> list[BondPage]:
     pages_dir = raw_dir / "pages"
     out: list[BondPage] = []
     for listing, status in ((INDEX_PAGE, "outstanding"), (ARCHIVE_PAGE, "matured")):
-        text = _get(listing, pages_dir / f"{status}.html", lambda t: len(bond_pages(t)))
+        text = _get(listing, pages_dir / f"{status}.html", bond_pages)
         for url in bond_pages(text):
             slug = url.rstrip("/").rsplit("/", 1)[-1]
-            first = _get(url + "index.html", pages_dir / slug / "index.html", _year_options)
+            first = _get(url + "index.html", pages_dir / slug / "index.html", _bond_page)
             m = _TITLE.search(first)
             title = html.unescape(re.sub(r"\s+", " ", m.group(1))).split(" - MEF")[0].strip() if m else slug
             years = sorted({int(y) for y in _YEAR_OPT.findall(first)})

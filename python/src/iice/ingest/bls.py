@@ -130,9 +130,9 @@ def load_bls(raw_dir: Path) -> BlsSeries:
     return s
 
 
-def _chunk_months(path: Path) -> int:
+def _chunk_months(path: Path) -> dict[str, str]:
     s = parse_bls_json(path.read_text(encoding="utf-8"))
-    return len(s.values) + len(s.missing)
+    return s.values | {m: f"- {note}" for m, note in s.missing.items()}
 
 
 def fetch_bls(raw_dir: Path, last_year: int | None = None) -> BlsSeries:
@@ -204,7 +204,8 @@ def fetch_fiscal(months: list[str], attest_dir: Path) -> None:
             time.sleep(FISCAL_PAUSE_S)
         batch = dates[i:i + FISCAL_BATCH]
         dest = Path(attest_dir) / f"ref_cpi_1st_{batch[0]}_{batch[-1]}.json"
-        download(fiscal_url(batch), dest, lambda p: len(parse_fiscal_json(p.read_text(encoding="utf-8"))))
+        # A batch of dates the dataset does not cover (before 2003) answers with no row: a valid answer.
+        download(fiscal_url(batch), dest, lambda p: [parse_fiscal_json(p.read_text(encoding="utf-8"))])
 
 
 def decimals(s: str) -> int:

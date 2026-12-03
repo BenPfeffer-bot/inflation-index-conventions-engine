@@ -343,11 +343,15 @@ def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -> None:
     path.write_text(buf.getvalue(), encoding="utf-8")
 
 
+def _records(cf: CoefFile) -> list:
+    return cf.bonds + cf.rows
+
+
 def fetch(raw_dir: Path) -> list[CoefFile]:
     for i, spec in enumerate(FILES):
         if i:
             time.sleep(1.0)
-        download(spec.url, raw_dir / spec.name, lambda p, spec=spec: parse_coef(p, spec).ci_cells)
+        download(spec.url, raw_dir / spec.name, lambda p, spec=spec: _records(parse_coef(p, spec)))
     (raw_dir / "retrieved_on.txt").write_text(today() + "\n", encoding="utf-8")
     return load_files(raw_dir)
 

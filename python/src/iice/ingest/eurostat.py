@@ -181,7 +181,7 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
         raw = raw_dir / raw_filename(key)
         if not offline:
             download(API.format(dataset=DATASET, key=key), raw,
-                     lambda p, key=key: len(parse_sdmx_csv(p.read_text(encoding="utf-8"), key, retrieved_on)))
+                     lambda p, key=key: parse_sdmx_csv(p.read_text(encoding="utf-8"), key, retrieved_on))
         snapshot += parse_sdmx_csv(raw.read_text(encoding="utf-8"), key, retrieved_on)
     golden_dir = Path(golden_dir) if golden_dir else repo_root() / "data" / "golden" / "finanzagentur"
     attested = attested_first_publications(golden_dir, retrieved_on) if golden_dir.exists() else []

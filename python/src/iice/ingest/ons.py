@@ -142,7 +142,7 @@ def load_ons(raw_dir: Path, spec: SeriesSpec = CHAW) -> OnsSeries:
 
 def fetch_ons(raw_dir: Path, spec: SeriesSpec = CHAW) -> OnsSeries:
     dest = Path(raw_dir) / spec.raw_name
-    download(spec.csv_url, dest, lambda p: len(parse_ons_csv(p.read_text(encoding="utf-8"), spec).values))
+    download(spec.csv_url, dest, lambda p: parse_ons_csv(p.read_text(encoding="utf-8"), spec).values)
     (Path(raw_dir) / (spec.raw_name + ".sha256")).write_text(f"{sha256_file(dest)}  {spec.raw_name}\n", encoding="utf-8")
     return load_ons(raw_dir, spec)
 

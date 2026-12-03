@@ -45,8 +45,8 @@ def serve(monkeypatch: pytest.MonkeyPatch):
     return install
 
 
-def _eurostat_months(p: Path) -> int:
-    return len(eurostat.parse_sdmx_csv(p.read_text(encoding="utf-8"), EUROSTAT_KEY, "2026-12-03"))
+def _eurostat_months(p: Path) -> list:
+    return eurostat.parse_sdmx_csv(p.read_text(encoding="utf-8"), EUROSTAT_KEY, "2026-12-03")
 
 
 def _stored(tmp_path: Path, src: Path, name: str | None = None) -> Path:
@@ -68,6 +68,20 @@ def test_good_response_replaces_the_stored_file(tmp_path, serve):
     common.download("https://x/eurostat", dest, _eurostat_months)
     assert dest.read_bytes() == EUROSTAT_RAW.read_bytes()
     assert sorted(p.name for p in dest.parent.iterdir()) == [dest.name]
+
+
+def test_same_records_keep_the_stored_bytes(tmp_path, serve):
+    """A response that differs only in a field the parser ignores (here LAST UPDATE) is not written."""
+    dest = _stored(tmp_path, EUROSTAT_RAW)
+    before = dest.read_bytes()
+    served = before.replace(b"18/11/26 11:00:00", b"03/12/26 21:52:47")
+    assert served != before
+    serve(served)
+    assert common.download("https://x/eurostat", dest, _eurostat_months) == before
+    assert dest.read_bytes() == before and not (dest.parent / ".part").exists()
+    serve(served.replace(b"100.61", b"100.62"))  # a revision is written
+    common.download("https://x/eurostat", dest, _eurostat_months)
+    assert b"100.62" in dest.read_bytes()
 
 
 def test_bls_quota_refusal_keeps_the_stored_chunk(tmp_path, serve):

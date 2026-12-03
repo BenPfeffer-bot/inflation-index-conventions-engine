@@ -24,7 +24,7 @@ import urllib.request
 from dataclasses import dataclass, fields
 from pathlib import Path
 from decimal import Decimal
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Sized
 
 FIXINGS_HEADER = [
     "index_id",
@@ -67,18 +67,20 @@ def _ssl_context() -> ssl.SSLContext:
     return ctx
 
 
-def download(url: str, dest: Path, validate: Callable[[Path], int], *, shrink_ok: bool = False,
+def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_ok: bool = False,
              timeout: float = 60.0) -> bytes:
     """Download `url` and replace `dest` only once the new content is checked; return the bytes.
 
     The body goes to `<dest dir>/.part/<dest name>` (same name, so parsers that look at the extension
-    work, and no glob over the raw directory sees it). `validate(path)` parses a file and returns the
-    number of records it covers (months of a series, rows of a table), raising on content it does not
-    accept. `dest` is replaced only when the body is non-empty, `validate` accepts it with a count above 0 and,
-    unless `shrink_ok` (pages whose coverage rolls forward), the count is not below that of the file
-    already at `dest` (0 if there is none or it no longer parses). Otherwise the temporary file is
-    removed, `dest` is left untouched, and ValueError names the URL and the reason. HTTP errors and
-    any status other than 200 raise before anything is written.
+    work, and no glob over the raw directory sees it). `validate(path)` parses a file and returns its
+    records (months of a series, rows of a table: everything the builds read from the file), raising
+    on content it does not accept. The download is refused when the body is empty, when it holds no
+    record, or, unless `shrink_ok` (pages whose coverage rolls forward), when it holds fewer records
+    than the file already at `dest`. Refused: the temporary file is removed, `dest` is left untouched,
+    and ValueError names the URL and the reason. When the records equal those of the stored file, the
+    stored file is kept byte for byte (responses that differ only in a timestamp or a request id do not
+    rewrite it) and its bytes are returned. A stored file that no longer parses is replaced. HTTP
+    errors and any status other than 200 raise before anything is written.
     """
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
@@ -99,18 +101,20 @@ def download(url: str, dest: Path, validate: Callable[[Path], int], *, shrink_ok
         if not data:
             raise ValueError("empty response")
         try:
-            n = validate(tmp)
+            new = validate(tmp)
         except Exception as e:  # noqa: BLE001 - any parser failure means the body is not accepted
             raise ValueError(f"{type(e).__name__}: {e}") from e
-        if n <= 0:
+        if not new:
             raise ValueError("no record (header only)")
-        if not shrink_ok and dest.exists():
-            try:
-                old = validate(dest)
-            except Exception:  # noqa: BLE001 - a stored file that no longer parses is not worth keeping
-                old = 0
-            if n < old:
-                raise ValueError(f"{n} records, fewer than the {old} of the stored file")
+        try:
+            old = validate(dest) if dest.exists() else None
+        except Exception:  # noqa: BLE001 - a stored file that no longer parses is not worth keeping
+            old = None
+        if old is not None and not shrink_ok and len(new) < len(old):
+            raise ValueError(f"{len(new)} records, fewer than the {len(old)} of the stored file")
+        if old == new:
+            tmp.unlink()
+            return dest.read_bytes()
         os.replace(tmp, dest)
     except ValueError as e:
         tmp.unlink(missing_ok=True)

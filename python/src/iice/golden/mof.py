@@ -183,19 +183,24 @@ def _text(path: Path) -> str:
     return path.read_bytes().decode("utf-8", errors="replace")
 
 
+def _period_records(path: Path) -> list:
+    p = parse_period(path)
+    return [(p.issues, p.reference_cpi)] + p.rows
+
+
 def fetch(out: Path) -> list[str]:
     out.mkdir(parents=True, exist_ok=True)
     # The page lists the periods still offered: its link count may fall, so it is not compared.
-    page = download(PAGE_URL, out / "coefficient.htm", lambda p: len(set(_LINK.findall(_text(p)))),
+    page = download(PAGE_URL, out / "coefficient.htm", lambda p: sorted(set(_LINK.findall(_text(p)))),
                     shrink_ok=True).decode("utf-8", errors="replace")
     time.sleep(1.2)
-    download(INDEX_URL, out / "index.htm", lambda p: int("</html>" in _text(p).lower()), shrink_ok=True)
+    download(INDEX_URL, out / "index.htm", lambda p: [1] if "</html>" in _text(p).lower() else [], shrink_ok=True)
     names = sorted(set(_LINK.findall(page)))
     for n in names:
         time.sleep(1.2)
-        download(BASE_URL + n, out / n, lambda p: parse_period(p).cells)
+        download(BASE_URL + n, out / n, _period_records)
     time.sleep(1.2)
-    download(NOTICE_URL, out / NOTICE_FILE, lambda p: int(p.read_bytes().startswith(b"%PDF")))
+    download(NOTICE_URL, out / NOTICE_FILE, lambda p: [p.read_bytes()] if p.read_bytes().startswith(b"%PDF") else [])
     return [f"files: {len(names)}  ({names[0]} .. {names[-1]})"] + report_lines(load_periods(out))
 
 

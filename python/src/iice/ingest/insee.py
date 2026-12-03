@@ -129,7 +129,7 @@ def fetch(raw_dir: Path) -> list[Series]:
     out = []
     for idbank in SERIES.values():
         download(BDM_API.format(idbank=idbank), raw_path(raw_dir, idbank),
-                 lambda p, i=idbank: len(parse_sdmx(p.read_bytes(), i).values))
+                 lambda p, i=idbank: parse_sdmx(p.read_bytes(), i).values)
         out.append(load_series(raw_dir, idbank))
     return out
 

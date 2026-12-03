@@ -170,6 +170,11 @@ def parse_archive(path: Path, base: str, source_key: str) -> Archive:
     return Archive(path.name, base, source_key, columns, rows, nonempty)
 
 
+def _records(a: Archive) -> list:
+    """What the golden rows and the instruments read from an archive."""
+    return [(c.isin, c.meta) for c in a.columns] + a.rows
+
+
 def golden_rows(a: Archive) -> list[list[str]]:
     """Normalized golden rows (base = base of the archive). A ref_index row is attached to the first
     ISIN alive that day."""
@@ -239,7 +244,7 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
         raw = raw_dir / fname
         url = BASE_URL + fname
         if not offline:
-            download(url, raw, lambda p, base=base, key=key: parse_archive(p, base, key).nonempty_cells)
+            download(url, raw, lambda p, base=base, key=key: _records(parse_archive(p, base, key)))
         a = parse_archive(raw, base, key)
         rows = golden_rows(a)
         _write_csv(out_dir / csv_name, GOLDEN_HEADER, rows)

@@ -103,8 +103,8 @@ def page_path(raw_dir: Path, dataset: str, number: int) -> Path:
     return raw_dir / dataset / f"page-{number:04d}.json"
 
 
-def _page_rows(path: Path) -> int:
-    return len(json.loads(path.read_bytes())["data"])
+def _page_rows(path: Path) -> list:
+    return json.loads(path.read_bytes())["data"]
 
 
 def _get(url: str, dest: Path, last: list[float]) -> bytes:

@@ -19,13 +19,16 @@ from . import business as biz
 from . import publication as pub
 from .common import write_business, write_publication
 
-def _ok(check: Callable[[str], object]) -> Callable[[Path], int]:
-    """Validator for `download`: the page parses. Calendar pages roll forward, so only a count of 0
-    (a page with none of the expected content) is refused, never a smaller one."""
-    def count(path: Path) -> int:
-        out = check(path.read_text(encoding="utf-8"))
-        return 1 if out is None else len(out[1] if isinstance(out, tuple) else out)
-    return count
+def _ok(check: Callable[[str], object]) -> Callable[[Path], list]:
+    """Validator for `download`: the records the build reads from the page. Calendar pages roll
+    forward, so only a page with none of the expected content is refused, never a shorter one."""
+    def records(path: Path) -> list:
+        text = path.read_text(encoding="utf-8")
+        out = check(text)
+        if out is None:
+            return [text]
+        return [out[0], *out[1]] if isinstance(out, tuple) else list(out)
+    return records
 
 
 # Saved file -> (URL, validator). Eurostat's calendar page draws its events from a JSON feed that
@@ -41,7 +44,7 @@ RAW_FILES = {
         "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z"
         "&end=2027-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator="
         "&authorInclude=&authorExclude=",
-        _ok(pub.parse_eurostat_events),
+        _ok(lambda t: pub.parse_eurostat_events(t) + pub.parse_eurostat_events(t, flash=True)),
     ),
     "insee_ir_ipc.html": ("https://www.insee.fr/fr/statistiques/9131332", _ok(pub.parse_insee_ipc)),
     "statjp_cpi_schedule.html": ("https://www.stat.go.jp/english/data/cpi/1582.html", _ok(pub.parse_statjp_schedule)),
