@@ -27,16 +27,9 @@ One row in `fixings/USCPI_U_NSA.csv` comes from a TreasuryDirect PDF, with sourc
 
 Our CSV files transcribe published values and change none of them. Eurostat and the Statistics Bureau of Japan require a statement when data was edited. The repository's files are extracts, so that statement goes with them, in `NOTICE`.
 
-## Excluded from the PyPI package
+## The PyPI package
 
-These whole paths, relative to `data/`, have the verdict `UNVERIFIED`:
-
-- `golden/aft/`, `golden/aft-oati/` (AFT)
-- `golden/dmo/` (DMO)
-- `golden/mef/` (MEF)
-- `fixings/USCPI_U_NSA.csv` (BLS rows and one TreasuryDirect row. The 222 Fiscal Data rows are `yes`, but the file mixes both.)
-
-A path list cannot split one mixed file. `fixings/FRCPI_XT.csv` holds 336 AFT rows with source `aft-oati-ipc`, which are UNVERIFIED, next to INSEE rows, which are `yes`. The packaging owner decides whether to exclude the file or to remove those rows from the packaged copy. This page changes nothing, because no value of `data/` may be changed. The 51 rows of `fixings/HICPXT_EA.csv` sourced from Finanzagentur are `yes`, under conditions..
+The wheel ships no fixings and no golden files. It holds only the definitions in `indices/`, `conventions/`, `instruments/`, `calendars/` and `sources/` (ADR-0017). `iice fetch all` downloads the fixings and the golden files that can be fetched automatically, straight from each publisher onto the user's machine. The AFT and DMO golden files are never fetched, because those sites refuse automated clients. They stay in the repository only. The 336 rows of `fixings/FRCPI_XT.csv` copied from an AFT file are dropped, and INSEE BDM alone feeds that file.
 
 This page does not cover `data/raw/`. It is git-ignored and must not ship.
 
