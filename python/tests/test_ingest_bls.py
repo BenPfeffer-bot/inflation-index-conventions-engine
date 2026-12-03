@@ -137,3 +137,44 @@ def test_build_refuses_rejected_attestation_and_appends_new_bls_revision(tmp_pat
     f.write_text(f.read_text(encoding="utf-8").replace('"325.60400"', '"325.60500"'), encoding="utf-8")
     with pytest.raises(ValueError, match="attestation rejected"):
         bls.update_fixings(out, raw, raw)
+
+
+def test_fetch_in_a_new_year_replaces_the_superseded_last_chunk(tmp_path, monkeypatch):
+    """fetch_bls(last_year=2027) over the 2026 files: 2023-2026 becomes 2023-2027, no duplicate month."""
+    from urllib.parse import parse_qs, urlparse
+
+    from iice.ingest import common
+
+    recent = (FIXTURES / "CUUR0000SA0_2025-2026.json").read_bytes()
+
+    def body(a: int) -> bytes:  # one month per older chunk, the real sample for the last one
+        if a == 2023:
+            return recent
+        return json.dumps({"status": "REQUEST_SUCCEEDED", "Results": {"series": [{"seriesID": bls.SERIES_ID,
+                           "data": [{"year": str(a), "period": "M01", "value": "10.0"}]}]}}).encode()
+
+    class Resp:
+        status = 200
+
+        def __init__(self, url):
+            self.data = body(int(parse_qs(urlparse(url).query)["startyear"][0]))
+
+        def read(self):
+            return self.data
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(common.urllib.request, "urlopen", lambda req, timeout=None, context=None: Resp(req.full_url))
+    monkeypatch.setattr(bls.time, "sleep", lambda s: None)
+    raw = tmp_path / "bls"
+    bls.fetch_bls(raw, last_year=2026)
+    assert (raw / bls.raw_filename(2023, 2026)).exists()
+    s = bls.fetch_bls(raw, last_year=2027)
+    names = sorted(p.name for p in raw.iterdir())
+    assert bls.raw_filename(2023, 2027) in names and bls.raw_filename(2023, 2026) not in names
+    assert len(names) == len(bls.chunks(bls.FIRST_YEAR, 2027))
+    assert s.values["2026-10"] == "337.511"

@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import sys
 import time
@@ -86,7 +87,7 @@ def chunks(first: int, last: int, size: int = YEARS_PER_REQUEST) -> list[tuple[i
     return [(a, min(a + size - 1, last)) for a in range(first, last + 1, size)]
 
 
-def raw_filename(a: int, b: int) -> str:
+def raw_filename(a: int, b: int | str) -> str:
     return f"{SERIES_ID}_{a}-{b}.json"
 
 
@@ -140,6 +141,13 @@ def fetch_bls(raw_dir: Path, last_year: int | None = None) -> BlsSeries:
         if i:
             time.sleep(BLS_PAUSE_S)
         dest = Path(raw_dir) / raw_filename(a, b)
+        # The last chunk grows with the year (2023-2026 -> 2023-2027): the superseded file takes the
+        # new name, so the download is compared with it and replaces it instead of duplicating months.
+        for old in Path(raw_dir).glob(raw_filename(a, "*")):
+            if not dest.exists():
+                os.replace(old, dest)
+            elif old != dest:
+                old.unlink()
         download(BLS_API.format(sid=SERIES_ID, a=a, b=b), dest, _chunk_months)  # a refusal stops here
     return load_bls(raw_dir)
 
