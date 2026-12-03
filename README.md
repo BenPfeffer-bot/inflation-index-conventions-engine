@@ -11,17 +11,24 @@ inflation-linked bonds.
 
 Out of scope: pricing, curve building, market quotes.
 
-Status: v1 is in progress. See `SPEC.md`. Families with golden tests against the issuers' own
-figures: DBR€i/OBL€i, OAT€i, OATi, BTP€i, SPGB€i, US TIPS, UK index-linked gilts (3-month lag) and
-JGBi. UK gilts with an 8-month lag have a convention but no golden data. Zero-coupon swap conventions
-are not shipped (ADR-0014). `docs/CONVENTIONS.md` lists the conventions, sources and limits, and
-`docs/DECISIONS.md` records the decisions.
+Status: v0.1.0 is in preparation. See `SPEC.md`, whose §15 lists what v0.1.0 leaves out. Families
+with golden tests against the issuers' own figures: DBR€i/OBL€i, OAT€i, OATi, BTP€i, SPGB€i, US TIPS,
+UK index-linked gilts (3-month lag) and JGBi. UK gilts with an 8-month lag and zero-coupon swap
+conventions are not shipped (ADR-0014, ADR-0017). `docs/CONVENTIONS.md` lists the conventions,
+sources and limits, and `docs/DECISIONS.md` records the decisions.
+
+The package ships definitions only. These are the indices, conventions, instruments, calendars and
+sources. `iice fetch all` downloads the fixings and golden files from the official sources into a
+user data directory. That directory is `IICE_DATA_DIR` if set, and a directory per operating system
+otherwise. The AFT and DMO golden files are frozen snapshots of 2026-12-01 kept in this repository,
+because those sites refuse automated clients.
 
 ```
 pip install ".[ingest]"
+iice fetch all                                # download fixings and golden files
 iice explain DE0001030559 2026-03-15          # value and audit trace
 iice verify-golden                            # replay every golden row
-iice fetch eurostat                           # update fixings from an official source
+iice status                                   # last published month and next release of each index
 ```
 
 ```python

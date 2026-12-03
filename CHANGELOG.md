@@ -15,18 +15,20 @@ First public release.
 - Reference index and index ratio for each supported family. An optional audit trace,
   `Result.explain()`, shows every fixing, interpolation weight and rounding step.
 - Typed errors carry the names of the core error codes, such as `MissingFixing`,
-  `FixingNotYetPublished` and `UnverifiedConvention`. All are subclasses of `iice.Error`.
+  `UnverifiedConvention` and `RebasingRuleMissing`. All are subclasses of `iice.Error`.
 - The engine refuses to compute with a convention field marked `UNVERIFIED` unless the
   caller passes `allow_unverified=True`.
 - Business calendars and publication calendars.
 - Python bindings (pybind11) and the `iice` command line with four commands:
   - `explain`;
   - `verify-golden`;
-  - `fetch`, for Eurostat, INSEE, BLS and ONS;
+  - `fetch`, which updates one official source, and `fetch all`, which updates every
+    source that can be downloaded automatically;
   - `status`, which gives the last published month and the expected next publication
     of each index.
-- Wheels bundle the conventions, instruments, fixings, calendars and golden files.
-  `iice.Engine.from_data_dir()` therefore works without a path.
+- Wheels ship the definitions only. These are the indices, conventions, instruments,
+  calendars and sources. They ship no fixings and no golden files. `iice fetch all`
+  downloads them into a user data directory, and `iice.Engine.from_data_dir()` reads it.
 
 ### Families
 
@@ -43,22 +45,32 @@ Each family is checked against the issuer's own published figures (golden tests)
 | UK index-linked gilts, 3-month lag | DMO | RPI | 158,901 |
 | JGBi | MoF Japan | Japan CPI ex fresh food | 12,535 |
 
-`iice verify-golden` reproduces 419,811 of 419,811 golden rows exactly.
+In the repository, `iice verify-golden` reproduces 419,811 of 419,811 golden rows exactly.
+The AFT and DMO rows are frozen snapshots of 2026-12-01, kept in the repository only,
+because those sites refuse automated clients.
 
 Every convention value is cited to an official document. A value without a source is
 marked `UNVERIFIED` with the reason. [docs/CONVENTIONS.md](docs/CONVENTIONS.md) lists
-them, and [docs/DECISIONS.md](docs/DECISIONS.md) records the design decisions. The user
-guide is [docs/GUIDE.md](docs/GUIDE.md). [docs/DATA_LICENCES.md](docs/DATA_LICENCES.md)
-lists the source and reuse terms of every data file.
+them, and [docs/DECISIONS.md](docs/DECISIONS.md) records the design decisions.
+[docs/DATA_LICENCES.md](docs/DATA_LICENCES.md) lists the source and reuse terms of every
+data file.
+
+### Not in this release
+
+ADR-0017 sets the scope of this release. Every item below is left out on purpose.
+
+- `as_of` queries, the `LatestAsOf` fixing policy and the `FixingNotYetPublished` error.
+  No automatic source gives the date on which a fixing was published.
+- `fixing_for_swap` and zero-coupon inflation swap conventions. The 2008 ISDA Inflation
+  Derivatives Definitions are paywalled, so lag and interpolation are `UNVERIFIED`
+  (ADR-0014).
+- UK index-linked gilts with an 8-month lag, the 4⅛% IL 2030 and the 2% IL 2035. No
+  automatic source gives their ISINs, and no golden data covers them.
+- First publications of `FRCPI_XT` copied from an AFT file. INSEE BDM alone feeds
+  `FRCPI_XT`.
 
 ### Known limitations
 
-- UK index-linked gilts with an 8-month lag (4⅛% IL 2030, 2% IL 2035) have a convention
-  but no instrument and no golden data. Their index rounding, ratio rounding and floor
-  are `UNVERIFIED`.
-- Zero-coupon inflation swap conventions are not shipped. The 2008 ISDA Inflation
-  Derivatives Definitions are paywalled, so lag and interpolation are `UNVERIFIED`
-  (ADR-0014).
 - Only the UK DMO defines the tie-breaking mode of "round" explicitly, as half-up. The
   other families also use half-up, marked `UNVERIFIED` until a text or the golden data
   settle it.
@@ -69,8 +81,8 @@ lists the source and reuse terms of every data file.
   available ECB lists, so the golden data leaves them out.
 - UK gilts: the golden data leaves out 43 index ratios of matured gilts, dated between
   the ex-dividend date and redemption.
-- AFT, DMO, MEF, Finanzagentur, Tesoro, MoF and TreasuryDirect files come from manual
-  downloads. `iice fetch` covers Eurostat, INSEE, BLS and ONS only.
+- The AFT and DMO golden files are never refreshed. A change in those issuers' figures
+  after 2026-12-01 would go unnoticed.
 - Out of scope: pricing, curve building, market quotes.
 
 [0.1.0]: https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/releases/tag/v0.1.0
