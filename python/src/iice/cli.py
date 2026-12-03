@@ -188,13 +188,29 @@ def _shipped_data() -> Path:
 
 
 def _copy_definitions(target: Path) -> None:
-    """Overwrite the target's definitions with the shipped ones: the package is authoritative."""
+    """Overwrite the target's definitions with the shipped ones: the package is authoritative.
+
+    Raises ValueError, before writing anything, when a destination is a symbolic link or resolves
+    outside the target: a copy through it could land anywhere.
+    """
     src = _shipped_data()
-    if target.resolve() == src.resolve():
+    root = target.resolve()
+    if root == src.resolve():
         return
-    for name in DEFINITIONS:
-        shutil.copytree(src / name, target / name, dirs_exist_ok=True)
-    shutil.copy2(src / "sources.toml", target / "sources.toml")
+    names = DEFINITIONS
+    shipped = [src / "sources.toml"]
+    for name in names:
+        shipped += [src / name, *(src / name).rglob("*")]
+    # Sorted: every directory comes before its content, so checking each path checks every parent.
+    pairs = [(s, target / s.relative_to(src)) for s in sorted(shipped)]
+    for _, dst in pairs:
+        if dst.is_symlink() or not dst.resolve().is_relative_to(root):
+            raise ValueError(f"refusing to copy the definitions: {dst} is a symbolic link or leaves {target}")
+    for s, dst in pairs:
+        if s.is_dir():
+            dst.mkdir(exist_ok=True)
+        else:
+            shutil.copy2(s, dst)
 
 
 def cmd_fetch(args: argparse.Namespace) -> int:
@@ -209,7 +225,11 @@ def cmd_fetch(args: argparse.Namespace) -> int:
         _error(f"error: refusing to write into an installed package ({root}); pass --data DIR or set IICE_DATA_DIR")
         return 2
     root.mkdir(parents=True, exist_ok=True)
-    _copy_definitions(root)  # first: the calendars build reads indices/HICPXT_EA.toml in the target
+    try:
+        _copy_definitions(root)  # first: the calendars build reads indices/HICPXT_EA.toml in the target
+    except ValueError as e:
+        _error(f"error: {e}")
+        return 2
     failed = 0
     # Registry order: the golden sources run before the fixings (eurostat reads the finanzagentur archives).
     for name in registry.SOURCES if source == "all" else [source]:

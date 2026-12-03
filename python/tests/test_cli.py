@@ -275,6 +275,42 @@ def test_fetch_all_copies_the_shipped_definitions(sources, tmp_path: Path) -> No
     assert (data / "sources.toml").read_bytes() == (shipped / "sources.toml").read_bytes()
 
 
+@pytest.mark.parametrize("link", ["sources.toml", "indices", "conventions"])
+def test_fetch_refuses_to_copy_through_a_symbolic_link(sources, tmp_path: Path, capsys, link: str) -> None:
+    """A symlinked file or definition directory in the target would let the copy write anywhere."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    data = tmp_path / "d"
+    data.mkdir()
+    (outside / "sources.toml").write_text("mine\n")
+    (data / link).symlink_to(outside / "sources.toml" if link == "sources.toml" else outside, link != "sources.toml")
+    assert cli.main(["fetch", "all", "--data", str(data)]) == 2
+    assert "symbolic link" in capsys.readouterr().err
+    assert sources.calls == []
+    assert sorted(p.name for p in outside.iterdir()) == ["sources.toml"]
+    assert (outside / "sources.toml").read_text() == "mine\n"
+
+
+def test_fetch_refuses_to_copy_through_a_symbolic_link_below_a_definition_dir(sources, tmp_path: Path, capsys) -> None:
+    outside = tmp_path / "outside.toml"
+    outside.write_text("mine\n")
+    data = tmp_path / "d"
+    (data / "indices").mkdir(parents=True)
+    (data / "indices" / "HICPXT_EA.toml").symlink_to(outside)
+    assert cli.main(["fetch", "all", "--data", str(data)]) == 2
+    assert "symbolic link" in capsys.readouterr().err
+    assert outside.read_text() == "mine\n"
+
+
+def test_fetch_into_a_symlinked_root_is_allowed(sources, tmp_path: Path) -> None:
+    """Only links below the target are refused: the data directory itself may live on another disk."""
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "d").symlink_to(real, True)
+    assert cli.main(["fetch", "all", "--data", str(tmp_path / "d")]) == 0
+    assert (real / "sources.toml").is_file()
+
+
 def test_fetch_into_the_checkout_data_skips_the_copy(sources, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     checkout = tmp_path / "checkout"
     pkg = checkout / "python" / "src" / "iice"
