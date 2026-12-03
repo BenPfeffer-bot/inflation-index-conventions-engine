@@ -83,6 +83,14 @@ def test_revised_vintage_at_revision_zero(data):
     assert errors(data) == ["USCPI_U_NSA.csv:2: vintage revised at revision 0"]
 
 
+def test_revision_is_read_as_a_number(data):
+    write_fixings(data, fix(vintage="revised", revision="00"))
+    assert errors(data) == ["USCPI_U_NSA.csv:2: vintage revised at revision 0"]
+    write_fixings(data, fix(), fix(revision="00"))
+    (e,) = errors(data)
+    assert e.startswith("USCPI_U_NSA.csv:3: duplicate")
+
+
 def test_index_id_must_match_file_name(data):
     (data / "fixings" / "USCPI_U_NSA.csv").rename(data / "fixings" / "UKRPI.csv")
     assert "UKRPI.csv:2: index_id 'USCPI_U_NSA' != file name" in errors(data)

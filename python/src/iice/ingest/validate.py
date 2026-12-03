@@ -472,12 +472,13 @@ def validate(data: Path) -> Report:
                         rep.err(where, f"value {row['value']} has {places} decimals, the index publishes {published}")
                 if row["vintage"] not in VINTAGES:
                     rep.err(where, f"bad vintage {row['vintage']}")
-                if not row["revision"].isdigit():
+                rev = int(row["revision"]) if row["revision"].isascii() and row["revision"].isdigit() else None
+                if rev is None:
                     rep.err(where, "bad revision")
                 else:
                     group = (row["index_id"], row["ref_month"], row["base"], row["publisher"])
-                    revisions.setdefault(group, set()).add(int(row["revision"]))
-                    if row["vintage"] == "revised" and row["revision"] == "0":
+                    revisions.setdefault(group, set()).add(rev)
+                    if row["vintage"] == "revised" and rev == 0:
                         rep.err(where, "vintage revised at revision 0")
                 if row["published_on"] and not _is_date(row["published_on"]):
                     rep.err(where, "bad published_on")
@@ -485,7 +486,8 @@ def validate(data: Path) -> Report:
                     rep.err(where, "bad retrieved_on")
                 elif row["retrieved_on"] > today:
                     rep.err(where, f"retrieved_on {row['retrieved_on']} is in the future")
-                k = (row["index_id"], row["ref_month"], row["base"], row["publisher"], row["revision"])
+                k = (row["index_id"], row["ref_month"], row["base"], row["publisher"],
+                     row["revision"] if rev is None else rev)
                 if k in keys:
                     rep.err(where, f"duplicate {k}")
                 keys.add(k)
