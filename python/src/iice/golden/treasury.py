@@ -9,7 +9,7 @@ Datasets (Fiscal Data API, no key), as observed on 2026-12-01:
                          pdf_link / xml_link of the TreasuryDirect file that published them
 
 Each dataset is downloaded page by page (page[size] = 10000, a fixed sort so the page boundaries
-are reproducible), one request at most every 0.3 s. Pages are stored as received in
+are reproducible), one request at most every second. Pages are stored as received in
 data/raw/treasury/<dataset>/page-NNNN.json. The sha256 in the manifest is the sha256 of the pages
 concatenated in page order. A download is accepted only when the rows received equal the
 `total-count` announced by the API.
@@ -44,7 +44,7 @@ FAMILY = "TIPS"
 BASE = "1982-84=100"
 API = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/"
 PAGE_SIZE = 10000
-MIN_INTERVAL = 0.3  # seconds between two requests
+MIN_INTERVAL = 1.0  # seconds between two requests
 RETRY_INTERVAL = 1.0
 LICENCE = "UNVERIFIED"
 

@@ -65,7 +65,7 @@ SOURCE_KEYS = {"2015=100": "mef-coefficienti-b2015", "2025=100": "mef-coefficien
 GOLDEN_HEADER = ["issuer", "instrument_id", "date", "quantity", "expected", "base", "source_key"]
 MANIFEST_HEADER = ["issuer", "file", "url", "retrieved_on", "sha256", "licence"]
 FIRST_CSV_YEAR = 2020
-THROTTLE_S = 0.3
+THROTTLE_S = 1.0  # at least 1 s between two files of the same site
 
 _MONTHS = {"gen": 1, "feb": 2, "mar": 3, "apr": 4, "mag": 5, "giu": 6,
            "lug": 7, "ago": 8, "set": 9, "ott": 10, "nov": 11, "dic": 12}

@@ -63,7 +63,7 @@ FISCAL_API = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1
 FIRST_YEAR = 1913
 YEARS_PER_REQUEST = 10
 BLS_PAUSE_S = 2.0
-FISCAL_PAUSE_S = 0.3
+FISCAL_PAUSE_S = 1.0
 FISCAL_BATCH = 40  # index dates per `in:(...)` filter (60 dates: HTTP 404, URL too long)
 LAG_MONTHS = 3  # Ref CPI on the 1st of M = CPI of M-3 (31 CFR 356 App. B §I.B.3)
 
