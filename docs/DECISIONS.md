@@ -145,6 +145,7 @@ be marked VERIFIED, and there is no public golden data.
 Decision: v1 ships no swap convention file. `fixing_for_swap` stays in the API and works with any
 convention of kind `swap` placed in `data/conventions/`. The ISDA research stays in
 `docs/CONVENTIONS.md` for a later version.
+Amended on 2026-12-03 by ADR-0017, which removes `fixing_for_swap` from the API.
 
 ## ADR-0015. A base reference may be computed by chaining the index rebasings
 Status: Accepted (2026-12-01).
