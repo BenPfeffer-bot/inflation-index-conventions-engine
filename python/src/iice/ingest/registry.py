@@ -49,10 +49,7 @@ def finanzagentur(d: Path) -> dict:
 def eurostat(d: Path) -> dict:
     from iice.ingest import eurostat as m
 
-    golden = d / "golden" / "finanzagentur"
-    if not any(golden.glob("archiv_*.csv")):
-        raise FileNotFoundError(f"{golden} has no archive: run finanzagentur first (first publications)")
-    return m.update_fixings(d / "fixings", d / "raw" / "eurostat", golden_dir=golden)
+    return m.update_fixings(d / "fixings", d / "raw" / "eurostat", golden_dir=d / "golden" / "finanzagentur")
 
 
 def insee(d: Path) -> dict:
