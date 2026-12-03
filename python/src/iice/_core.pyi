@@ -14,7 +14,6 @@ class Error(Exception):
     def __getattr__(self, name: str) -> str: ...
 
 class MissingFixing(Error): ...
-class FixingNotYetPublished(Error): ...
 class UnverifiedConvention(Error): ...
 class RebasingRuleMissing(Error): ...
 class CalendarCoverageError(Error): ...
@@ -80,7 +79,6 @@ class FixingStore:
         *,
         base: str,
         policy: str = "first_publication",
-        as_of: Optional[DateLike] = None,
         accepted_substitutes: Sequence[str] = (),
     ) -> Fixing: ...
     def rows(self, index: str, month: MonthLike, *, base: str) -> list[Fixing]: ...
@@ -128,7 +126,6 @@ class Engine:
         instrument_id: str,
         date: DateLike,
         *,
-        as_of: Optional[DateLike] = None,
         allow_unverified: bool = False,
         trace: bool = False,
         base: Optional[str] = None,
@@ -138,7 +135,6 @@ class Engine:
         instrument_id: str,
         settlement: DateLike,
         *,
-        as_of: Optional[DateLike] = None,
         allow_unverified: bool = False,
         trace: bool = False,
         base: Optional[str] = None,
@@ -147,18 +143,6 @@ class Engine:
         self,
         instrument_id: str,
         *,
-        as_of: Optional[DateLike] = None,
-        allow_unverified: bool = False,
-        trace: bool = False,
-        base: Optional[str] = None,
-    ) -> Result: ...
-    def fixing_for_swap(
-        self,
-        index: str,
-        convention: str,
-        date: DateLike,
-        *,
-        as_of: Optional[DateLike] = None,
         allow_unverified: bool = False,
         trace: bool = False,
         base: Optional[str] = None,
@@ -168,7 +152,6 @@ class Engine:
         convention: str,
         date: DateLike,
         *,
-        as_of: Optional[DateLike] = None,
         allow_unverified: bool = False,
         trace: bool = False,
         base: Optional[str] = None,

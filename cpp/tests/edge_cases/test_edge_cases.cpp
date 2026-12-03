@@ -105,11 +105,6 @@ TEST(EdgeCases, AnchorDayWithNextFixingUnpublished) {
     auto ratio = eng.index_ratio(InstrumentId("TEST_BOND"), D("2024-04-01"));
     ASSERT_TRUE(ratio.has_value()) << ratio.error().what();
     EXPECT_EQ(ratio->value.value.to_string(), "1.00000");
-    QueryOptions cut;
-    cut.as_of = D("2024-03-01");  // the M-3 row has no published_on: still an explicit error
-    auto with_cut = eng.reference_index(InstrumentId("TEST_BOND"), D("2024-04-01"), cut);
-    ASSERT_FALSE(with_cut.has_value());
-    EXPECT_EQ(with_cut.error().get("month"), "2024-01");
     auto next = eng.reference_index(InstrumentId("TEST_BOND"), D("2024-04-02"));
     ASSERT_FALSE(next.has_value());
     EXPECT_EQ(next.error().code, ErrorCode::MissingFixing);
@@ -138,7 +133,7 @@ TEST(EdgeCases, RatioInputsRawVersusRounded) {
     EXPECT_TRUE(saw);
 }
 
-TEST(EdgeCases, RevisedFixingFirstPublicationVersusLatest) {
+TEST(EdgeCases, RevisedFixingFirstPublicationKeepsFirstValue) {
     auto build = [](const char* policy) {
         ConvSpec spec;
         spec.policy = policy;
@@ -156,15 +151,6 @@ TEST(EdgeCases, RevisedFixingFirstPublicationVersusLatest) {
     auto first = build("FirstPublication").reference_index(id, d);
     ASSERT_TRUE(first.has_value()) << first.error().what();
     EXPECT_EQ(first->value.value.to_string(), "120.96552");
-    auto latest = build("LatestAsOf").reference_index(id, d);
-    ASSERT_TRUE(latest.has_value()) << latest.error().what();
-    // 120 + 28/29 x 2 = 121.931034...
-    EXPECT_EQ(latest->value.value.to_string(), "121.93103");
-    QueryOptions cut;
-    cut.as_of = D("2024-03-01");
-    auto latest_cut = build("LatestAsOf").reference_index(id, d, cut);
-    ASSERT_TRUE(latest_cut.has_value()) << latest_cut.error().what();
-    EXPECT_EQ(latest_cut->value.value.to_string(), "120.96552");
 }
 
 TEST(EdgeCases, FlashPresentFinalAbsent) {
@@ -364,17 +350,6 @@ TEST(EdgeCases, MissingFixingNamesExactMonth) {
     EXPECT_EQ(r.error().get("month"), "2026-03");
 }
 
-TEST(EdgeCases, NotYetPublishedNamesExactMonth) {
-    const Engine eng = mini_engine();
-    QueryOptions opts;
-    opts.as_of = D("2026-02-20");
-    auto r = eng.reference_index(InstrumentId("TEST00000001"), D("2026-03-02"), opts);
-    ASSERT_FALSE(r.has_value());
-    EXPECT_EQ(r.error().code, ErrorCode::FixingNotYetPublished);
-    EXPECT_EQ(r.error().get("month"), "2025-12");
-    EXPECT_EQ(r.error().get("published_on"), "2026-02-25");
-}
-
 TEST(EdgeCases, CalendarQueryOutsideCoverage) {
     const Engine eng = mini_engine();
     auto cal = eng.calendar(CalendarId("TESTCAL"));
@@ -418,19 +393,6 @@ TEST(EdgeCases, UnknownInstrument) {
     ASSERT_FALSE(r.has_value());
     EXPECT_EQ(r.error().code, ErrorCode::UnknownInstrument);
     EXPECT_EQ(r.error().get("instrument"), "XX0000000000");
-}
-
-TEST(EdgeCases, SwapFixingChecksKindAndIndex) {
-    ConvSpec swap;
-    swap.id = "SWAP_TEST";
-    swap.kind = "swap";
-    const Engine eng = series_engine(swap);
-    auto ok = eng.fixing_for_swap(IndexId("TESTIDX"), ConventionId("SWAP_TEST"), D("2024-02-29"));
-    ASSERT_TRUE(ok.has_value()) << ok.error().what();
-    EXPECT_EQ(ok->value.value.to_string(), "120.96552");
-    auto wrong_index = eng.fixing_for_swap(IndexId("OTHER"), ConventionId("SWAP_TEST"), D("2024-02-29"));
-    ASSERT_FALSE(wrong_index.has_value());
-    EXPECT_EQ(wrong_index.error().code, ErrorCode::InvalidArgument);
 }
 
 TEST(EdgeCases, TraceExplainAndJson) {

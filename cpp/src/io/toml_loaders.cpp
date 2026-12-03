@@ -509,13 +509,11 @@ Expected<Convention> parse_convention_toml(std::string_view text, std::string_vi
         FixingPolicy p{};
         if (v == "FirstPublication") {
             p = FixingPolicy::FirstPublication;
-        } else if (v == "LatestAsOf") {
-            p = FixingPolicy::LatestAsOf;
         } else if (v == "Final") {
             p = FixingPolicy::Final;
         } else {
             return make_error(data_error(origin, "fixing_policy.value",
-                                         "unknown fixing_policy (expected FirstPublication|LatestAsOf|Final): " + v));
+                                         "unknown fixing_policy (expected FirstPublication|Final): " + v));
         }
         c.fixing_policy = make_field(r, p);
     }

@@ -168,9 +168,8 @@ Expected<BaseId> Engine::resolve_base(const Convention& c, const Instrument* ins
     return def->current_base;
 }
 
-Expected<Fixing> Engine::fixing(const Convention& c, const BaseId& base, const Month& m, const QueryOptions& opts,
-                                Trace* trace) const {
-    FixingQuery q{c.index.value, base, m, c.fixing_policy.value, opts.as_of, {}};
+Expected<Fixing> Engine::fixing(const Convention& c, const BaseId& base, const Month& m, Trace* trace) const {
+    FixingQuery q{c.index.value, base, m, c.fixing_policy.value, {}};
     if (c.accepts_substitutes) q.accepted_substitutes = c.accepts_substitutes->value;
     IICE_TRY(Fixing f, fixings_.get(q));
     if (trace) {
@@ -188,10 +187,10 @@ Expected<Fixing> Engine::fixing(const Convention& c, const BaseId& base, const M
 }
 
 Expected<Engine::RefResult> Engine::compute_ref(const Convention& c, const BaseId& base, const Date& date,
-                                                const QueryOptions& opts, Trace* trace) const {
+                                                Trace* trace) const {
     const MonthLag lag{c.lag_months.value};
     if (c.interpolation.value == Interpolation::FlatMonthly) {
-        IICE_TRY(const Fixing f, fixing(c, base, Month::of(date) - lag, opts, trace));
+        IICE_TRY(const Fixing f, fixing(c, base, Month::of(date) - lag, trace));
         IICE_TRY(const Rational raw, f.value.to_rational());
         IICE_TRY(const Decimal rounded, apply(raw, c.ref_index_rounding.value, "ref_index", trace));
         return RefResult{rounded, raw, base};
@@ -206,7 +205,7 @@ Expected<Engine::RefResult> Engine::compute_ref(const Convention& c, const BaseI
     const std::int64_t den = days_between(anchor0, anchor1);
     IICE_TRY(const Rational w, Rational::make(num, den));
 
-    IICE_TRY(const Fixing f0, fixing(c, base, mk - lag, opts, trace));
+    IICE_TRY(const Fixing f0, fixing(c, base, mk - lag, trace));
     IICE_TRY(const Rational r0, f0.value.to_rational());
     if (trace) {
         trace->add("weight", {{"weight", std::to_string(num) + "/" + std::to_string(den)},
@@ -221,7 +220,7 @@ Expected<Engine::RefResult> Engine::compute_ref(const Convention& c, const BaseI
     if (num == 0) {
         if (trace) trace->add("interpolate", {{"formula", f0.published + " (weight 0)"}, {"result", raw.to_string()}});
     } else {
-        IICE_TRY(const Fixing f1, fixing(c, base, mk.plus_months(1) - lag, opts, trace));
+        IICE_TRY(const Fixing f1, fixing(c, base, mk.plus_months(1) - lag, trace));
         IICE_TRY(const Rational r1, f1.value.to_rational());
         IICE_TRY(const Rational diff, r1.sub(r0));
         IICE_TRY(const Rational step, w.mul(diff));
@@ -250,7 +249,7 @@ Expected<Computed<IndexValue>> Engine::reference_index(const InstrumentId& id, c
     }
     IICE_TRY_VOID(check_verified(*c, fields_used_by_reference_index(*c), opts, trace_ptr(trace)));
     IICE_TRY(const BaseId base, resolve_base(*c, ins, date, opts, trace_ptr(trace)));
-    IICE_TRY(const RefResult ref, compute_ref(*c, base, date, opts, trace_ptr(trace)));
+    IICE_TRY(const RefResult ref, compute_ref(*c, base, date, trace_ptr(trace)));
     return Computed<IndexValue>{IndexValue{ref.rounded, c->index.value, ref.base}, std::move(trace)};
 }
 
@@ -309,7 +308,7 @@ Expected<std::optional<Rational>> Engine::rescale_by_link_month(const Convention
 Expected<Computed<IndexRatio>> Engine::ratio_impl(const Instrument& ins, const Convention& c, const Date& date,
                                                   const QueryOptions& opts, Trace* trace) const {
     IICE_TRY(const BaseId base, resolve_base(c, &ins, date, opts, trace));
-    IICE_TRY(const RefResult ref, compute_ref(c, base, date, opts, trace));
+    IICE_TRY(const RefResult ref, compute_ref(c, base, date, trace));
     Rational base_value;
     std::string base_repr;
     if (const BaseReferenceIndex* bri = ins.base_reference(base)) {
@@ -420,29 +419,8 @@ Expected<Computed<IndexValue>> Engine::reference_index_for_convention(const Conv
     }
     IICE_TRY_VOID(check_verified(*c, fields_used_by_reference_index(*c), opts, trace_ptr(trace)));
     IICE_TRY(const BaseId base, resolve_base(*c, nullptr, date, opts, trace_ptr(trace)));
-    IICE_TRY(const RefResult ref, compute_ref(*c, base, date, opts, trace_ptr(trace)));
+    IICE_TRY(const RefResult ref, compute_ref(*c, base, date, trace_ptr(trace)));
     return Computed<IndexValue>{IndexValue{ref.rounded, c->index.value, ref.base}, std::move(trace)};
-}
-
-Expected<Computed<IndexValue>> Engine::fixing_for_swap(const IndexId& index, const ConventionId& convention,
-                                                       const Date& date, const QueryOptions& opts) const {
-    const Convention* c = conventions_.find(convention);
-    if (!c) {
-        return make_error(Error(ErrorCode::UnknownConvention, "unknown convention " + convention.str())
-                              .with("convention", convention.str()));
-    }
-    if (c->kind != "swap") {
-        return make_error(Error(ErrorCode::InvalidArgument, "convention " + convention.str() + " is not a swap convention")
-                              .with("convention", convention.str())
-                              .with("kind", c->kind));
-    }
-    if (c->index.value != index) {
-        return make_error(Error(ErrorCode::InvalidArgument, "convention " + convention.str() + " is defined on index " +
-                                                                c->index.value.str() + ", not " + index.str())
-                              .with("convention", convention.str())
-                              .with("index", index.str()));
-    }
-    return reference_index_for_convention(convention, date, opts);
 }
 
 }  // namespace iice

@@ -95,11 +95,9 @@ def test_fixing_store_policies(mini: iice.Engine) -> None:
     assert first.vintage == "final"
     assert first.revision == 0
     assert first.published_on == dt.date(2026, 1, 16)
-    latest = mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest_as_of")
+    latest = mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest_including_flash")
     assert latest.published == "120.05"
     assert latest.vintage == "revised"
-    before = mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest_as_of", as_of=dt.date(2026, 7, 1))
-    assert before.published == "120.00"
     assert len(mini.fixings.rows("TESTIDX", "2025-12", base="B1")) == 2
     assert len(mini.fixings) == 8
 
@@ -110,7 +108,6 @@ def test_fixing_store_policies(mini: iice.Engine) -> None:
 def test_exception_hierarchy() -> None:
     for name in (
         "MissingFixing",
-        "FixingNotYetPublished",
         "UnverifiedConvention",
         "RebasingRuleMissing",
         "CalendarCoverageError",
@@ -141,17 +138,13 @@ def test_missing_fixing_names_the_month(mini: iice.Engine) -> None:
     assert isinstance(e.value, iice.Error)
 
 
-def test_not_yet_published(mini: iice.Engine) -> None:
-    with pytest.raises(iice.FixingNotYetPublished) as e:
+def test_removed_vintage_cut_api(mini: iice.Engine) -> None:
+    assert not hasattr(iice, "FixingNotYetPublished")
+    assert not hasattr(mini, "fixing_for_swap")
+    with pytest.raises(TypeError):
         mini.reference_index(BOND, dt.date(2026, 3, 2), as_of=dt.date(2026, 2, 20))
-    assert e.value.month == "2025-12"
-    assert e.value.published_on == "2026-02-25"
-
-
-def test_empty_published_on_with_as_of(mini: iice.Engine) -> None:
-    with pytest.raises(iice.MissingFixing) as e:
-        mini.fixings.get("TESTIDX", "2026-02", base="B2", policy="latest_as_of", as_of="2026-12-31")
-    assert e.value.reason == "published_on_unknown"
+    with pytest.raises(iice.InvalidArgument):
+        mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest_as_of")
 
 
 def test_rebasing_rule_missing(tmp_path: Path) -> None:

@@ -26,11 +26,11 @@ namespace {
 // ---- exceptions ---------------------------------------------------------------
 
 const ErrorCode kAllCodes[] = {
-    ErrorCode::MissingFixing,     ErrorCode::FixingNotYetPublished, ErrorCode::UnverifiedConvention,
-    ErrorCode::RebasingRuleMissing, ErrorCode::CalendarCoverageError, ErrorCode::UnknownInstrument,
-    ErrorCode::UnknownIndex,      ErrorCode::UnknownConvention,     ErrorCode::UnknownCalendar,
-    ErrorCode::Overflow,          ErrorCode::DivisionByZero,        ErrorCode::DataFormat,
-    ErrorCode::InvalidArgument,   ErrorCode::IoError,
+    ErrorCode::MissingFixing,       ErrorCode::UnverifiedConvention, ErrorCode::RebasingRuleMissing,
+    ErrorCode::CalendarCoverageError, ErrorCode::UnknownInstrument,  ErrorCode::UnknownIndex,
+    ErrorCode::UnknownConvention,   ErrorCode::UnknownCalendar,      ErrorCode::Overflow,
+    ErrorCode::DivisionByZero,      ErrorCode::DataFormat,           ErrorCode::InvalidArgument,
+    ErrorCode::IoError,
 };
 
 // Exception classes live for the whole process (module objects are never unloaded).
@@ -88,11 +88,6 @@ Date to_date(const py::handle& o, const char* name) {
     invalid(std::string(name) + ": expected datetime.date or 'YYYY-MM-DD'");
 }
 
-std::optional<Date> to_opt_date(const py::object& o, const char* name) {
-    if (o.is_none()) return std::nullopt;
-    return to_date(o, name);
-}
-
 // "YYYY-MM" string, or a date (its month).
 Month to_month(const py::handle& o) {
     if (py::isinstance<py::str>(o)) {
@@ -132,9 +127,8 @@ ReleaseKind to_kind(const std::string& s) {
     return *k;
 }
 
-QueryOptions options(const py::object& as_of, bool allow_unverified, bool trace, const std::optional<std::string>& base) {
+QueryOptions options(bool allow_unverified, bool trace, const std::optional<std::string>& base) {
     QueryOptions o;
-    o.as_of = to_opt_date(as_of, "as_of");
     o.allow_unverified = allow_unverified;
     o.with_trace = trace;
     if (base) o.base = BaseId(*base);
@@ -247,19 +241,15 @@ PYBIND11_MODULE(_core, m) {
         .def(
             "get",
             [](const FixingStore& s, const std::string& index, const py::object& month, const std::string& base,
-               const std::string& policy, const py::object& as_of, const std::vector<std::string>& accepted_substitutes) {
+               const std::string& policy, const std::vector<std::string>& accepted_substitutes) {
                 auto p = parse_fixing_policy(policy);
-                if (!p) {
-                    invalid("policy: expected first_publication | latest_as_of | final | latest_including_flash, got '" +
-                            policy + "'");
-                }
-                FixingQuery q{IndexId(index), BaseId(base), to_month(month), *p, to_opt_date(as_of, "as_of"),
-                              accepted_substitutes};
+                if (!p) invalid("policy: expected first_publication | final | latest_including_flash, got '" + policy + "'");
+                FixingQuery q{IndexId(index), BaseId(base), to_month(month), *p, accepted_substitutes};
                 return unwrap(s.get(q));
             },
             py::arg("index"), py::arg("month"), py::kw_only(), py::arg("base"), py::arg("policy") = "first_publication",
-            py::arg("as_of") = py::none(), py::arg("accepted_substitutes") = std::vector<std::string>{},
-            "Select one published value. policy: first_publication | latest_as_of | final | latest_including_flash.")
+            py::arg("accepted_substitutes") = std::vector<std::string>{},
+            "Select one published value. policy: first_publication | final | latest_including_flash.")
         .def(
             "rows",
             [](const FixingStore& s, const std::string& index, const py::object& month, const std::string& base) {
@@ -330,48 +320,36 @@ PYBIND11_MODULE(_core, m) {
             "source checkout (IICE_DATA_DIR overrides both).")
         .def(
             "reference_index",
-            [](const Engine& e, const std::string& id, const py::object& date, const py::object& as_of,
-               bool allow_unverified, bool trace, const std::optional<std::string>& base) {
+            [](const Engine& e, const std::string& id, const py::object& date, bool allow_unverified, bool trace, const std::optional<std::string>& base) {
                 return from(unwrap(e.reference_index(InstrumentId(id), to_date(date, "date"),
-                                                     options(as_of, allow_unverified, trace, base))));
+                                                     options(allow_unverified, trace, base))));
             },
-            py::arg("instrument_id"), py::arg("date"), py::kw_only(), py::arg("as_of") = py::none(),
-            py::arg("allow_unverified") = false, py::arg("trace") = false, py::arg("base") = py::none())
-        .def(
-            "index_ratio",
-            [](const Engine& e, const std::string& id, const py::object& date, const py::object& as_of,
-               bool allow_unverified, bool trace, const std::optional<std::string>& base) {
-                return from(unwrap(e.index_ratio(InstrumentId(id), to_date(date, "settlement"),
-                                                 options(as_of, allow_unverified, trace, base))));
-            },
-            py::arg("instrument_id"), py::arg("settlement"), py::kw_only(), py::arg("as_of") = py::none(),
-            py::arg("allow_unverified") = false, py::arg("trace") = false, py::arg("base") = py::none())
-        .def(
-            "redemption_ratio",
-            [](const Engine& e, const std::string& id, const py::object& as_of, bool allow_unverified, bool trace,
-               const std::optional<std::string>& base) {
-                return from(unwrap(e.redemption_ratio(InstrumentId(id), options(as_of, allow_unverified, trace, base))));
-            },
-            py::arg("instrument_id"), py::kw_only(), py::arg("as_of") = py::none(), py::arg("allow_unverified") = false,
+            py::arg("instrument_id"), py::arg("date"), py::kw_only(), py::arg("allow_unverified") = false,
             py::arg("trace") = false, py::arg("base") = py::none())
         .def(
-            "fixing_for_swap",
-            [](const Engine& e, const std::string& index, const std::string& convention, const py::object& date,
-               const py::object& as_of, bool allow_unverified, bool trace, const std::optional<std::string>& base) {
-                return from(unwrap(e.fixing_for_swap(IndexId(index), ConventionId(convention), to_date(date, "date"),
-                                                     options(as_of, allow_unverified, trace, base))));
+            "index_ratio",
+            [](const Engine& e, const std::string& id, const py::object& date, bool allow_unverified, bool trace, const std::optional<std::string>& base) {
+                return from(unwrap(e.index_ratio(InstrumentId(id), to_date(date, "settlement"),
+                                                 options(allow_unverified, trace, base))));
             },
-            py::arg("index"), py::arg("convention"), py::arg("date"), py::kw_only(), py::arg("as_of") = py::none(),
-            py::arg("allow_unverified") = false, py::arg("trace") = false, py::arg("base") = py::none())
+            py::arg("instrument_id"), py::arg("settlement"), py::kw_only(), py::arg("allow_unverified") = false,
+            py::arg("trace") = false, py::arg("base") = py::none())
+        .def(
+            "redemption_ratio",
+            [](const Engine& e, const std::string& id, bool allow_unverified, bool trace,
+               const std::optional<std::string>& base) {
+                return from(unwrap(e.redemption_ratio(InstrumentId(id), options(allow_unverified, trace, base))));
+            },
+            py::arg("instrument_id"), py::kw_only(), py::arg("allow_unverified") = false,
+            py::arg("trace") = false, py::arg("base") = py::none())
         .def(
             "reference_index_for_convention",
-            [](const Engine& e, const std::string& convention, const py::object& date, const py::object& as_of,
-               bool allow_unverified, bool trace, const std::optional<std::string>& base) {
+            [](const Engine& e, const std::string& convention, const py::object& date, bool allow_unverified, bool trace, const std::optional<std::string>& base) {
                 return from(unwrap(e.reference_index_for_convention(ConventionId(convention), to_date(date, "date"),
-                                                                    options(as_of, allow_unverified, trace, base))));
+                                                                    options(allow_unverified, trace, base))));
             },
-            py::arg("convention"), py::arg("date"), py::kw_only(), py::arg("as_of") = py::none(),
-            py::arg("allow_unverified") = false, py::arg("trace") = false, py::arg("base") = py::none())
+            py::arg("convention"), py::arg("date"), py::kw_only(), py::arg("allow_unverified") = false,
+            py::arg("trace") = false, py::arg("base") = py::none())
         .def(
             "calendar",
             [](const Engine& e, const std::string& id) -> const BusinessCalendar& {

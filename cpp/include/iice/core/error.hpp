@@ -11,7 +11,6 @@ namespace iice {
 // later, onto a C error code (ADR-0003).
 enum class ErrorCode {
     MissingFixing,
-    FixingNotYetPublished,
     UnverifiedConvention,
     RebasingRuleMissing,
     CalendarCoverageError,

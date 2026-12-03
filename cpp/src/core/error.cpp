@@ -5,7 +5,6 @@ namespace iice {
 std::string_view to_string(ErrorCode code) noexcept {
     switch (code) {
         case ErrorCode::MissingFixing: return "MissingFixing";
-        case ErrorCode::FixingNotYetPublished: return "FixingNotYetPublished";
         case ErrorCode::UnverifiedConvention: return "UnverifiedConvention";
         case ErrorCode::RebasingRuleMissing: return "RebasingRuleMissing";
         case ErrorCode::CalendarCoverageError: return "CalendarCoverageError";
