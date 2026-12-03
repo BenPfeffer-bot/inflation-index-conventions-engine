@@ -14,7 +14,9 @@ Endpoint: https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/<idbank>. Response la
       <Obs TIME_PERIOD="2026-10" OBS_VALUE="103.46" OBS_STATUS="A" OBS_QUAL="DEF" OBS_TYPE="A"
            DATE_JO="2026-11-15"/> ...
 
-`OBS_VALUE` is kept as the published string. The BDM serves current values only: each month is
+`OBS_VALUE` is kept as the published string. Only definitive observations (`OBS_QUAL="DEF"`) are
+stored; a provisional one (`PROV`) is left out and listed until a later run serves it as DEF. The
+BDM serves current values only: each month is
 stored as `vintage=final, revision=0, source_key=insee-bdm-<idbank>`, and a later change is appended
 as a revision. No archive of first publications is read (the AFT file that attested them cannot be
 fetched automatically).
@@ -144,25 +146,31 @@ def series_report(series: list[Series]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_snapshot(raw_dir: Path, retrieved_on: str) -> list[Fixing]:
-    rows = []
+def build_snapshot(raw_dir: Path, retrieved_on: str) -> tuple[list[Fixing], list[tuple[str, str]]]:
+    """Definitive observations (OBS_QUAL="DEF") as fixings, and the (month, base) left out because
+    INSEE has not made them definitive yet (PROV or any other status): they arrive on a later run."""
+    rows, pending = [], []
     for base, idbank in SERIES.items():
         s = load_series(raw_dir, idbank)
         if s.base != base:
             raise ValueError(f"BDM {idbank}: title says base {s.base}, expected {base}")
-        rows += [Fixing(INDEX_ID, m, base, v, "final", 0, PUBLISHER, "", source_key(idbank), retrieved_on)
-                 for m, v in sorted(s.values.items())]
-    return rows
+        for m, v in sorted(s.values.items()):
+            if s.qual[m] == "DEF":
+                rows.append(Fixing(INDEX_ID, m, base, v, "final", 0, PUBLISHER, "", source_key(idbank), retrieved_on))
+            else:
+                pending.append((m, base))
+    return rows, pending
 
 
 def update_fixings(out: Path, raw_dir: Path, retrieved_on: str | None = None) -> dict:
-    merged, stats = merge_fixings(read_fixings(Path(out)), build_snapshot(raw_dir, retrieved_on or today()))
+    snapshot, pending = build_snapshot(raw_dir, retrieved_on or today())
+    merged, stats = merge_fixings(read_fixings(Path(out)), snapshot)
     write_fixings(Path(out), merged)
     counts: dict[tuple[str, str], int] = {}
     for f in merged:
         if f.index_id == INDEX_ID:
             counts[(f.base, f.vintage)] = counts.get((f.base, f.vintage), 0) + 1
-    stats.update(rows=len(merged), by_base_vintage=counts)
+    stats.update(rows=len(merged), by_base_vintage=counts, not_definitive=pending)
     return stats
 
 

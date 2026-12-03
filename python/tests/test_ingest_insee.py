@@ -82,6 +82,25 @@ def test_build_writes_insee_rows_then_revisions_and_is_idempotent(tmp_path):
     assert [(r.value, r.vintage, r.revision) for r in jan] == [("99.57", "final", 0), ("99.58", "revised", 1)]
 
 
+def test_provisional_observation_waits_for_its_definitive_value(tmp_path):
+    raw = tmp_path / "raw"
+    shutil.copytree(FIXTURES, raw)
+    p = raw / "011814056.xml"
+    good = p.read_text(encoding="utf-8")
+    p.write_text(good.replace('OBS_VALUE="100.2" OBS_STATUS="A" OBS_QUAL="DEF"',
+                              'OBS_VALUE="100.3" OBS_STATUS="A" OBS_QUAL="PROV"'), encoding="utf-8")
+    out = tmp_path / "FRCPI_XT.csv"
+    stats = insee.update_fixings(out, raw, retrieved_on="2026-03-01")
+    assert stats["not_definitive"] == [("2026-02", "2025=100")]
+    assert not [r for r in read_fixings(out) if (r.ref_month, r.base) == ("2026-02", "2025=100")]
+
+    p.write_text(good, encoding="utf-8")  # INSEE now serves the month as definitive
+    stats = insee.update_fixings(out, raw, retrieved_on="2026-03-15")
+    assert stats["new"] == 1 and stats["not_definitive"] == []
+    feb = [r for r in read_fixings(out) if (r.ref_month, r.base) == ("2026-02", "2025=100")]
+    assert [(r.value, r.vintage, r.revision) for r in feb] == [("100.2", "final", 0)]
+
+
 def test_build_refuses_a_series_whose_title_has_another_base(tmp_path):
     raw = tmp_path / "raw"
     shutil.copytree(FIXTURES, raw)
