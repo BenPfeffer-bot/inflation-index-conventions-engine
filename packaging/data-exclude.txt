@@ -1,0 +1,5 @@
+# Data left out of the wheel.
+#
+# One path per line, relative to data/, e.g. "golden/mef" or "fixings/UKRPI.csv".
+# A directory excludes everything below it. Blank lines and lines starting
+# with "#" are ignored. Allowed characters: letters, digits, "_", "-", ".", "/".

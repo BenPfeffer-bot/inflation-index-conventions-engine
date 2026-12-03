@@ -46,3 +46,23 @@ jobs:
         run: python -m pip install ".[dev,ingest]"
       - name: Test
         run: python -m pytest python/tests -q
+
+  packaging:
+    name: Packaging (sdist, wheel, data exclusion list)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build the sdist, then the wheel from the sdist
+        run: |
+          python -m pip install build twine
+          python -m build --outdir dist
+          python -m twine check --strict dist/*
+      - name: Check versions and artifact contents
+        run: |
+          python -m pip install "$(ls dist/*.whl)[dev]"
+          IICE_WHEEL="$(ls dist/*.whl)" IICE_SDIST="$(ls dist/*.tar.gz)" python -m pytest python/tests/test_packaging.py -v

@@ -41,7 +41,12 @@ from ._core import (
     UnverifiedConvention,
 )
 
-__version__ = "0.1.0"
+try:
+    from importlib.metadata import PackageNotFoundError, version as _dist_version
+
+    __version__ = _dist_version("iice")
+except PackageNotFoundError:
+    __version__ = "0+unknown"
 
 __all__ = [
     "CalendarCoverageError",

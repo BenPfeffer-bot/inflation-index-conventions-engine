@@ -1,0 +1,15 @@
+iice (Inflation Index Conventions Engine)
+Copyright 2026 Ben Pfeffer
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+That licence does not cover the data files shipped in data/. Each file keeps the terms of its
+publisher, listed in docs/DATA_LICENCES.md. Those terms require these attributions:
+
+Eurostat: Source: Eurostat dataset prc_hicp_minr (https://ec.europa.eu/eurostat/web/main/data/database), retrieved 2026-11-30. The files in data/ are extracts of that dataset.
+Insee: Source: Insee
+Office for National Statistics: Contains public sector information licensed under the Open Government Licence v3.0.
+Statistics Bureau of Japan: Source: Statistics Bureau, Ministry of Internal Affairs and Communications website. The files in data/ are extracts, created by editing the Consumer Price Index files of the Statistics Bureau.
+Ministry of Finance Japan: published under the Public Data License (Version 1.0). The Ministry's own citation wording has not been verified; docs/DATA_LICENCES.md gives the details.
+Deutsche Finanzagentur: copyright Bundesrepublik Deutschland – Finanzagentur GmbH, Frankfurt/Main. Files reproduced unmodified; source credit requested (Quellenangabe).
+Tesoro Público: the D.G.del Tesoro y Política Financiera is the source of the files in data/golden/tesoro, reproduced unmodified; the information may be obtained free of charge from https://www.tesoro.es.
+US Treasury, Fiscal Data: no attribution required by the page read; source: U.S. Department of the Treasury, Bureau of the Fiscal Service, Fiscal Data.

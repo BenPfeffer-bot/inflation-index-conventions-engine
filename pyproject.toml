@@ -8,9 +8,17 @@ version = "0.1.0"
 description = "Inflation index conventions engine: exact reference CPI and index ratios for inflation-linked bonds, with an audit trace"
 readme = "README.md"
 license = { file = "LICENSE" }
+authors = [{ name = "Ben Pfeffer" }]
 requires-python = ">=3.10"
 dependencies = []
+keywords = ["inflation", "inflation-linked bonds", "index ratio", "reference CPI", "linkers"]
 classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Financial and Insurance Industry",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
   "Programming Language :: C++",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
@@ -19,6 +27,13 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Topic :: Office/Business :: Financial",
 ]
+
+[project.urls]
+Homepage = "https://github.com/BenPfeffer-bot/inflation-index-conventions-engine"
+Source = "https://github.com/BenPfeffer-bot/inflation-index-conventions-engine"
+Issues = "https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/issues"
+Documentation = "https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/blob/main/docs/GUIDE.md"
+Changelog = "https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/blob/main/CHANGELOG.md"
 
 [project.scripts]
 iice = "iice.cli:main"
@@ -41,3 +56,19 @@ IICE_BUILD_TESTS = "OFF"
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]
+
+[tool.cibuildwheel]
+build = ["cp310-*", "cp311-*", "cp312-*", "cp313-*"]
+skip = ["*-musllinux_*", "*-win32", "*_i686"]
+archs = ["auto64"]
+build-verbosity = 1
+test-extras = ["dev", "ingest"]
+test-command = [
+  "pytest {project}/python/tests -q -p no:cacheprovider",
+  "iice verify-golden",
+]
+
+[[tool.cibuildwheel.overrides]]
+# std::filesystem needs macOS 10.15 on x86_64 (arm64 starts at 11.0).
+select = "*-macosx_x86_64"
+environment = { MACOSX_DEPLOYMENT_TARGET = "10.15" }
