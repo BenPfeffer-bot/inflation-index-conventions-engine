@@ -1,6 +1,7 @@
 """Python access to the business and publication calendars (SPEC §6.2)."""
 
 import datetime as dt
+from pathlib import Path
 
 import pytest
 
@@ -9,7 +10,7 @@ import iice
 
 @pytest.fixture(scope="module")
 def eng() -> iice.Engine:
-    return iice.Engine.from_data_dir()
+    return iice.Engine.from_data_dir(Path(__file__).resolve().parents[2] / "data")
 
 
 def test_business_calendar_lookup(eng):
