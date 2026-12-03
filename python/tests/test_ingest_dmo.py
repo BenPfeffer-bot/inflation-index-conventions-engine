@@ -341,6 +341,3 @@ def test_stored_convention_matches_the_verdict():
     doc = tomllib.loads((ROOT / "data" / "conventions" / "GILT_3M.toml").read_text(encoding="utf-8"))
     assert doc["ratio_inputs"]["value"] == "rounded_ref" and doc["ratio_inputs"]["status"] == "VERIFIED"
     assert doc["interpolation"]["value"] == "daily_linear" and doc["lag_months"]["value"] == 3
-    doc8 = tomllib.loads((ROOT / "data" / "conventions" / "GILT_8M.toml").read_text(encoding="utf-8"))
-    assert doc8["interpolation"]["value"] == "flat_monthly" and doc8["lag_months"]["value"] == 8
-    assert doc8["index_ratio_rounding"]["status"] == "UNVERIFIED"

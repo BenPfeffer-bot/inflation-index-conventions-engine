@@ -232,19 +232,6 @@ and were read visually.
 | First publications | the ONS never revises the RPI. The D10C reference RPI on the 1st of M equals the ONS RPI of M−3 on all 256 months 2005-07..2026-10. D4O gives 406.4 for January 2026, the same as the ONS | `ons-rpi-revisions`; `dmo-d10c`; `dmo-d4o` | « Once published, the Retail Prices Index (RPI) is never revised because of user expectations and because it is widely used for indexation. » | VERIFIED |
 | Golden coverage | 151,129 of 151,172 D10C index ratios and 7,771 reference values. 43 ratios are left out, on the last days of the 5 matured gilts (from the day after the ex-dividend date to the day before redemption). On those days D10C repeats the redemption ratio while the reference keeps moving | `dmo-d10c` | — | reason for the frozen ratio UNVERIFIED (no DMO text read on it) |
 
-## UK index-linked gilts, 8-month lag (DMO): 4⅛% IL 2030, 2% IL 2035
-
-| Field | Value | Source | Extract | Status |
-|---|---|---|---|---|
-| Lag | index for a month = RPI of 8 months earlier | `dmo-im-2026` §15, §22 | « the Index figure issued seven months prior to the relevant month and relating to the month before that prior month » | VERIFIED |
-| Interpolation | none, one ratio per month | `dmo-im-2026` §15 | « the Index ratio applicable to any month will be equal to the Index figure applicable to that month divided by the Base Index figure » | VERIFIED |
-| Base RPI | RPI 8 months before the month of first issue | `dmo-formulae` p.14–15 | « if the gilt is first issued in November then its Base RPI is the RPI for March » | VERIFIED |
-| Index / ratio rounding | no clause found; only cash flows are rounded | `dmo-im-2026` §14, §21 | — | UNVERIFIED |
-| Cash-flow rounding | 2030: 4 dp rounded down; 2035: nearest 6 dp | `dmo-im-2026` §14, §21 | « (a) 4⅛% IL 2030: rounded down to 4 decimal places » | VERIFIED |
-| Floor | no clause found (absence is not proof) | `dmo-im-2026` §13–25 | — | UNVERIFIED |
-| Revised fixing | first publication for cash flows | `dmo-formulae` note 3 | — | VERIFIED |
-| Rebasing | notional index = index × old base / new base | `dmo-im-2026` §17, §24 | « by multiplying the actual Index figure [...] by the Index figure on the old base [...] and dividing the product by the new base figure » | VERIFIED |
-
 ## JGBi (MoF Japan)
 
 | Field | Value | Source | Extract | Status |
