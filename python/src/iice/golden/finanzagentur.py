@@ -237,21 +237,21 @@ def instrument_toml(isin: str, per_base: list[tuple[Archive, Column]]) -> str:
 
 def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
         instruments_dir: Path | None) -> dict[str, int]:
+    # Every archive is downloaded and parsed before any golden file is written: eurostat reads them
+    # together as the first publications, so a failed archive must leave the previous set whole.
+    if not offline:
+        for fname, (_, key, base) in ARCHIVES.items():
+            download(BASE_URL + fname, raw_dir / fname,
+                     lambda p, base=base, key=key: _records(parse_archive(p, base, key)))
+    archives = [parse_archive(raw_dir / fname, base, key) for fname, (_, key, base) in ARCHIVES.items()]
+    golden = [golden_rows(a) for a in archives]
     manifest = []
-    archives: list[Archive] = []
     stats: dict[str, int] = {}
-    for fname, (csv_name, key, base) in ARCHIVES.items():
-        raw = raw_dir / fname
-        url = BASE_URL + fname
-        if not offline:
-            download(url, raw, lambda p, base=base, key=key: _records(parse_archive(p, base, key)))
-        a = parse_archive(raw, base, key)
-        rows = golden_rows(a)
+    for (fname, (csv_name, _, _)), a, rows in zip(ARCHIVES.items(), archives, golden):
         _write_csv(out_dir / csv_name, GOLDEN_HEADER, rows)
-        manifest.append([ISSUER, fname, url, retrieved_on, sha256_file(raw), LICENCE])
+        manifest.append([ISSUER, fname, BASE_URL + fname, retrieved_on, sha256_file(raw_dir / fname), LICENCE])
         stats[fname] = a.nonempty_cells
         stats[csv_name] = len(rows)
-        archives.append(a)
         print(f"{fname}: non-empty data cells={a.nonempty_cells} -> {csv_name}: rows written={len(rows)}"
               f" ({'OK' if a.nonempty_cells == len(rows) else 'MISMATCH'})")
     _write_csv(out_dir / "manifest.csv", MANIFEST_HEADER, manifest)
