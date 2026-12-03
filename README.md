@@ -1,21 +1,21 @@
 # inflation-index-conventions-engine
 
-Open-source plumbing for inflation markets: reference index computation, index ratios,
+Open-source library for inflation markets: reference index computation, index ratios,
 lag and interpolation conventions, and business and publication calendars for
 inflation-linked bonds.
 
-- C++20 core, pure and deterministic (no network, no market data).
-- Python bindings (pybind11, scikit-build-core) as the main user-facing API.
-- Every convention is cited to an official source; anything unverified is marked `UNVERIFIED`.
+- C++20 core, pure and deterministic. It uses no network and no market data.
+- Python bindings, built with pybind11 and scikit-build-core, are the main user-facing API.
+- Every convention cites an official source. Anything unverified is marked `UNVERIFIED`.
 - Golden tests against officially published reference indices and index ratios.
 
 Out of scope: pricing, curve building, market quotes.
 
-Status: v1 in progress, see `SPEC.md`. Families with golden tests against the issuers' own
+Status: v1 is in progress. See `SPEC.md`. Families with golden tests against the issuers' own
 figures: DBR€i/OBL€i, OAT€i, OATi, BTP€i, SPGB€i, US TIPS, UK index-linked gilts (3-month lag) and
 JGBi. UK gilts with an 8-month lag have a convention but no golden data. Zero-coupon swap conventions
-are not shipped (ADR-0014). Conventions, sources and limits: `docs/CONVENTIONS.md`; decisions:
-`docs/DECISIONS.md`.
+are not shipped (ADR-0014). `docs/CONVENTIONS.md` lists the conventions, sources and limits, and
+`docs/DECISIONS.md` records the decisions.
 
 ```
 pip install ".[ingest]"

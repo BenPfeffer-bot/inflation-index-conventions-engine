@@ -1,7 +1,7 @@
-# SPEC — inflation-index-conventions-engine (v1)
+# SPEC: inflation-index-conventions-engine (v1)
 
-Status: **validated 2026-11-30** (answers in §13). Namespace and package name: `iice` (C++ namespace
-`iice`, Python package `iice`, free on PyPI as of 2026-11-30).
+Status: **validated 2026-11-30**, with the answers in §13. Namespace and package name: `iice`. It is
+the C++ namespace `iice` and the Python package `iice`, and the name was free on PyPI as of 2026-11-30.
 
 ## 1. Goal and non-goals
 
@@ -10,31 +10,31 @@ index ratio, matching official publications to the last published decimal, with 
 trace of every fixing, weight and rounding step that was applied.
 
 In scope for v1: index registry, fixing store with vintages, data-driven conventions engine
-(inflation-linked bonds), business and publication calendars as data, trace mode, Python
+for inflation-linked bonds, business and publication calendars as data, trace mode, Python
 bindings, golden tests against official publications.
 
 Out of scope for v1, by design: pricing, yields, cash-flow PV, curve building, market quotes,
 network code in the core, proprietary or employer data of any kind, zero-coupon swap
-conventions (ADR-0014), and the C ABI (the design
-keeps the C ABI possible: see §9).
+conventions (ADR-0014), and the C ABI. The design
+keeps the C ABI possible (§9).
 
 ## 2. Principles
 
-1. **Pure core.** The C++ core is deterministic: same inputs, same bytes out. It does no I/O
-   except parsing data the caller hands it (a stream or a path to a normalized file). It has
-   no clock: "today" is always an argument.
-2. **Exact arithmetic.** No binary floating point anywhere in the computation path. Index values
-   are fixed-point decimals carried at their published precision. Interpolation is computed as an
-   exact rational, and the only loss of precision is an explicit rounding step taken from the
+1. **Pure core.** The C++ core is deterministic. The same inputs give the same bytes out. It does
+   no I/O except parsing data the caller hands it, as a stream or as a path to a normalized file.
+   It has no clock. "Today" is always an argument.
+2. **Exact arithmetic.** No binary floating point is used anywhere in the computation path. Index
+   values are fixed-point decimals carried at their published precision. Interpolation is computed
+   as an exact rational. The only loss of precision is an explicit rounding step taken from the
    convention (§5.3). ADR-0002.
 3. **Data, not code.** Indices, conventions, instruments, calendars and fixings are data files
    with a schema. Adding a bond means adding a row, not writing C++.
-4. **Every convention is sourced.** Each convention field has a source reference (document,
-   section/page, URL, retrieval date). If no official source has been found, the field is
+4. **Every convention is sourced.** Each convention field has a source reference: document,
+   section/page, URL, retrieval date. If no official source has been found, the field is
    `UNVERIFIED`. By default the engine **refuses** to compute with an unverified convention
-   unless the caller passes `allow_unverified=True`, and the trace then records that it did.
-5. **No silent fallback.** Missing fixing, missing vintage, date outside calendar coverage, or
-   ambiguous rebasing: each one raises a typed error that names exactly what is missing.
+   unless the caller passes `allow_unverified=True`. The trace then records that it did.
+5. **No silent fallback.** A missing fixing, a missing vintage, a date outside calendar coverage,
+   or an ambiguous rebasing each raises a typed error that names exactly what is missing.
 6. **Auditability.** Every public computation can return a trace (§7).
 
 ## 3. Repository layout
@@ -83,7 +83,7 @@ docs/
 .github/workflows/      ci.yml (Linux/macOS/Windows), wheels.yml (later), freshness.yml (scheduled, network)
 ```
 
-`CONVENTIONS.md` and `DECISIONS.md` sit in `docs/`; a test checks that every row of
+`CONVENTIONS.md` and `DECISIONS.md` sit in `docs/`. A test checks that every row of
 `CONVENTIONS.md` matches `data/conventions/*.toml` so the doc cannot drift from the data.
 
 ## 4. Data model
@@ -102,9 +102,9 @@ docs/
 | `RoundingRule` | `{decimals, mode}` | mode ∈ `HalfUp`, `HalfEven`, `Truncate`, `Up`, `Down`; conventions use a chain `[RoundingRule]` (§5.3) |
 | `IndexId`, `ConventionId`, `InstrumentId`, `CalendarId`, `SourceKey` | strong string ids | no implicit conversion between them |
 
-Overflow: all `Rational`/`Decimal` ops are checked (`__builtin_*_overflow` on GCC/Clang, a
-portable fallback on MSVC since `__int128` is not available there). An overflow raises an error,
-it never wraps. Index levels are about 10^2–10^3 with 2–6 decimals, so int64 leaves wide margin.
+All `Rational`/`Decimal` operations are checked for overflow, with `__builtin_*_overflow` on
+GCC/Clang and a portable fallback on MSVC, since `__int128` is not available there. An overflow
+raises an error. It never wraps. Index levels are about 10^2–10^3 with 2–6 decimals, so int64 leaves wide margin.
 
 ### 4.2 Index registry (`data/indices/*.toml`)
 
@@ -135,7 +135,7 @@ v1 indices: `HICPXT_EA`, `FRCPI_XT` (INSEE, ex tobacco), `USCPI_U_NSA`, `UKRPI`,
 instrument's convention says how it reacts to a rebasing (`rebasing_rule`): for example
 "rescale the base reference index by the ratio of the two series at the link month, rounded to
 N decimals", or "keep using the old-base series as long as it is published". The engine
-applies only the rule the convention names; if a needed rebasing has no rule, it raises
+applies only the rule the convention names. If a needed rebasing has no rule, it raises
 `RebasingRuleMissing`. Chaining rules are data, cited like any convention.
 
 ### 4.3 Fixing store and vintages (`data/fixings/<INDEX>.csv`)
@@ -145,25 +145,26 @@ index_id,ref_month,base,value,vintage,revision,publisher,published_on,source_key
 HICPXT_EA,2026-01,2025=100,"101.23",final,0,EUROSTAT,2026-02-25,eurostat-hicp-api,2026-11-30
 ```
 
-- `value` is the published string, stored as-is (no reformatting): its precision is the
+- `value` is the published string, stored as-is with no reformatting. Its precision is the
   published precision.
-- `vintage` ∈ `flash`, `provisional`, `final`, `revised`, `substitute`; `revision` counts revisions to the
-  same month (0 = first publication of that vintage).
+- `vintage` ∈ `flash`, `provisional`, `final`, `revised`, `substitute`. `revision` counts revisions to the
+  same month, where 0 is the first publication of that vintage.
 - Query API: `store.get(index, month, policy, as_of)` where `policy` ∈
-  - `FirstPublication`: the first non-flash value ever published (the contractual default
-    for most linkers, to verify per convention);
-  - `LatestAsOf`: the latest value whose `published_on <= as_of`;
-  - `Final`: the value tagged final, error if not yet final.
+  - `FirstPublication`: the first non-flash value ever published. It is the contractual default
+    for most linkers, to verify per convention.
+  - `LatestAsOf`: the latest value whose `published_on <= as_of`.
+  - `Final`: the value tagged final, or an error if it is not yet final.
 - Flash values are never returned unless the policy names them explicitly.
-- **Issuer substitutes are data, never computed silently.** When an index is not published
-  (US CPI-U for October 2025), issuers announce a contractual substitute (TreasuryDirect
-  published 325.604, final, not replaced later). It is stored as a row with
+- **Issuer substitutes are data, never computed silently.** When an index is not published,
+  issuers announce a contractual substitute. For example, US CPI-U was not published for October
+  2025, and TreasuryDirect published 325.604, final, not replaced later. It is stored as a row with
   `vintage = substitute` and a `publisher` column (`US_TREASURY`, `ISDA`, `UK_DMO`, …), because
   different instruments use different substitutes for the same month. A convention names which
   publisher's substitutes it accepts (`accepts_substitutes = ["US_TREASURY"]`). Fallback formulas never run
   automatically (ADR-0007).
-- If nothing matches, `MissingFixing{index, month, policy, as_of}`. If the value exists but was
-  published after `as_of`, `FixingNotYetPublished` (with the date it was published).
+- If nothing matches, the error is `MissingFixing{index, month, policy, as_of}`. If the value
+  exists but was published after `as_of`, the error is `FixingNotYetPublished`, with the date it
+  was published.
 
 ### 4.4 Conventions (`data/conventions/*.toml`)
 
@@ -188,9 +189,9 @@ missing_fixing = { value = "error", source = "project-policy", status = "VERIFIE
 ```
 
 The values above are **placeholders showing the schema**, not claims. The real values come from
-the source research in progress and land in `docs/CONVENTIONS.md` (§8).
+the source research in progress and go into `docs/CONVENTIONS.md` (§8).
 
-Old-style gilts don't fit the "daily interpolation" shape: they use a lagged monthly RPI
+Old-style gilts don't fit the "daily interpolation" shape. They use a lagged monthly RPI
 attached to coupon dates. They get `interpolation = "flat_monthly"` plus
 `index_reference = "coupon_date"` instead of `"settlement_date"`. The schema allows this without
 special-casing in C++.
@@ -207,8 +208,8 @@ base_date = "..."
 base_reference_index = { value = "...", base = "...", source = "aft-issue-terms-..." }
 ```
 
-The base reference index is stored **as published by the issuer** (contractual), and a test
-also recomputes it from the fixings and the convention to check the two agree.
+The base reference index is stored **as published by the issuer**, which is the contractual
+value. A test also recomputes it from the fixings and the convention to check that the two agree.
 
 ### 4.6 Official data sources (ingestion layer)
 
@@ -223,28 +224,29 @@ All endpoints were opened on 2026-11-30. "Key needed" means an API key, not a pa
 | `UKCPIH` | ONS | `L522` / `MM23` | CSV/JSON generator, no key | 1 | 2015=100 |
 | `JPCPI_XFF` | Statistics Bureau | e-Stat `0004052037`, `cdCat01=0161`, `cdArea=00000` | e-Stat API (appId needed) or free CSV `zmi2025aa.csv` | **1 official**, 3 "reference values" | base 2025 since Aug 2026, 2020-base published in parallel until Dec 2026 |
 
-**Vintage history is a real limit (ADR-0010).** These APIs serve current values only: for HICPxT,
-51 of 132 months checked differ from the first publication the linkers use (December 2025,
-2015=100: 128.89 first published, 128.91 now). The ingester therefore (1) derives first
-publications from issuer archives (the reference index for the 1st of a month is the fixing for
-m − lag), checked for exactness and written as revision 0 with the archive as source, (2) records
-differing current values as `revised` rows, and (3) snapshots on every run (a changed value becomes
-a new row, never an overwrite).
+**Vintage history is a real limit (ADR-0010).** These APIs serve current values only. For HICPxT,
+51 of 132 months checked differ from the first publication the linkers use. For example, December
+2025 in base 2015=100 was first published as 128.89 and is 128.91 now. The ingester therefore:
+
+1. derives first publications from issuer archives, checked for exactness and written as revision 0
+   with the archive as source. The reference index for the 1st of a month is the fixing for m − lag.
+2. records differing current values as `revised` rows.
+3. snapshots on every run. A changed value becomes a new row, never an overwrite.
 
 ### 4.7 Calendars
 
 - `data/calendars/business/<CAL>.csv`: `date,name,source_key`, one row per holiday, plus a
   header comment line `# coverage: YYYY-MM-DD..YYYY-MM-DD`. Weekends are a calendar attribute.
-  A query outside coverage raises `CalendarCoverageError`. Shipped in v1 (coverage as published by
-  each source): `TARGET2` (ECB T2 closing days, 2023–2040 from the published rules), `US_FED`
+  A query outside coverage raises `CalendarCoverageError`. Shipped in v1, with coverage as
+  published by each source: `TARGET2` (ECB T2 closing days, 2023–2040 from the published rules), `US_FED`
   (Fed K.8, 2026–2030), `US_SIFMA` (ADR-0008, 2026 only) and `UK_EW` (gov.uk bank holidays,
   England and Wales, 2021–2029). No convention references a calendar yet.
 - `data/calendars/publication/<INDEX>.csv`: `index_id,ref_month,release,release_date,release_time,tz,status,source_key`
   with `release` ∈ `flash|provisional|final` and `status` ∈ `scheduled|published`.
-  Shipped: `HICPXT_EA` (Eurostat release calendar, final releases only: the flash does not cover
-  this index), `FRCPI_XT` (three months only: the full INSEE agenda is served through an internal
-  API), `UKRPI` and `UKCPIH` (ONS iCal, scheduled releases), `JPCPI_XFF` (Statistics Bureau). None
-  for `USCPI_U_NSA` (bls.gov refuses automated clients). A `flash` row is refused for an index
+  Shipped: `HICPXT_EA` (Eurostat release calendar, final releases only, because the flash does not
+  cover this index), `FRCPI_XT` (three months only, because the full INSEE agenda is served through
+  an internal API), `UKRPI` and `UKCPIH` (ONS iCal, scheduled releases), `JPCPI_XFF` (Statistics
+  Bureau). There is none for `USCPI_U_NSA`, because bls.gov refuses automated clients. A `flash` row is refused for an index
   whose `in_flash` is not true.
 - Files are generated by Python scripts from the official sources (`python -m iice.calendars`),
   then reviewed and committed.
@@ -254,8 +256,9 @@ a new row, never an overwrite).
 
 ### 5.1 Reference index for a settlement date (daily-linear family)
 
-One formula covers every daily-interpolated family found so far, through an **anchor day** `a`
-(1 for TIPS and new-style gilts; 10 for JGBi; per convention, sourced):
+One formula covers every daily-interpolated family found so far, through an **anchor day** `a`.
+The anchor day is 1 for TIPS and new-style gilts and 10 for JGBi. It is set per convention, with a
+source. The formula is:
 
 ```
 anchor(m)     = date (year(m), month(m), a)
@@ -266,12 +269,13 @@ For a date D, find consecutive anchors A_k <= D < A_{k+1}:
   Ref    = apply(RefRaw, convention.ref_index_rounding) # rounding chain, §5.3
 ```
 
-With `a = 1` this reduces to `(t-1)/D` with `D` = days in the month (31 CFR 356 App. B; DMO
-formulae, Annex B). With `a = 10` it reproduces the MoF JGBi rules, including the `n < 10` case
+With `a = 1` this reduces to `(t-1)/D`, where `D` is the number of days in the month (31 CFR 356
+App. B; DMO formulae, Annex B). With `a = 10` it reproduces the MoF JGBi rules, including the `n < 10` case
 that interpolates from the 10th of the previous month. The reconstructed formulas match the
-issuers' worked examples (TIPS 154.63333, DMO 173.77419), which become unit tests.
+issuers' worked examples, TIPS 154.63333 and DMO 173.77419, which become unit tests.
 
-`flat_monthly` (old-style gilts, and swaps where sourced): `Ref = apply(fixing(month(D) - L), rule)`.
+`flat_monthly` applies to old-style gilts, and to swaps where sourced. It computes
+`Ref = apply(fixing(month(D) - L), rule)`.
 
 ### 5.2 Index ratio
 
@@ -280,30 +284,30 @@ RatioRaw = Ref(settlement) / BaseRef               # exact Rational
 Ratio    = round(RatioRaw, convention.index_ratio_rounding)
 ```
 
-Some issuers round `Ref` before dividing, others divide unrounded values; the convention says
-which (`ratio_inputs = rounded_ref | raw_ref`, sourced).
+Some issuers round `Ref` before dividing, and others divide unrounded values. The convention says
+which, in the sourced field `ratio_inputs = rounded_ref | raw_ref`.
 
 ### 5.3 Rounding
 
-A convention's rounding is a **chain** of steps, not a single rule: TIPS truncate to 6 decimals
-and then round to 5 (both Ref CPI and index ratio, 31 CFR 356 App. B), gilts round half-up to 5
-directly, JGBi round the Ref Index to 3 and the coefficient to 5. `apply(Rational, [RoundingRule])
--> Decimal` is the only function that loses precision; each step writes a trace entry
-`{quantity, input, rule, result}`. "Nearest" is defined per source (the DMO defines it as
-half-up); the mode names in the data are explicit (`HalfUp`, `HalfEven`, `Truncate`, …), never
+A convention's rounding is a **chain** of steps, not a single rule. TIPS truncate to 6 decimals
+and then round to 5, for both Ref CPI and index ratio (31 CFR 356 App. B). Gilts round half-up to 5
+directly. JGBi round the Ref Index to 3 and the coefficient to 5. `apply(Rational, [RoundingRule])
+-> Decimal` is the only function that loses precision. Each step writes a trace entry
+`{quantity, input, rule, result}`. "Nearest" is defined per source, and the DMO defines it as
+half-up. The mode names in the data are explicit (`HalfUp`, `HalfEven`, `Truncate`, …), never
 "nearest".
 
 ### 5.4 Deflation floor
 
 `redemption_ratio(instrument) = max(Ratio(maturity), 1)` if `deflation_floor =
-principal_at_maturity`; otherwise the plain ratio. Coupon floors, where an issuer has them, are a
+principal_at_maturity`. Otherwise it is the plain ratio. Coupon floors, where an issuer has them, are a
 separate convention value.
 
 ### 5.5 ZC swap fixings (dropped from v1, ADR-0014)
 
 `fixing_for_swap(index, convention, date)` applies a convention of kind `swap` (lag, interpolated
-vs flat, rounding) to return the index level used for a ZC swap with that start or end date. It
-doesn't compute any rate or price. The function is kept, but v1 ships no swap convention: their
+or flat, rounding) to return the index level used for a ZC swap with that start or end date. It
+doesn't compute any rate or price. The function is kept, but v1 ships no swap convention. Swap
 lag and interpolation are defined only in the paywalled 2008 ISDA Inflation Derivatives
 Definitions.
 
@@ -340,8 +344,8 @@ public:
 }  // namespace iice
 ```
 
-Errors are values (`Expected<T, Error>`, a small in-house type until C++23 `std::expected`), not
-exceptions: this maps one-to-one onto C error codes later. `Error` has a `code` enum
+Errors are values, not exceptions. The value type is `Expected<T, Error>`, a small in-house type
+until C++23 `std::expected`. This maps one-to-one onto C error codes later. `Error` has a `code` enum
 (`MissingFixing`, `FixingNotYetPublished`, `UnverifiedConvention`, `RebasingRuleMissing`,
 `CalendarCoverageError`, `UnknownInstrument`, `Overflow`, `DataFormat`, …) and a structured payload.
 ADR-0003.
@@ -374,7 +378,7 @@ CLI: `iice explain FR00XXXXXXXX 2026-03-15`, `iice verify-golden aft`, `iice fet
 
 ## 7. Trace mode
 
-A `Trace` is an ordered list of steps; each step has a kind and data:
+A `Trace` is an ordered list of steps. Each step has a kind and data:
 
 | Step | Content |
 |---|---|
@@ -397,13 +401,13 @@ reference_index(FR00XXXXXXXX, 2026-03-15)  convention OAT_EI
   round   5 dp HalfUp -> …                                           [aft-…, p.x]
 ```
 
-(Numbers above are illustrative, not data.)
+The numbers above are illustrative, not data.
 
 ## 8. Conventions table (skeleton)
 
-The full table lives in `docs/CONVENTIONS.md`, filled from the source research. Columns:
+The full table is in `docs/CONVENTIONS.md`, filled from the source research. It has these columns:
 `Family | Field | Value | Source (doc, section/page, URL) | Verbatim extract | Status`.
-Families: OATi, OAT€i, BTP€i, DBR€i/OBL€i, SPGB€i, US TIPS, UK IL gilts (3m lag), UK IL gilts (8m
+The families are OATi, OAT€i, BTP€i, DBR€i/OBL€i, SPGB€i, US TIPS, UK IL gilts (3m lag), UK IL gilts (8m
 lag), JGBi. Swap conventions (EUR HICPxT, FRCPI, US CPI, UK RPI) are dropped from v1 (ADR-0014).
 Fields per family are those in §4.4.
 
@@ -411,9 +415,9 @@ Fields per family are those in §4.4.
 
 - Public value types are trivially copyable: `Decimal` is `{int64, int8}`, `Date` maps to
   `{int32 y, uint8 m, uint8 d}`, ids are interned to integer handles at the boundary.
-- No exceptions cross the API (errors are values, §6.1).
+- No exceptions cross the API, because errors are values (§6.1).
 - `Engine` is the only stateful object, so it becomes an opaque handle (`iice_engine*`).
-- Traces have a stable JSON serialization: the C ABI can return a JSON string, no struct tree.
+- Traces have a stable JSON serialization. The C ABI can return a JSON string rather than a struct tree.
 
 ## 10. Test plan
 
@@ -426,20 +430,20 @@ Fields per family are those in §4.4.
    (prospectus or issuer formula sheets) where they exist.
 3. *Golden tests*: for each issuer, every row in `data/golden/<issuer>/*.csv` must match exactly,
    as strings, at the published precision. A failing row reports instrument, date, expected,
-   got, and the trace. Target: 100 % of rows; any accepted exception is listed in the fixture's
-   manifest with a reason (for example an issuer typo).
+   got, and the trace. The target is 100 % of rows. Any accepted exception is listed in the
+   fixture's manifest with a reason, for example an issuer typo.
 4. *Python (pytest)*: binding parity with C++ on the same cases, `Decimal` types, exception
-   mapping, ingestion parsers tested against stored sample responses (no network in CI).
+   mapping, ingestion parsers tested against stored sample responses, with no network in CI.
 5. *Data integrity*: schema checks for every data file; every `source` key exists in
    `sources.toml`; `CONVENTIONS.md` matches `data/conventions`; no fixing value reformatted;
    no instrument references an unknown convention.
 
-**Explicit edge cases** (each one a named test)
+**Explicit edge cases.** Each one is a named test.
 
 - settlement on the 1st of a month (weight 0: `Ref = I0` exactly);
 - last day of 28/29/30/31-day months; 31st when the next month has 30 days;
 - 29 February of a leap year, and 28 February in a leap and a non-leap year;
-- month boundary across a year end (December → January fixings);
+- month boundary across a year end (December to January fixings);
 - revised fixing: instrument with `FirstPublication` keeps the first value, `LatestAsOf` picks the revision;
 - flash value present and final absent: error unless the policy names flash;
 - index rebasing between base date and settlement date;
@@ -449,7 +453,7 @@ Fields per family are those in §4.4.
 - calendar query outside coverage;
 - unverified convention without `allow_unverified`: error.
 
-**Golden sources.** Automated downloads were tested on 2026-11-30; the blocked ones need a
+**Golden sources.** Automated downloads were tested on 2026-11-30. The blocked ones need a
 manual download (list in §13).
 
 | Issuer | File | Auto download | Content |
@@ -469,23 +473,24 @@ rebased Basisindex 77.39993, DMO 0⅛% 2031 prospectus index ratio 1.41153.
 
 Each golden file has a manifest row: `issuer, file, url, retrieved_on, sha256, licence`.
 
-**CI**: GitHub Actions matrix ubuntu-latest / macos-latest / windows-latest, CMake + GoogleTest,
-then `pip install .` + pytest on the supported Python versions. A separate scheduled workflow
-with network access re-downloads official files and flags drift (it never runs on PRs).
+**CI.** A GitHub Actions matrix runs ubuntu-latest / macos-latest / windows-latest with CMake and
+GoogleTest, then `pip install .` and pytest on the supported Python versions. A separate scheduled
+workflow with network access re-downloads official files and flags drift. It never runs on PRs.
 
 ## 11. Delivery plan
 
-1. **Vertical slice**: `HICPXT_EA` + DBR€i/OBL€i + golden tests against the Finanzagentur archives, end to end
-   (C++ core, data files, pybind11, `pip install .`, pytest, CI on three OSes).
-2. Then family by family, each merged only with its golden tests passing: OAT€i → BTP€i → SPGB€i →
-   OATi (FRCPI) → TIPS → UK gilts 3m → UK gilts 8m → JGBi. Swap fixing conventions are dropped (ADR-0014).
-3. Small commits, ADRs in `docs/DECISIONS.md` for every non-obvious choice.
+1. **Vertical slice.** `HICPXT_EA`, DBR€i/OBL€i and golden tests against the Finanzagentur archives,
+   end to end: C++ core, data files, pybind11, `pip install .`, pytest, CI on three OSes.
+2. Then family by family, each merged only with its golden tests passing, in this order: OAT€i,
+   BTP€i, SPGB€i, OATi (FRCPI), TIPS, UK gilts 3m, UK gilts 8m, JGBi. Swap fixing conventions are
+   dropped (ADR-0014).
+3. Commits stay small, and every non-obvious choice gets an ADR in `docs/DECISIONS.md`.
 
 ## 12. Dependencies
 
 CMake ≥ 3.24 (FetchContent), GoogleTest, pybind11, scikit-build-core, toml++ (header-only, MIT)
-for the data loaders. No Boost, no Arrow in the core. Parquet support only on the Python side,
-optional. ADR-0004.
+for the data loaders. The core uses no Boost and no Arrow. Parquet support exists only on the
+Python side, and it is optional. ADR-0004.
 
 ## 13. Review decisions (2026-11-30)
 
@@ -504,14 +509,14 @@ optional. ADR-0004.
 
 ## 14. Manual downloads needed (sites that block automated clients)
 
-1. ~~AFT OAT€i and OATi coefficients~~: done on 2026-12-01 from a regular browser (the pages showed
-   no challenge), with the OATi rebasing notice of 18 February 2026. The AFT notice of the 2016
-   rebasing (base 1998 to 2015) is no longer online.
+1. ~~AFT OAT€i and OATi coefficients~~: done on 2026-12-01 from a regular browser, with the OATi
+   rebasing notice of 18 February 2026. The pages showed no challenge. The AFT notice of the 2016
+   rebasing, from base 1998 to 2015, is no longer online.
 2. ~~Légifrance~~: the OAT€i 2038 and OATi 2039 decrees were read in their authenticated JO PDFs
    (`/download/file/<id>/JOE_TEXTE`).
-3. ~~UK DMO D10C and D4O~~: saved by hand on 2026-12-01 (D10C for all 37 three-month-lag gilts
-   since 2005; D4O for January 2026 only), with the three DMO PDFs. Still missing: a DMO list with the
-   ISINs of the two 8-month-lag gilts (4⅛% IL 2030, 2% IL 2035).
+3. ~~UK DMO D10C and D4O~~: saved by hand on 2026-12-01, with the three DMO PDFs. D10C covers all
+   37 three-month-lag gilts since 2005, and D4O covers January 2026 only. A DMO list with the ISINs
+   of the two 8-month-lag gilts (4⅛% IL 2030, 2% IL 2035) is still missing.
 4. ~~TreasuryDirect index page~~: not needed. The TIPS golden data come from the Fiscal Data API,
    and the monthly PDFs under /instit/annceresult/tipscpi/<YYYY>/ download without a challenge.
 5. BLS: https://www.bls.gov/cpi/questions-and-answers.htm (NSA revision policy) and
@@ -521,6 +526,6 @@ optional. ADR-0004.
 6. ~~Tesoro Público~~: found on 2026-12-01 at
    https://www.tesoro.es/deuda-publica/valores-del-tesoro/emisiones-indexadas (served to plain clients).
 7. INSEE release agenda for the CPI (https://www.insee.fr/fr/information/1405540): the full agenda is
-   loaded through an internal API; a saved copy would complete the `FRCPI_XT` publication calendar.
-8. JSDA reference statistics (market.jsda.or.jp) answered HTTP 429; JGBi are identified by MoF issue
+   loaded through an internal API. A saved copy would complete the `FRCPI_XT` publication calendar.
+8. JSDA reference statistics (market.jsda.or.jp) answered HTTP 429. JGBi are identified by MoF issue
    number instead (ADR-0016).
