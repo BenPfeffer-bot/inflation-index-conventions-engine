@@ -155,10 +155,15 @@ def _fetch(url: str, timeout: float) -> bytes:
 
 
 def _curl(url: str, timeout: float) -> bytes:
-    proc = subprocess.run(
-        ["curl", "-sS", "--fail", "-A", USER_AGENT, "--max-time", str(int(timeout)), url],
-        check=True, capture_output=True,
-    )
+    # The URL goes through a config on stdin, not argv, so a BLS key never shows in a process list.
+    quoted = url.replace("\\", "\\\\").replace('"', '\\"')
+    try:
+        proc = subprocess.run(
+            ["curl", "-sS", "--fail", "-A", USER_AGENT, "--max-time", str(int(timeout)), "-K", "-"],
+            input=f'url = "{quoted}"\n'.encode(), check=True, capture_output=True,
+        )
+    except subprocess.CalledProcessError as e:
+        raise OSError(f"{redact(url)}: curl exit {e.returncode}") from None
     return proc.stdout
 
 

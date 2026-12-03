@@ -230,3 +230,21 @@ def test_download_does_not_retry_a_client_error(tmp_path, monkeypatch):
     with pytest.raises(urllib.error.HTTPError):
         common.download("https://x.test/f", tmp_path / "f", lambda p: [1])
     assert calls == [1]
+
+
+def test_curl_fallback_keeps_the_url_out_of_argv_and_errors(monkeypatch):
+    import subprocess
+    from iice.ingest import common
+
+    seen = {}
+
+    def fake_run(cmd, input, check, capture_output):
+        seen["cmd"], seen["input"] = cmd, input
+        raise subprocess.CalledProcessError(22, cmd)
+
+    monkeypatch.setattr(common.subprocess, "run", fake_run)
+    with pytest.raises(OSError) as e:
+        common._curl("https://x.test/f?registrationkey=SECRET", 5)
+    assert not any("SECRET" in part for part in seen["cmd"])
+    assert b'url = "https://x.test/f?registrationkey=SECRET"' in seen["input"]
+    assert "SECRET" not in str(e.value) and e.value.__cause__ is None
