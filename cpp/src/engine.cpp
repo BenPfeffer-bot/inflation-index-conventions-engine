@@ -50,6 +50,18 @@ Expected<void> check_verified(const Convention& c, const std::vector<std::string
 
 Trace* trace_ptr(std::optional<Trace>& t) { return t ? &*t : nullptr; }
 
+// An instrument has no reference index or index ratio before it accrues or after it matures.
+Expected<void> check_life(const Instrument& ins, const Date& date) {
+    if (ins.dated_date <= date && date <= ins.maturity_date) return {};
+    return make_error(Error(ErrorCode::OutsideInstrumentLife,
+                            date.to_string() + " is outside the life of " + ins.id.str() + " (" +
+                                ins.dated_date.to_string() + " to " + ins.maturity_date.to_string() + ")")
+                          .with("instrument", ins.id.str())
+                          .with("date", date.to_string())
+                          .with("dated_date", ins.dated_date.to_string())
+                          .with("maturity_date", ins.maturity_date.to_string()));
+}
+
 }  // namespace
 
 std::vector<std::string> fields_used_by_reference_index(const Convention& c) {
@@ -242,6 +254,7 @@ Expected<Computed<IndexValue>> Engine::reference_index(const InstrumentId& id, c
     if (!ins) {
         return make_error(Error(ErrorCode::UnknownInstrument, "unknown instrument " + id.str()).with("instrument", id.str()));
     }
+    IICE_TRY_VOID(check_life(*ins, date));
     IICE_TRY(const Convention* c, convention_of(*ins));
     std::optional<Trace> trace;
     if (opts.with_trace) {
@@ -364,6 +377,7 @@ Expected<Computed<IndexRatio>> Engine::index_ratio(const InstrumentId& id, const
     if (!ins) {
         return make_error(Error(ErrorCode::UnknownInstrument, "unknown instrument " + id.str()).with("instrument", id.str()));
     }
+    IICE_TRY_VOID(check_life(*ins, settlement));
     IICE_TRY(const Convention* c, convention_of(*ins));
     std::optional<Trace> trace;
     if (opts.with_trace) {

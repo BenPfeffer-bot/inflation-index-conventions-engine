@@ -112,6 +112,7 @@ def test_exception_hierarchy() -> None:
         "RebasingRuleMissing",
         "CalendarCoverageError",
         "UnknownInstrument",
+        "OutsideInstrumentLife",
         "DataFormat",
         "IoError",
         "Overflow",
@@ -127,6 +128,16 @@ def test_unknown_instrument_payload(mini: iice.Engine) -> None:
     assert e.value.code == "UnknownInstrument"
     assert e.value.instrument == "XX0000000000"
     assert e.value.payload == {"instrument": "XX0000000000"}
+
+
+def test_date_outside_instrument_life(shipped: iice.Engine) -> None:
+    # US91282CDC29 (TIPS 2026) accrues from 2021-10-15.
+    with pytest.raises(iice.OutsideInstrumentLife) as e:
+        shipped.index_ratio("US91282CDC29", dt.date(2000, 1, 3))
+    assert e.value.instrument == "US91282CDC29"
+    assert e.value.dated_date == "2021-10-15"
+    with pytest.raises(iice.OutsideInstrumentLife):
+        shipped.reference_index("US91282CDC29", dt.date(2000, 1, 3))
 
 
 def test_missing_fixing_names_the_month(mini: iice.Engine) -> None:

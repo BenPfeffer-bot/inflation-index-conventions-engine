@@ -30,7 +30,7 @@ const ErrorCode kAllCodes[] = {
     ErrorCode::CalendarCoverageError, ErrorCode::UnknownInstrument,  ErrorCode::UnknownIndex,
     ErrorCode::UnknownConvention,   ErrorCode::UnknownCalendar,      ErrorCode::Overflow,
     ErrorCode::DivisionByZero,      ErrorCode::DataFormat,           ErrorCode::InvalidArgument,
-    ErrorCode::IoError,
+    ErrorCode::IoError,             ErrorCode::OutsideInstrumentLife,
 };
 
 // Exception classes live for the whole process (module objects are never unloaded).

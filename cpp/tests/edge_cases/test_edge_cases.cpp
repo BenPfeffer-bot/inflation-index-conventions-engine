@@ -395,6 +395,23 @@ TEST(EdgeCases, UnknownInstrument) {
     EXPECT_EQ(r.error().get("instrument"), "XX0000000000");
 }
 
+// TEST_BOND lives from 1990-01-01 to 2024-04-30; both ends are inside.
+TEST(EdgeCases, DateOutsideInstrumentLife) {
+    const Engine eng = series_engine();
+    const InstrumentId id("TEST_BOND");
+    EXPECT_TRUE(eng.reference_index(id, D("2024-04-30")).has_value());
+    for (const char* d : {"1989-12-31", "2024-05-01"}) {
+        auto ref = eng.reference_index(id, D(d));
+        ASSERT_FALSE(ref.has_value()) << d;
+        EXPECT_EQ(ref.error().code, ErrorCode::OutsideInstrumentLife) << d;
+        EXPECT_EQ(ref.error().get("date"), d);
+        EXPECT_EQ(ref.error().get("maturity_date"), "2024-04-30");
+        auto ratio = eng.index_ratio(id, D(d));
+        ASSERT_FALSE(ratio.has_value()) << d;
+        EXPECT_EQ(ratio.error().code, ErrorCode::OutsideInstrumentLife) << d;
+    }
+}
+
 TEST(EdgeCases, TraceExplainAndJson) {
     const Engine eng = series_engine();
     auto r = eng.index_ratio(InstrumentId("TEST_BOND"), D("2024-02-29"), traced());

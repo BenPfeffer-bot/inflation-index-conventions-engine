@@ -15,6 +15,7 @@ enum class ErrorCode {
     RebasingRuleMissing,
     CalendarCoverageError,
     UnknownInstrument,
+    OutsideInstrumentLife,
     UnknownIndex,
     UnknownConvention,
     UnknownCalendar,
