@@ -19,8 +19,8 @@ sources and limits, and `docs/DECISIONS.md` records the decisions.
 
 The package ships definitions only. These are the indices, conventions, instruments, calendars and
 sources. `iice fetch all` downloads the fixings and golden files from the official sources into a
-user data directory. That directory is `IICE_DATA_DIR` if set, and a directory per operating system
-otherwise. The AFT and DMO golden files are frozen snapshots of 2026-12-01 kept in this repository,
+user data directory. That directory is `IICE_DATA_DIR` if set; otherwise the `data/` of the source
+checkout in an editable install; otherwise a per-user directory for the operating system. The AFT and DMO golden files are frozen snapshots of 2026-12-01 kept in this repository,
 because those sites refuse automated clients.
 
 ```
