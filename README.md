@@ -24,7 +24,7 @@ otherwise. The AFT and DMO golden files are frozen snapshots of 2026-12-01 kept 
 because those sites refuse automated clients.
 
 ```
-pip install ".[ingest]"
+pip install .
 iice fetch all                                # download fixings and golden files
 iice explain DE0001030559 2026-03-15          # value and audit trace
 iice verify-golden                            # replay every golden row

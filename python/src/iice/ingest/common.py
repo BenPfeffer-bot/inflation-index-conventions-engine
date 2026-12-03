@@ -16,9 +16,11 @@ import datetime as dt
 import hashlib
 import io
 import os
+import re
 import shutil
 import ssl
 import subprocess
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, fields
@@ -82,18 +84,7 @@ def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_
     rewrite it) and its bytes are returned. A stored file that no longer parses is replaced. HTTP
     errors and any status other than 200 raise before anything is written.
     """
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:  # noqa: S310
-            if resp.status != 200:
-                raise RuntimeError(f"HTTP {resp.status} for {url}")
-            data = resp.read()
-    except urllib.error.URLError as e:
-        # Some hosts send an incomplete certificate chain that OpenSSL cannot complete, while the
-        # system curl (macOS keychain / AIA fetching) can. Certificate checks stay on in both paths.
-        if not isinstance(e.reason, ssl.SSLCertVerificationError) or shutil.which("curl") is None:
-            raise
-        data = _curl(url, timeout)
+    data = _fetch(url, timeout)
     tmp = dest.parent / ".part" / dest.name
     tmp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_bytes(data)
@@ -118,13 +109,49 @@ def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_
         os.replace(tmp, dest)
     except ValueError as e:
         tmp.unlink(missing_ok=True)
-        raise ValueError(f"{url}: rejected, {dest} kept: {e}") from e
+        raise ValueError(f"{redact(url)}: rejected, {dest} kept: {e}") from e
     finally:
         try:
             tmp.parent.rmdir()
         except OSError:  # not empty: another file of the directory is in flight
             pass
     return data
+
+
+RETRY_DELAYS_S = (2.0, 10.0)
+
+
+def redact(url: str) -> str:
+    """`url` with the value of any `registrationkey` parameter hidden, for messages and logs."""
+    return re.sub(r"(registrationkey=)[^&]*", r"\1***", url)
+
+
+def _transient(e: Exception) -> bool:
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code == 429 or e.code >= 500
+    return isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError))
+
+
+def _fetch(url: str, timeout: float) -> bytes:
+    """GET `url`, retrying a timeout, a connection error, HTTP 429 or 5xx twice before giving up."""
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    for delay in (*RETRY_DELAYS_S, None):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:  # noqa: S310
+                if resp.status != 200:
+                    raise RuntimeError(f"HTTP {resp.status} for {redact(url)}")
+                return resp.read()
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            # Some hosts send an incomplete certificate chain that OpenSSL cannot complete, while the
+            # system curl (macOS keychain / AIA fetching) can. Certificate checks stay on in both paths.
+            if isinstance(getattr(e, "reason", None), ssl.SSLCertVerificationError) and shutil.which("curl"):
+                return _curl(url, timeout)
+            if delay is None or not _transient(e):
+                if isinstance(e, urllib.error.HTTPError):
+                    raise
+                raise OSError(f"{redact(url)}: {e}") from e
+        time.sleep(delay)
+    raise AssertionError("unreachable")
 
 
 def _curl(url: str, timeout: float) -> bytes:

@@ -59,6 +59,13 @@ PUBLISHER = "BLS"
 BLS_SOURCE = "bls-cpi-u-api"
 ATTEST_SOURCE = "fiscaldata-tips-detail"
 BLS_API = "https://api.bls.gov/publicAPI/v2/timeseries/data/{sid}?startyear={a}&endyear={b}"
+
+
+def _bls_url(a: int, b: int) -> str:
+    # A free BLS registration key raises the daily quota (shared per IP without a key, e.g. on CI).
+    url = BLS_API.format(sid=SERIES_ID, a=a, b=b)
+    key = os.environ.get("BLS_API_KEY", "").strip()
+    return f"{url}&registrationkey={key}" if key else url
 FISCAL_API = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/tips_cpi_data_detail"
 FIRST_YEAR = 1913
 YEARS_PER_REQUEST = 10
@@ -148,7 +155,7 @@ def fetch_bls(raw_dir: Path, last_year: int | None = None) -> BlsSeries:
                 os.replace(old, dest)
             elif old != dest:
                 old.unlink()
-        download(BLS_API.format(sid=SERIES_ID, a=a, b=b), dest, _chunk_months)  # a refusal stops here
+        download(_bls_url(a, b), dest, _chunk_months)  # a refusal stops here
     return load_bls(raw_dir)
 
 

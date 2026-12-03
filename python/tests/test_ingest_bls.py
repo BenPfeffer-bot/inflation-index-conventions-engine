@@ -178,3 +178,12 @@ def test_fetch_in_a_new_year_replaces_the_superseded_last_chunk(tmp_path, monkey
     assert bls.raw_filename(2023, 2027) in names and bls.raw_filename(2023, 2026) not in names
     assert len(names) == len(bls.chunks(bls.FIRST_YEAR, 2027))
     assert s.values["2026-10"] == "337.511"
+
+
+def test_bls_url_uses_the_optional_registration_key(monkeypatch):
+    from iice.ingest import bls
+
+    monkeypatch.delenv("BLS_API_KEY", raising=False)
+    assert "registrationkey" not in bls._bls_url(2023, 2026)
+    monkeypatch.setenv("BLS_API_KEY", "k123")
+    assert bls._bls_url(2023, 2026).endswith("&registrationkey=k123")

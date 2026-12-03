@@ -11,14 +11,13 @@ the data, such as the latest published month. The examples show `...` in their p
 
 ## 1. Install iice and download the data
 
-Install the package with the `ingest` extra. The extra adds the Excel and PDF readers that
-`iice fetch` needs.
+Install the package.
 
 ```console network-only
-$ pip install "iice[ingest]"
+$ pip install iice
 ```
 
-From a source checkout, run `pip install ".[ingest]"` instead.
+From a source checkout, run `pip install .` instead.
 
 Check the installed version.
 

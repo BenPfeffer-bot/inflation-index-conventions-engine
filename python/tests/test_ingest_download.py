@@ -174,3 +174,59 @@ def test_treasury_keeps_stored_pages_when_the_new_set_is_shorter(tmp_path, serve
     assert treasury.fetch_dataset(ds, raw) == (5, 5, [])
     assert [p.name for p in treasury.page_files(raw, ds)] == ["page-0001.json"]
     assert sorted(p.name for p in raw.iterdir()) == [ds]
+
+
+def test_download_retries_transient_errors(tmp_path, monkeypatch):
+    import urllib.error
+    from iice.ingest import common
+
+    calls = []
+
+    class Resp:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b"a\n1\n"
+
+    def fake(req, timeout, context):
+        calls.append(req.full_url)
+        if len(calls) < 3:
+            raise urllib.error.URLError(TimeoutError("timed out"))
+        return Resp()
+
+    monkeypatch.setattr(common.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(common, "RETRY_DELAYS_S", (0, 0))
+    dest = tmp_path / "f.csv"
+    common.download("https://x.test/f.csv", dest, lambda p: p.read_text().split()[1:])
+    assert len(calls) == 3 and dest.read_bytes() == b"a\n1\n"
+
+
+def test_download_gives_up_and_hides_the_bls_key(tmp_path, monkeypatch):
+    import urllib.error
+    from iice.ingest import common
+
+    def fake(req, timeout, context):
+        raise urllib.error.URLError(TimeoutError("timed out"))
+
+    monkeypatch.setattr(common.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(common, "RETRY_DELAYS_S", (0, 0))
+    with pytest.raises(OSError) as e:
+        common.download("https://x.test/f?registrationkey=SECRET&a=1", tmp_path / "f", lambda p: [1])
+    assert "SECRET" not in str(e.value) and "registrationkey=***" in str(e.value)
+
+
+def test_download_does_not_retry_a_client_error(tmp_path, monkeypatch):
+    import urllib.error
+    from iice.ingest import common
+
+    calls = []
+
+    def fake(req, timeout, context):
+        calls.append(1)
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+
+    monkeypatch.setattr(common.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(common, "RETRY_DELAYS_S", (0, 0))
+    with pytest.raises(urllib.error.HTTPError):
+        common.download("https://x.test/f", tmp_path / "f", lambda p: [1])
+    assert calls == [1]

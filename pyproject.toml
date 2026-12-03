@@ -10,7 +10,7 @@ readme = "README.md"
 license = { file = "LICENSE" }
 authors = [{ name = "Ben Pfeffer" }]
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["openpyxl>=3.1", "xlrd>=2", "tomli>=2; python_version < '3.11'"]
 keywords = ["inflation", "inflation-linked bonds", "index ratio", "reference CPI", "linkers"]
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -40,7 +40,7 @@ iice = "iice.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
-ingest = ["openpyxl>=3.1", "xlrd>=2", "pypdf>=4", "tomli>=2; python_version < '3.11'"]
+ingest = ["pypdf>=4"]
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"
