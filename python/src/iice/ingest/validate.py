@@ -14,8 +14,12 @@ Checks:
     matching neither variant is an error. For a positive quotient the two variants always coincide
     (both round up iff the remainder below the 5th decimal is >= 0.000005); both are printed so
     the report states it per ISIN;
-  - fixings/*.csv: header, months, vintages, value strings, no duplicate (month, base, publisher, revision);
-  - golden/*/*.csv: header, quantity, expected strings; manifest.csv header;
+  - fixings/*.csv: header, index_id = file name, months, vintages, value strings > 0 with no more
+    decimals than the index's published_decimals, no duplicate (month, base, publisher, revision),
+    revisions contiguous from 0 per (month, base, publisher), no `revised` row at revision 0;
+  - golden/*/*.csv: header, quantity, expected strings, one value per (instrument, date, quantity,
+    base) across all files, no row repeated by the same source; manifest.csv header;
+  - no retrieved_on (sources, fixings, manifests) after today;
   - calendars/business/*.csv: `# coverage:` header, columns, one row per date, sorted, inside the
     coverage; calendars/publication/*.csv: `# coverage:` in reference months, columns, release and
     status vocabularies, the index exists, no duplicate (month, release), no gap in the coverage,
@@ -54,7 +58,7 @@ ROUNDING_FIELDS = {"ref_index_rounding", "index_ratio_rounding"}
 VOCAB = {
     "interpolation": {"daily_linear", "flat_monthly"},
     "interpolation_daycount": {"actual_days_between_anchors"},
-    "fixing_policy": {"FirstPublication", "LatestAsOf", "Final"},
+    "fixing_policy": {"FirstPublication", "Final"},
     "ratio_inputs": {"rounded_ref", "raw_ref"},
     "deflation_floor": {"none", "principal_at_maturity"},
     "missing_fixing": {"error"},
@@ -273,6 +277,7 @@ def check_calendars(data: Path, rep: Report, indices: dict[str, dict]) -> None:
 
 def validate(data: Path) -> Report:
     rep = Report()
+    today = dt.date.today().isoformat()
     sources: dict = {}
     source_files = ([data / "sources.toml"] if (data / "sources.toml").exists() else []) + sorted(
         (data / "sources").glob("*.toml")
@@ -288,6 +293,8 @@ def validate(data: Path) -> Report:
                 rep.err(f"sources.toml[{key}]", f"missing {f}")
         if isinstance(entry, dict) and not _is_date(entry.get("retrieved_on")):
             rep.err(f"sources.toml[{key}]", "retrieved_on is not an ISO date")
+        elif isinstance(entry, dict) and entry["retrieved_on"] > today:
+            rep.err(f"sources.toml[{key}]", f"retrieved_on {entry['retrieved_on']} is in the future")
 
     indices: dict[str, dict] = {}
     for p in sorted((data / "indices").glob("*.toml")):
@@ -324,7 +331,7 @@ def validate(data: Path) -> Report:
                     rep.err(p.name, f"{f} is not a decimal string")
         indices[p.stem] = d
 
-    conventions: dict[str, dict] = {}
+    conventions: dict[str, str | None] = {}  # convention id -> index id
     for p in sorted((data / "conventions").glob("*.toml")):
         d = _load(p, rep)
         if d is None:
@@ -379,14 +386,16 @@ def validate(data: Path) -> Report:
                 if dates != sorted(dates):
                     rep.err(where, "switches not in effective_from order")
                 switch_bases = [(x.get("from_base"), x.get("to_base")) for x in sw if isinstance(x, dict)]
-        if isinstance(d.get("index"), dict) and d["index"].get("value") not in indices:
-            rep.err(p.name, f"unknown index {d['index'].get('value')!r}")
-        else:
-            ib = {b.get("id") for b in indices[d["index"]["value"]].get("bases", [])}
+        # A missing or malformed [index] table is already reported above.
+        index_id = d["index"].get("value") if isinstance(d.get("index"), dict) else None
+        if index_id is not None and index_id not in indices:
+            rep.err(p.name, f"unknown index {index_id!r}")
+        elif index_id is not None:
+            ib = {b.get("id") for b in indices[index_id].get("bases", [])}
             for fb, tb in switch_bases:
                 if fb not in ib or tb not in ib:
                     rep.err(p.name, f"rebasing switch {fb!r}->{tb!r}: unknown base")
-        conventions[p.stem] = d
+        conventions[p.stem] = index_id
 
     for p in sorted((data / "instruments").glob("*.toml")):
         d = _load(p, rep)
@@ -398,11 +407,12 @@ def validate(data: Path) -> Report:
         ident = str(d.get("id"))
         if d.get("id") != p.stem or not (_ISIN.match(ident) or (_JGBI_ID.match(ident) and d.get("family") == "JGBI")):
             rep.err(p.name, "id must be the ISIN (or JGBI-NNN for the JGBI family, ADR-0016) and match the file name")
-        conv = conventions.get(str(d.get("family")))
-        if conv is None:
+        if d.get("family") not in conventions:
             rep.err(p.name, f"unknown family {d.get('family')!r}")
             continue
-        idx = indices.get(conv["index"]["value"], {})
+        if conventions[d["family"]] not in indices:
+            continue  # reported on the convention
+        idx = indices[conventions[d["family"]]]
         idx_bases = {b.get("id") for b in idx.get("bases", [])}
         seen = set()
         for b in d.get("base_reference_index", []):
@@ -439,8 +449,11 @@ def validate(data: Path) -> Report:
                 rep.err(p.name, f"header {r.fieldnames}")
                 continue
             keys = set()
+            revisions: dict[tuple[str, str, str, str], set[int]] = {}
             for i, row in enumerate(r, start=2):
                 where = f"{p.name}:{i}"
+                if row["index_id"] != p.stem:
+                    rep.err(where, f"index_id {row['index_id']!r} != file name")
                 if row["index_id"] not in indices:
                     rep.err(where, f"unknown index {row['index_id']}")
                 elif row["base"] not in {b.get("id") for b in indices[row["index_id"]].get("bases", [])}:
@@ -449,21 +462,40 @@ def validate(data: Path) -> Report:
                     rep.err(where, "bad ref_month")
                 if not _DEC.match(row["value"]):
                     rep.err(where, "value is not a decimal string")
+                elif Decimal(row["value"]) <= 0:
+                    rep.err(where, f"value {row['value']} is not positive")
+                else:
+                    # Fewer decimals is legitimate: older publications (BLS before 2007, INSEE) were less precise.
+                    places = len(row["value"].partition(".")[2])
+                    published = indices.get(row["index_id"], {}).get("published_decimals")
+                    if isinstance(published, int) and places > published:
+                        rep.err(where, f"value {row['value']} has {places} decimals, the index publishes {published}")
                 if row["vintage"] not in VINTAGES:
                     rep.err(where, f"bad vintage {row['vintage']}")
                 if not row["revision"].isdigit():
                     rep.err(where, "bad revision")
+                else:
+                    group = (row["index_id"], row["ref_month"], row["base"], row["publisher"])
+                    revisions.setdefault(group, set()).add(int(row["revision"]))
+                    if row["vintage"] == "revised" and row["revision"] == "0":
+                        rep.err(where, "vintage revised at revision 0")
                 if row["published_on"] and not _is_date(row["published_on"]):
                     rep.err(where, "bad published_on")
                 if not _is_date(row["retrieved_on"]):
                     rep.err(where, "bad retrieved_on")
+                elif row["retrieved_on"] > today:
+                    rep.err(where, f"retrieved_on {row['retrieved_on']} is in the future")
                 k = (row["index_id"], row["ref_month"], row["base"], row["publisher"], row["revision"])
                 if k in keys:
                     rep.err(where, f"duplicate {k}")
                 keys.add(k)
                 rep.use(row["source_key"], where)
+            for group, revs in revisions.items():
+                if revs != set(range(len(revs))):
+                    rep.err(p.name, f"revisions of {group} are {sorted(revs)}, not contiguous from 0")
 
     all_bases = {b.get("id") for i in indices.values() for b in i.get("bases", [])}
+    golden: dict[tuple[str, str, str, str], tuple[str, str, str]] = {}  # key -> (expected, source_key, where)
     for p in sorted((data / "golden").glob("*/*.csv")):
         with open(p, newline="", encoding="utf-8") as fh:
             r = csv.DictReader(fh)
@@ -475,6 +507,8 @@ def validate(data: Path) -> Report:
                 for row in r:
                     if not re.fullmatch(r"[0-9a-f]{64}", row["sha256"]) or not _is_date(row["retrieved_on"]):
                         rep.err(str(p), f"bad manifest row {row}")
+                    elif row["retrieved_on"] > today:
+                        rep.err(str(p), f"{row['file']}: retrieved_on {row['retrieved_on']} is in the future")
                 continue
             for i, row in enumerate(r, start=2):
                 where = f"{p.parent.name}/{p.name}:{i}"
@@ -482,6 +516,14 @@ def validate(data: Path) -> Report:
                     rep.err(where, f"bad quantity {row['quantity']}")
                 if not _DEC.match(row["expected"]):
                     rep.err(where, "expected is not a decimal string")
+                else:
+                    # The same value from two sources (a prospectus example and the daily table) is fine.
+                    gk = (row["instrument_id"], row["date"], row["quantity"], row["base"])
+                    prev = golden.setdefault(gk, (row["expected"], row["source_key"], where))
+                    if prev[2] != where and Decimal(prev[0]) != Decimal(row["expected"]):
+                        rep.err(where, f"{gk}: expected {row['expected']} conflicts with {prev[0]} at {prev[2]}")
+                    elif prev[2] != where and prev[1] == row["source_key"]:
+                        rep.err(where, f"{gk}: duplicates {prev[2]}")
                 if not _is_date(row["date"]):
                     rep.err(where, "bad date")
                 if row["base"] and row["base"] not in all_bases:
