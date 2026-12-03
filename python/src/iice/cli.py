@@ -12,8 +12,9 @@ data/ of the source checkout (editable install), else the per-user data
 directory that ``iice fetch`` fills.
 
 ``iice fetch`` copies the definitions shipped with the package (indices,
-conventions, instruments, calendars, sources) into that directory, then runs the
-sources of ``iice.ingest.registry``: every one in registry order, or the one named.
+conventions, instruments, sources; calendars only into a directory that has none)
+into that directory, then runs the sources of ``iice.ingest.registry``: every one
+in registry order, or the one named.
 
 Exit codes: 0 success, 1 error (typed engine error, golden mismatch, failed
 update, an index late for ``status``), 2 usage error (unknown issuer or source,
@@ -190,14 +191,16 @@ def _shipped_data() -> Path:
 def _copy_definitions(target: Path) -> None:
     """Overwrite the target's definitions with the shipped ones: the package is authoritative.
 
-    Raises ValueError, before writing anything, when a destination is a symbolic link or resolves
+    calendars/ is the exception: the calendars source fetches newer ones, so the shipped copy only
+    seeds a target that has none. Raises ValueError, before writing anything, when a destination is a symbolic link or resolves
     outside the target: a copy through it could land anywhere.
     """
     src = _shipped_data()
     root = target.resolve()
     if root == src.resolve():
         return
-    names = DEFINITIONS
+    has_calendars = (target / "calendars").is_dir() and any((target / "calendars").iterdir())
+    names = [n for n in DEFINITIONS if not (n == "calendars" and has_calendars)]
     shipped = [src / "sources.toml"]
     for name in names:
         shipped += [src / name, *(src / name).rglob("*")]

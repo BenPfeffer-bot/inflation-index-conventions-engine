@@ -275,6 +275,20 @@ def test_fetch_all_copies_the_shipped_definitions(sources, tmp_path: Path) -> No
     assert (data / "sources.toml").read_bytes() == (shipped / "sources.toml").read_bytes()
 
 
+def test_fetch_one_source_keeps_the_fetched_calendars(sources, tmp_path: Path) -> None:
+    """calendars/ is fetched too: the shipped copy only seeds a target without one."""
+    data = tmp_path / "d"
+    (data / "calendars").mkdir(parents=True)
+    (data / "calendars" / "TARGET2.toml").write_text("fetched = true\n")
+    (data / "indices").mkdir()
+    (data / "indices" / "HICPXT_EA.toml").write_text("stale = true\n")
+    assert cli.main(["fetch", "fixings", "--data", str(data)]) == 0
+    assert [p.name for p in (data / "calendars").iterdir()] == ["TARGET2.toml"]
+    assert (data / "calendars" / "TARGET2.toml").read_text() == "fetched = true\n"
+    shipped = cli._shipped_data()
+    assert (data / "indices" / "HICPXT_EA.toml").read_bytes() == (shipped / "indices" / "HICPXT_EA.toml").read_bytes()
+
+
 @pytest.mark.parametrize("link", ["sources.toml", "indices", "conventions"])
 def test_fetch_refuses_to_copy_through_a_symbolic_link(sources, tmp_path: Path, capsys, link: str) -> None:
     """A symlinked file or definition directory in the target would let the copy write anywhere."""
