@@ -379,10 +379,25 @@ def cmd_instruments(raw_dir: Path, out_dir: Path) -> int:
     return 0 if n == len(distinct) else 1
 
 
-def cmd_golden(raw_dir: Path, out_dir: Path) -> int:
+def unknown_instruments(tips: dict[str, Tips], instruments_dir: Path) -> list[str]:
+    """CUSIPs of the summary with no <instruments_dir>/<ISIN>.toml (a TIPS issued since the
+    instrument definitions were generated), sorted."""
+    return sorted(c for c, t in tips.items() if not (instruments_dir / f"{t.isin}.toml").is_file())
+
+
+def cmd_golden(raw_dir: Path, out_dir: Path, instruments_dir: Path | None = None) -> int:
+    """Write the golden files. With `instruments_dir`, the rows of a TIPS that has no instrument
+    definition there are left out (listed, not an error): the engine could not price them."""
     tips = summary_instruments(load_rows(raw_dir, SUMMARY))
+    unknown = unknown_instruments(tips, instruments_dir) if instruments_dir is not None else []
+    tips = {c: t for c, t in tips.items() if c not in unknown}
     detail = load_rows(raw_dir, DETAIL)
     g = golden_rows(detail, tips)
+    if not g.by_year:
+        print("no golden row left (no TIPS with an instrument definition); golden files kept")
+        return 1
+    if unknown:
+        print(f"TIPS without an instrument definition, rows left out: {', '.join(unknown)}")
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("*.csv"):
         old.unlink()
@@ -395,7 +410,7 @@ def cmd_golden(raw_dir: Path, out_dir: Path) -> int:
     excluded = sum(g.excluded_cusips.values())
     ok_ratio = g.ratio_rows + excluded == len(detail)
     print(f"detail rows={len(detail)} index_ratio rows={g.ratio_rows} excluded rows={excluded}"
-          f" (CUSIPs absent from the summary: {sorted(g.excluded_cusips) or 'none'})"
+          f" (CUSIPs absent from the summary or without a definition: {sorted(g.excluded_cusips) or 'none'})"
           f" ({'OK' if ok_ratio else 'MISMATCH'})")
     print(f"distinct dates={g.dates} ref_index rows={g.ref_rows} ({'OK' if g.dates == g.ref_rows else 'MISMATCH'})")
     print(f"files={len(g.by_year)} years {min(g.by_year)}..{max(g.by_year)}; total size {size} bytes"
@@ -415,7 +430,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_fetch(raw)
     if a.command == "instruments":
         return cmd_instruments(raw, Path(a.out or root / "data" / "instruments"))
-    return cmd_golden(raw, Path(a.out or root / "data" / "golden" / "treasury"))
+    return cmd_golden(raw, Path(a.out or root / "data" / "golden" / "treasury"), root / "data" / "instruments")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,15 @@
 """The registry of automatic sources (no network)."""
 
+import csv
+import shutil
+from pathlib import Path
+
 import pytest
 
 from iice.ingest import registry
+
+FIX = Path(__file__).parent / "fixtures"
+REPO = Path(__file__).resolve().parents[2]
 
 
 def test_every_automatic_source_and_only_those():
@@ -15,6 +22,22 @@ def test_eurostat_refuses_to_run_before_the_finanzagentur_archives(tmp_path):
     with pytest.raises(FileNotFoundError, match="run finanzagentur first"):
         registry.SOURCES["eurostat"](tmp_path)
     assert not (tmp_path / "raw").exists()
+
+
+def test_treasury_leaves_out_tips_without_an_instrument_definition(tmp_path, monkeypatch):
+    """The summary lists 3 TIPS; only one has data/instruments/<ISIN>.toml. The two others are new
+    issues: their rows stay out of the golden files and they are reported, the run succeeds."""
+    from iice.golden import treasury
+
+    shutil.copytree(FIX / "treasury", tmp_path / "raw" / "treasury")
+    monkeypatch.setattr(treasury, "cmd_fetch", lambda raw: 0)  # no network: the raw pages are in place
+    (tmp_path / "instruments").mkdir()
+    shutil.copy(REPO / "data" / "instruments" / "US912810FD55.toml", tmp_path / "instruments")
+    stats = registry.SOURCES["treasury"](tmp_path)
+    assert stats["unknown_instruments"] == ["91282CNS6", "91282CPU9"]
+    rows = [r for p in sorted((tmp_path / "golden" / "treasury").glob("20*.csv"))
+            for r in csv.DictReader(p.open(encoding="utf-8"))]
+    assert rows and {r["instrument_id"] for r in rows} == {"US912810FD55"}
 
 
 def test_eurostat_refuses_to_run_with_only_some_archives(tmp_path):

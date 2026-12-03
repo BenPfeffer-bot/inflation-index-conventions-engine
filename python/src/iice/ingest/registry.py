@@ -112,9 +112,11 @@ def mof(d: Path) -> dict:
 def treasury(d: Path) -> dict:
     from iice.golden import treasury as m
 
-    _check(m.cmd_fetch(d / "raw" / "treasury"), "treasury fetch")
-    _check(m.cmd_golden(d / "raw" / "treasury", d / "golden" / "treasury"), "treasury golden")
-    return {"datasets": len(m.DATASETS)}
+    raw = d / "raw" / "treasury"
+    _check(m.cmd_fetch(raw), "treasury fetch")
+    _check(m.cmd_golden(raw, d / "golden" / "treasury", d / "instruments"), "treasury golden")
+    tips = m.summary_instruments(m.load_rows(raw, m.SUMMARY))
+    return {"datasets": len(m.DATASETS), "unknown_instruments": m.unknown_instruments(tips, d / "instruments")}
 
 
 def calendars(d: Path) -> dict:
