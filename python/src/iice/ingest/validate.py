@@ -497,7 +497,8 @@ def validate(data: Path) -> Report:
                     rep.err(p.name, f"revisions of {group} are {sorted(revs)}, not contiguous from 0")
 
     all_bases = {b.get("id") for i in indices.values() for b in i.get("bases", [])}
-    golden: dict[tuple[str, str, str, str], tuple[str, str, str]] = {}  # key -> (expected, source_key, where)
+    # key -> (expected, where) of its first row, and source_key -> where of each source seen for it
+    golden: dict[tuple[str, str, str, str], tuple[str, str, dict[str, str]]] = {}
     for p in sorted((data / "golden").glob("*/*.csv")):
         with open(p, newline="", encoding="utf-8") as fh:
             r = csv.DictReader(fh)
@@ -521,11 +522,12 @@ def validate(data: Path) -> Report:
                 else:
                     # The same value from two sources (a prospectus example and the daily table) is fine.
                     gk = (row["instrument_id"], row["date"], row["quantity"], row["base"])
-                    prev = golden.setdefault(gk, (row["expected"], row["source_key"], where))
-                    if prev[2] != where and Decimal(prev[0]) != Decimal(row["expected"]):
-                        rep.err(where, f"{gk}: expected {row['expected']} conflicts with {prev[0]} at {prev[2]}")
-                    elif prev[2] != where and prev[1] == row["source_key"]:
-                        rep.err(where, f"{gk}: duplicates {prev[2]}")
+                    expected, first, by_source = golden.setdefault(gk, (row["expected"], where, {}))
+                    if Decimal(expected) != Decimal(row["expected"]):
+                        rep.err(where, f"{gk}: expected {row['expected']} conflicts with {expected} at {first}")
+                    elif row["source_key"] in by_source:
+                        rep.err(where, f"{gk}: duplicates {by_source[row['source_key']]}")
+                    by_source.setdefault(row["source_key"], where)
                 if not _is_date(row["date"]):
                     rep.err(where, "bad date")
                 if row["base"] and row["base"] not in all_bases:

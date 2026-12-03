@@ -156,6 +156,12 @@ def test_golden_same_value_from_another_source_is_accepted(data):
     assert errors(data) == []
 
 
+def test_golden_repeat_from_a_source_after_another_source(data):
+    write_golden(data, gold(), gold(source="td-cpi-2601"), gold(source="td-cpi-2601"))
+    (e,) = errors(data)
+    assert "treasury/2025.csv:4:" in e and "duplicates treasury/2025.csv:3" in e
+
+
 def test_convention_without_index_table_is_a_missing_field(data):
     tips = data / "conventions" / "TIPS.toml"
     text = tips.read_text(encoding="utf-8")
