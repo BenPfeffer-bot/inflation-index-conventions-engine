@@ -232,19 +232,81 @@ def test_download_does_not_retry_a_client_error(tmp_path, monkeypatch):
     assert calls == [1]
 
 
+class _Curl:
+    """Fake subprocess.run for the curl fallback: each call answers the next (exit code, stdout)."""
+
+    def __init__(self, *answers: tuple[int, bytes]):
+        self.answers, self.calls = list(answers), []
+
+    def __call__(self, cmd, input, check, capture_output):
+        import subprocess
+        self.calls.append((cmd, input))
+        code, out = self.answers.pop(0)
+        return subprocess.CompletedProcess(cmd, code, out, b"curl: (6) Could not resolve host")
+
+
 def test_curl_fallback_keeps_the_url_out_of_argv_and_errors(monkeypatch):
-    import subprocess
-    from iice.ingest import common
-
-    seen = {}
-
-    def fake_run(cmd, input, check, capture_output):
-        seen["cmd"], seen["input"] = cmd, input
-        raise subprocess.CalledProcessError(22, cmd)
-
-    monkeypatch.setattr(common.subprocess, "run", fake_run)
+    curl = _Curl((22, b"404"))
+    monkeypatch.setattr(common.subprocess, "run", curl)
     with pytest.raises(OSError) as e:
         common._curl("https://x.test/f?registrationkey=SECRET", 5)
-    assert not any("SECRET" in part for part in seen["cmd"])
-    assert b'url = "https://x.test/f?registrationkey=SECRET"' in seen["input"]
-    assert "SECRET" not in str(e.value) and e.value.__cause__ is None
+    cmd, stdin = curl.calls[0]
+    assert not any("SECRET" in part for part in cmd)
+    assert b'url = "https://x.test/f?registrationkey=SECRET"' in stdin
+    assert "SECRET" not in str(e.value) and "registrationkey=***" in str(e.value) and e.value.__cause__ is None
+
+
+@pytest.mark.parametrize("status", [b"206", b"404", b"301"])
+def test_curl_fallback_accepts_only_http_200(monkeypatch, status):
+    curl = _Curl((0, b"partial body" + status))
+    monkeypatch.setattr(common.subprocess, "run", curl)
+    with pytest.raises(OSError, match=f"HTTP {status.decode()}"):
+        common._curl("https://x.test/f", 5)
+    assert len(curl.calls) == 1
+
+
+def test_curl_fallback_retries_transient_failures(monkeypatch):
+    curl = _Curl((28, b"000"), (0, b"busy503"), (0, b"a\n1\n200"))
+    monkeypatch.setattr(common.subprocess, "run", curl)
+    monkeypatch.setattr(common, "RETRY_DELAYS_S", (0, 0))
+    assert common._curl("https://x.test/f", 5) == b"a\n1\n"
+    assert len(curl.calls) == 3
+
+
+def test_download_retries_a_truncated_body(tmp_path, monkeypatch):
+    import http.client
+
+    calls = []
+
+    class Resp(_Response):
+        def read(self):
+            calls.append(1)
+            if len(calls) < 3:
+                raise http.client.IncompleteRead(b"a\n", 10)
+            return b"a\n1\n"
+
+    monkeypatch.setattr(common.urllib.request, "urlopen", lambda req, timeout, context: Resp(b""))
+    monkeypatch.setattr(common, "RETRY_DELAYS_S", (0, 0))
+    dest = tmp_path / "f.csv"
+    common.download("https://x.test/f.csv", dest, lambda p: p.read_text().split()[1:])
+    assert len(calls) == 3 and dest.read_bytes() == b"a\n1\n"
+
+
+def test_concurrent_downloads_of_one_name_use_their_own_temporary_file(tmp_path, serve):
+    """Two downloads in flight for the same file name (two data dirs sharing a raw dir, or two runs)
+    must not write into one temporary file; the extension stays for parsers that read it."""
+    dest = tmp_path / "raw" / EUROSTAT_RAW.name
+    seen = []
+
+    def validate(p: Path) -> list:
+        seen.append(p)
+        if len(seen) == 1:  # the first download is still in flight while the second one runs
+            common.download("https://x/eurostat", dest, validate)
+        return _eurostat_months(p)
+
+    serve(EUROSTAT_RAW.read_bytes())
+    common.download("https://x/eurostat", dest, validate)
+    temps = [p for p in seen if p != dest]
+    assert len(set(temps)) == 2 and all(p.suffix == ".csv" and p.parent.name == ".part" for p in temps)
+    assert dest.read_bytes() == EUROSTAT_RAW.read_bytes() and not (dest.parent / ".part").exists()
+

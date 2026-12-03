@@ -14,12 +14,14 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import hashlib
+import http.client
 import io
 import os
 import re
 import shutil
 import ssl
 import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -73,8 +75,9 @@ def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_
              timeout: float = 60.0) -> bytes:
     """Download `url` and replace `dest` only once the new content is checked; return the bytes.
 
-    The body goes to `<dest dir>/.part/<dest name>` (same name, so parsers that look at the extension
-    work, and no glob over the raw directory sees it). `validate(path)` parses a file and returns its
+    The body goes to a file of its own in `<dest dir>/.part/` (unique, so two downloads never share
+    it; same extension as `dest`, so parsers that look at it work; no glob over the raw directory
+    sees it). `validate(path)` parses a file and returns its
     records (months of a series, rows of a table: everything the builds read from the file), raising
     on content it does not accept. The download is refused when the body is empty, when it holds no
     record, or, unless `shrink_ok` (pages whose coverage rolls forward), when it holds fewer records
@@ -85,9 +88,16 @@ def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_
     errors and any status other than 200 raise before anything is written.
     """
     data = _fetch(url, timeout)
-    tmp = dest.parent / ".part" / dest.name
-    tmp.parent.mkdir(parents=True, exist_ok=True)
-    tmp.write_bytes(data)
+    while True:
+        dest.parent.joinpath(".part").mkdir(parents=True, exist_ok=True)
+        try:
+            fd, name = tempfile.mkstemp(dir=dest.parent / ".part", prefix=dest.stem + ".", suffix=dest.suffix)
+            break
+        except FileNotFoundError:  # another download removed the empty .part in between
+            continue
+    tmp = Path(name)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(data)
     try:
         if not data:
             raise ValueError("empty response")
@@ -126,14 +136,18 @@ def redact(url: str) -> str:
     return re.sub(r"(registrationkey=)[^&]*", r"\1***", url)
 
 
+_NETWORK_ERRORS = (urllib.error.URLError, TimeoutError, ConnectionError, http.client.IncompleteRead)
+
+
 def _transient(e: Exception) -> bool:
     if isinstance(e, urllib.error.HTTPError):
         return e.code == 429 or e.code >= 500
-    return isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError))
+    return isinstance(e, _NETWORK_ERRORS)
 
 
 def _fetch(url: str, timeout: float) -> bytes:
-    """GET `url`, retrying a timeout, a connection error, HTTP 429 or 5xx twice before giving up."""
+    """GET `url`, retrying a timeout, a connection error, a truncated body, HTTP 429 or 5xx twice
+    before giving up."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     for delay in (*RETRY_DELAYS_S, None):
         try:
@@ -141,7 +155,7 @@ def _fetch(url: str, timeout: float) -> bytes:
                 if resp.status != 200:
                     raise RuntimeError(f"HTTP {resp.status} for {redact(url)}")
                 return resp.read()
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        except _NETWORK_ERRORS as e:
             # Some hosts send an incomplete certificate chain that OpenSSL cannot complete, while the
             # system curl (macOS keychain / AIA fetching) can. Certificate checks stay on in both paths.
             if isinstance(getattr(e, "reason", None), ssl.SSLCertVerificationError) and shutil.which("curl"):
@@ -154,17 +168,32 @@ def _fetch(url: str, timeout: float) -> bytes:
     raise AssertionError("unreachable")
 
 
+# curl exit codes worth a retry: DNS, connect, partial body, timeout, empty reply, send/receive error.
+_CURL_TRANSIENT = {6, 7, 18, 28, 52, 55, 56}
+
+
 def _curl(url: str, timeout: float) -> bytes:
+    """GET `url` with the system curl; only HTTP 200 is accepted, transient failures are retried
+    like in `_fetch`."""
     # The URL goes through a config on stdin, not argv, so a BLS key never shows in a process list.
     quoted = url.replace("\\", "\\\\").replace('"', '\\"')
-    try:
+    for delay in (*RETRY_DELAYS_S, None):
         proc = subprocess.run(
-            ["curl", "-sS", "--fail", "-A", USER_AGENT, "--max-time", str(int(timeout)), "-K", "-"],
-            input=f'url = "{quoted}"\n'.encode(), check=True, capture_output=True,
+            ["curl", "-sS", "-L", "-A", USER_AGENT, "--max-time", str(int(timeout)), "-w", "%{http_code}",
+             "-K", "-"],
+            input=f'url = "{quoted}"\n'.encode(), check=False, capture_output=True,
         )
-    except subprocess.CalledProcessError as e:
-        raise OSError(f"{redact(url)}: curl exit {e.returncode}") from None
-    return proc.stdout
+        body, code = proc.stdout[:-3], proc.stdout[-3:].decode("ascii", "replace")
+        if proc.returncode == 0 and code == "200":
+            return body
+        if proc.returncode:
+            why, transient = f"curl exit {proc.returncode}", proc.returncode in _CURL_TRANSIENT
+        else:
+            why, transient = f"HTTP {code}", code == "429" or code.startswith("5")
+        if delay is None or not transient:
+            raise OSError(f"{redact(url)}: {why}")
+        time.sleep(delay)
+    raise AssertionError("unreachable")
 
 
 def sha256_file(path: Path) -> str:
