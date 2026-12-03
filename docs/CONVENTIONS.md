@@ -25,7 +25,6 @@ mode is half-up, but it stays `UNVERIFIED` until the golden tests settle it (SPE
 | `aft-oati-page` | AFT, « OATis key figures » | https://www.aft.gouv.fr/en/oatis-key-figures |
 | `aft-oati-coef` | AFT, OATi indexation coefficients up to 1 January 2027 | https://www.aft.gouv.fr/files/medias-aft/3_Dette/3.3_OATi/2026-11_coef_oati-janvier27.xls |
 | `aft-oati-histo` | AFT, OATi base-1998 coefficients, 25 July 1998 to 1 March 2016 | https://www.aft.gouv.fr/files/medias-aft/3_Dette/3.3_OATi/coef_oati_histo_1998_2016.xls |
-| `aft-oati-ipc` | AFT, long series of the CPI ex tobacco used for OATi | https://www.aft.gouv.fr/files/medias-aft/3_Dette/3.3_OATi/2026-11_IPC.xls |
 | `aft-oati-rebase-2026` | AFT press release, 18 February 2026, new reference year for the French CPI | https://www.aft.gouv.fr/en/publications/communiques-presse/18-february-2026-new-reference-year-french-consumer-price-index |
 | `td-cpi-2601` | TreasuryDirect, Ref CPI and Index Ratios for January 2026 | https://www.treasurydirect.gov/instit/annceresult/tipscpi/2025/CPI_20251218.pdf |
 | `treasury-tips-announcement-20261112` | Treasury Offering Announcement, 9-Year 8-Month TIPS (reopening), CUSIP 91282CRE3, 12 Nov 2026 | https://www.treasurydirect.gov/instit/annceresult/press/preanre/2026/A_20261112_4.pdf |
@@ -128,7 +127,7 @@ and were read visually.
 
 | Field | Value | Source | Extract | Status |
 |---|---|---|---|---|
-| Index | CPI ex tobacco, all households, France including overseas departments, final index | `jo-oati-2039` art. 3 | « l'IPC est l'indice définitif des prix à la consommation, hors tabac, pour l'ensemble des ménages, France entière (métropole et DOM) » | VERIFIED. INSEE series 011814056 (base 2025), 001763852 (2015), 000641194 (1998). The metropolitan series differs from the AFT figures on every discriminating month |
+| Index | CPI ex tobacco, all households, France including overseas departments, final index | `jo-oati-2039` art. 3 | « l'IPC est l'indice définitif des prix à la consommation, hors tabac, pour l'ensemble des ménages, France entière (métropole et DOM) » | VERIFIED. INSEE series 011814056 (base 2025), 001763852 (2015), 000641194 (1998). On 2026-12-01 the metropolitan series differed from the AFT figures on every discriminating month (ADR-0011) |
 | Lag | Ref on 1st of M = CPI of M-3 | `jo-oati-2039` art. 3 | « la référence quotidienne d'inflation applicable au premier jour d'un mois m est l'indice des prix à la consommation du mois m-3 » | VERIFIED |
 | Formula | IPC_m-3 + (nj−1)/NJ_m × (IPC_m-2 − IPC_m-3) | `jo-oati-2039` art. 3 | « NJm : nombre de jours du mois m ; nj : numéro du jour du mois » | VERIFIED (formula read from image) |
 | Ref index rounding | T6→R5 | `jo-oati-2039` art. 3 | « arrondie au plus près à cinq décimales, après avoir tronqué le résultat de la formule ci-dessus à la sixième décimale » | VERIFIED |
@@ -139,7 +138,7 @@ and were read visually.
 | Fixing | final index; provisional index or 12-month trend as substitute | `jo-oati-2039` art. 3 | « indice définitif » | VERIFIED (`fixing_policy = Final`; substitutes are not computed, ADR-0007) |
 | Rebasing rule | key = December CPI new base / December CPI old base | `jo-oati-2039` art. 5 | « la transition entre 2 mois dont les indices sont calculés sur des bases différentes s'effectue sur l'indice des prix à la consommation du mois de décembre de la dernière année commune de publication calculé selon les deux bases » | VERIFIED |
 | Switch 2015→2025 | 2 Mar 2026, key 99.95/119.76 | `aft-oati-rebase-2026` | « Price references on base 2025 are used from the coefficients of 2 March 2026 onwards. » | VERIFIED |
-| Switch 1998→2015 | 2 Mar 2016, key 100.04/126.03 (December 2015 in both bases, `aft-oati-ipc`) | `jo-oati-2039` art. 5; `aft-oati-histo` | historical file « since 25 July 1998 to 01 March 2016 » | VERIFIED rule. The AFT notice of 2016 is no longer online, so the date comes from the AFT files |
+| Switch 1998→2015 | 2 Mar 2016, key 100.04/126.03 (December 2015 in both bases, INSEE BDM) | `jo-oati-2039` art. 5; `aft-oati-histo` | historical file « since 25 July 1998 to 01 March 2016 » | VERIFIED rule. The AFT notice of 2016 is no longer online, so the date comes from the AFT files |
 | Base references | published in base 1998 (historical file) and base 2025 (current file); **not in base 2015** | `aft-oati-histo`, `aft-oati-coef` | — | the engine refuses to compute OATi in base 2015 (2016-03-02 to 2026-03-01) |
 
 ## BTP€i (Italy, MEF)
