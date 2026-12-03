@@ -173,3 +173,29 @@ database is paid.
 Decision: a JGBi instrument id is `JGBI-` followed by the three-digit MoF issue number, for
 example `JGBI-029` for issue 29. validate.py accepts this form only for the `JGBI` family. If an
 official free ISIN source appears, the ids move to ISINs in one change.
+
+## ADR-0017. Scope of v0.1.0
+Status: Accepted (2026-12-03, project owner).
+Context: v0.1.0 must promise only what the code proves. Its data must come from official sources
+that a program can download, so that a user never fetches a file by hand. AFT and the UK DMO refuse
+automated clients. No automatic source gives the date on which a fixing was first published. No
+shipped convention is of kind swap.
+Decision: data collection is automatic only. The following leave v0.1.0.
+- `as_of` queries, the `LatestAsOf` policy and the `FixingNotYetPublished` error leave the API,
+  because no automatic source gives publication dates. The `FirstPublication` policy stays. It is
+  attested by archives that download automatically, from the Finanzagentur and Fiscal Data.
+- `fixing_for_swap` leaves the API, because no convention feeds it (ADR-0014).
+- Old-style gilts with an 8-month lag are deferred. Their convention file is removed. No
+  automatic source gives their ISINs, no golden data covers them, and their index rounding, ratio
+  rounding and floor are `UNVERIFIED`.
+- The AFT golden files for OAT€i and OATi and the DMO golden files for gilts stay in the repository
+  as frozen snapshots of 2026-12-01. They are never refreshed and never shipped in the wheel.
+  A change in those issuers' figures after that date would go unnoticed.
+- The 336 rows of `FRCPI_XT` copied from an AFT file are dropped. INSEE BDM alone feeds
+  `FRCPI_XT`.
+- The wheel ships definitions only. These are indices, conventions, instruments, calendars and
+  sources. `iice fetch all` downloads the fixings and the golden files that can be fetched
+  automatically into a user data directory.
+Consequences: the API loses three names and one function in 0.1.0, before any release depends on
+them. A later version can bring `as_of` back if an automatic source of publication dates appears,
+and the 8-month gilts if an official list of their ISINs can be downloaded.
