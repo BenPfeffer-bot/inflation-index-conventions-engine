@@ -35,6 +35,7 @@ import datetime as dt
 import io
 import re
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 from iice.ingest.common import (
@@ -157,7 +158,7 @@ def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixi
         a = att.get(k)
         if a is None:
             not_attested.append(k)
-        elif a.value != f.value:
+        elif Decimal(a.value) != Decimal(f.value):
             snap.append(a)
             att_keys.add((k[0], k[1], a.source_key))
         snap.append(f)
@@ -179,7 +180,8 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
     for key in SERIES:
         raw = raw_dir / raw_filename(key)
         if not offline:
-            download(API.format(dataset=DATASET, key=key), raw)
+            download(API.format(dataset=DATASET, key=key), raw,
+                     lambda p, key=key: len(parse_sdmx_csv(p.read_text(encoding="utf-8"), key, retrieved_on)))
         snapshot += parse_sdmx_csv(raw.read_text(encoding="utf-8"), key, retrieved_on)
     golden_dir = Path(golden_dir) if golden_dir else repo_root() / "data" / "golden" / "finanzagentur"
     attested = attested_first_publications(golden_dir, retrieved_on) if golden_dir.exists() else []

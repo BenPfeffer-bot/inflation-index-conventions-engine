@@ -179,19 +179,23 @@ def load_periods(raw_dir: Path) -> list[Period]:
     return periods
 
 
+def _text(path: Path) -> str:
+    return path.read_bytes().decode("utf-8", errors="replace")
+
+
 def fetch(out: Path) -> list[str]:
     out.mkdir(parents=True, exist_ok=True)
-    page = download(PAGE_URL, out / "coefficient.htm").decode("utf-8", errors="replace")
+    # The page lists the periods still offered: its link count may fall, so it is not compared.
+    page = download(PAGE_URL, out / "coefficient.htm", lambda p: len(set(_LINK.findall(_text(p)))),
+                    shrink_ok=True).decode("utf-8", errors="replace")
     time.sleep(1.2)
-    download(INDEX_URL, out / "index.htm")
+    download(INDEX_URL, out / "index.htm", lambda p: int("</html>" in _text(p).lower()), shrink_ok=True)
     names = sorted(set(_LINK.findall(page)))
-    if not names:
-        raise ValueError("no Ekeisuu link on the coefficient page")
     for n in names:
         time.sleep(1.2)
-        download(BASE_URL + n, out / n)
+        download(BASE_URL + n, out / n, lambda p: parse_period(p).cells)
     time.sleep(1.2)
-    download(NOTICE_URL, out / NOTICE_FILE)
+    download(NOTICE_URL, out / NOTICE_FILE, lambda p: int(p.read_bytes().startswith(b"%PDF")))
     return [f"files: {len(names)}  ({names[0]} .. {names[-1]})"] + report_lines(load_periods(out))
 
 

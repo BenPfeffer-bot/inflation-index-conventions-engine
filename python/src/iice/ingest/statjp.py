@@ -114,7 +114,8 @@ def fetch(raw_dir: Path) -> list[str]:
     for i, spec in enumerate(BASES):
         if i:
             time.sleep(1.2)
-        data = download(spec.url, raw_path(raw_dir, spec))
+        data = download(spec.url, raw_path(raw_dir, spec),
+                        lambda p, spec=spec: len(parse_zmi(p.read_bytes(), spec.file)))
         s = parse_zmi(data, spec.file)
         months = sorted(s)
         lines.append(f"{spec.base}: {spec.file} {len(data)} bytes sha256 {sha256_file(raw_path(raw_dir, spec))} "

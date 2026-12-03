@@ -23,7 +23,8 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, fields
 from pathlib import Path
-from typing import Iterable
+from decimal import Decimal
+from typing import Callable, Iterable
 
 FIXINGS_HEADER = [
     "index_id",
@@ -66,8 +67,19 @@ def _ssl_context() -> ssl.SSLContext:
     return ctx
 
 
-def download(url: str, dest: Path, timeout: float = 60.0) -> bytes:
-    """Download `url` to `dest` and return the bytes. Raises on any HTTP status other than 200."""
+def download(url: str, dest: Path, validate: Callable[[Path], int], *, shrink_ok: bool = False,
+             timeout: float = 60.0) -> bytes:
+    """Download `url` and replace `dest` only once the new content is checked; return the bytes.
+
+    The body goes to `<dest dir>/.part/<dest name>` (same name, so parsers that look at the extension
+    work, and no glob over the raw directory sees it). `validate(path)` parses a file and returns the
+    number of records it covers (months of a series, rows of a table), raising on content it does not
+    accept. `dest` is replaced only when the body is non-empty, `validate` accepts it with a count above 0 and,
+    unless `shrink_ok` (pages whose coverage rolls forward), the count is not below that of the file
+    already at `dest` (0 if there is none or it no longer parses). Otherwise the temporary file is
+    removed, `dest` is left untouched, and ValueError names the URL and the reason. HTTP errors and
+    any status other than 200 raise before anything is written.
+    """
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:  # noqa: S310
@@ -80,10 +92,34 @@ def download(url: str, dest: Path, timeout: float = 60.0) -> bytes:
         if not isinstance(e.reason, ssl.SSLCertVerificationError) or shutil.which("curl") is None:
             raise
         data = _curl(url, timeout)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(dest.suffix + ".part")
+    tmp = dest.parent / ".part" / dest.name
+    tmp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_bytes(data)
-    os.replace(tmp, dest)
+    try:
+        if not data:
+            raise ValueError("empty response")
+        try:
+            n = validate(tmp)
+        except Exception as e:  # noqa: BLE001 - any parser failure means the body is not accepted
+            raise ValueError(f"{type(e).__name__}: {e}") from e
+        if n <= 0:
+            raise ValueError("no record (header only)")
+        if not shrink_ok and dest.exists():
+            try:
+                old = validate(dest)
+            except Exception:  # noqa: BLE001 - a stored file that no longer parses is not worth keeping
+                old = 0
+            if n < old:
+                raise ValueError(f"{n} records, fewer than the {old} of the stored file")
+        os.replace(tmp, dest)
+    except ValueError as e:
+        tmp.unlink(missing_ok=True)
+        raise ValueError(f"{url}: rejected, {dest} kept: {e}") from e
+    finally:
+        try:
+            tmp.parent.rmdir()
+        except OSError:  # not empty: another file of the directory is in flight
+            pass
     return data
 
 
@@ -167,7 +203,7 @@ def merge_fixings(existing: list[Fixing], snapshot: list[Fixing],
 
     Rows are grouped by (index_id, ref_month, base, publisher). For each snapshot value:
       - no row yet for the group        -> appended as given (revision 0);
-      - latest row has the same value   -> nothing written;
+      - latest row has the same value   -> nothing written (values compare as decimals);
       - latest row has another value    -> appended with vintage `revised`, revision = latest + 1.
 
     Rows whose (ref_month, base, source_key) is in `first_publication_keys` are attested first publications
@@ -187,7 +223,7 @@ def merge_fixings(existing: list[Fixing], snapshot: list[Fixing],
         prev = latest.get(k)
         if (s.ref_month, s.base, s.source_key) in first_publication_keys and prev is not None:
             rev0 = [f for f in out if (f.index_id, f.ref_month, f.base, f.publisher) == k and f.revision == 0]
-            if rev0 and rev0[0].value == s.value:
+            if rev0 and Decimal(rev0[0].value) == Decimal(s.value):
                 stats["unchanged"] += 1
                 continue
             raise ValueError(f"{k}: attested first publication {s.value} conflicts with stored revision 0 "
@@ -196,7 +232,7 @@ def merge_fixings(existing: list[Fixing], snapshot: list[Fixing],
             out.append(s)
             latest[k] = s
             stats["new"] += 1
-        elif prev.value == s.value:
+        elif Decimal(prev.value) == Decimal(s.value):  # "100.2" is "100.20": the stored string stays
             stats["unchanged"] += 1
         else:
             rev = Fixing(

@@ -129,14 +129,18 @@ def load_bls(raw_dir: Path) -> BlsSeries:
     return s
 
 
+def _chunk_months(path: Path) -> int:
+    s = parse_bls_json(path.read_text(encoding="utf-8"))
+    return len(s.values) + len(s.missing)
+
+
 def fetch_bls(raw_dir: Path, last_year: int | None = None) -> BlsSeries:
     last_year = last_year or dt.date.today().year
     for i, (a, b) in enumerate(chunks(FIRST_YEAR, last_year)):
         if i:
             time.sleep(BLS_PAUSE_S)
         dest = Path(raw_dir) / raw_filename(a, b)
-        data = download(BLS_API.format(sid=SERIES_ID, a=a, b=b), dest)
-        parse_bls_json(data.decode("utf-8"))  # stop at the first refused chunk, message included
+        download(BLS_API.format(sid=SERIES_ID, a=a, b=b), dest, _chunk_months)  # a refusal stops here
     return load_bls(raw_dir)
 
 
@@ -192,7 +196,7 @@ def fetch_fiscal(months: list[str], attest_dir: Path) -> None:
             time.sleep(FISCAL_PAUSE_S)
         batch = dates[i:i + FISCAL_BATCH]
         dest = Path(attest_dir) / f"ref_cpi_1st_{batch[0]}_{batch[-1]}.json"
-        parse_fiscal_json(download(fiscal_url(batch), dest).decode("utf-8"))
+        download(fiscal_url(batch), dest, lambda p: len(parse_fiscal_json(p.read_text(encoding="utf-8"))))
 
 
 def decimals(s: str) -> int:

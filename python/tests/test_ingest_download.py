@@ -1,0 +1,162 @@
+"""Safe download: a refused, empty, header-only or shorter response never replaces a stored raw file
+(simulated HTTP responses, no network)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from iice.golden import treasury
+from iice.ingest import bls, common, eurostat, ons
+from iice.ingest.common import Fixing, merge_fixings
+
+FIX = Path(__file__).parent / "fixtures"
+EUROSTAT_KEY = "M.I25.TOT_X_TBC.EA"
+EUROSTAT_RAW = FIX / "eurostat" / f"prc_hicp_minr_{EUROSTAT_KEY}.csv"
+
+
+class _Response:
+    status = 200
+
+    def __init__(self, body: bytes):
+        self.body = body
+
+    def read(self) -> bytes:
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+@pytest.fixture
+def serve(monkeypatch: pytest.MonkeyPatch):
+    """serve(body) or serve({url_part: body}): what the next requests receive."""
+    def install(bodies):
+        def urlopen(req, timeout=None, context=None):
+            if isinstance(bodies, bytes):
+                return _Response(bodies)
+            return _Response(next(b for part, b in bodies.items() if part in req.full_url))
+        monkeypatch.setattr(common.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(bls.time, "sleep", lambda s: None)
+    monkeypatch.setattr(treasury.time, "sleep", lambda s: None)
+    return install
+
+
+def _eurostat_months(p: Path) -> int:
+    return len(eurostat.parse_sdmx_csv(p.read_text(encoding="utf-8"), EUROSTAT_KEY, "2026-12-03"))
+
+
+def _stored(tmp_path: Path, src: Path, name: str | None = None) -> Path:
+    dest = tmp_path / "raw" / (name or src.name)
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(src.read_bytes())
+    return dest
+
+
+def _assert_rejected(dest: Path, before: bytes, err: pytest.ExceptionInfo, reason: str) -> None:
+    assert dest.read_bytes() == before
+    assert not (dest.parent / ".part").exists()
+    assert "rejected" in str(err.value) and str(dest) in str(err.value) and reason in str(err.value)
+
+
+def test_good_response_replaces_the_stored_file(tmp_path, serve):
+    dest = tmp_path / "raw" / EUROSTAT_RAW.name
+    serve(EUROSTAT_RAW.read_bytes())
+    common.download("https://x/eurostat", dest, _eurostat_months)
+    assert dest.read_bytes() == EUROSTAT_RAW.read_bytes()
+    assert sorted(p.name for p in dest.parent.iterdir()) == [dest.name]
+
+
+def test_bls_quota_refusal_keeps_the_stored_chunk(tmp_path, serve):
+    dest = _stored(tmp_path, FIX / "bls" / "CUUR0000SA0_2025-2026.json", bls.raw_filename(1913, 1922))
+    before = dest.read_bytes()
+    serve(json.dumps({"status": "REQUEST_NOT_PROCESSED", "message": ["daily threshold reached"],
+                      "Results": {}}).encode())
+    with pytest.raises(ValueError) as err:
+        bls.fetch_bls(dest.parent, last_year=2026)
+    _assert_rejected(dest, before, err, "daily threshold")
+
+
+def test_ons_html_page_keeps_the_only_copy(tmp_path, serve):
+    dest = _stored(tmp_path, FIX / "ons" / "chaw_sample.csv", ons.CHAW.raw_name)
+    before = dest.read_bytes()
+    serve(b"<!DOCTYPE html><html><body>Just a moment...</body></html>")
+    with pytest.raises(ValueError) as err:
+        ons.fetch_ons(dest.parent)
+    _assert_rejected(dest, before, err, "ONS CSV")
+    assert ons.load_ons(dest.parent).values["1988-04"] == "105.8"
+
+
+def test_header_only_sdmx_is_refused(tmp_path, serve):
+    dest = _stored(tmp_path, EUROSTAT_RAW)
+    before = dest.read_bytes()
+    serve(EUROSTAT_RAW.read_bytes().splitlines(keepends=True)[0])
+    with pytest.raises(ValueError) as err:
+        common.download("https://x/eurostat", dest, _eurostat_months)
+    _assert_rejected(dest, before, err, "no record")
+
+
+def test_empty_body_is_refused(tmp_path, serve):
+    dest = _stored(tmp_path, EUROSTAT_RAW)
+    before = dest.read_bytes()
+    serve(b"")
+    with pytest.raises(ValueError) as err:
+        common.download("https://x/eurostat", dest, _eurostat_months)
+    _assert_rejected(dest, before, err, "empty response")
+
+
+def test_snapshot_with_fewer_months_than_stored_is_refused(tmp_path, serve):
+    dest = _stored(tmp_path, EUROSTAT_RAW)
+    before = dest.read_bytes()
+    serve(b"".join(before.splitlines(keepends=True)[:-1]))  # last month dropped
+    with pytest.raises(ValueError) as err:
+        common.download("https://x/eurostat", dest, _eurostat_months)
+    _assert_rejected(dest, before, err, "3 records, fewer than the 4 of the stored file")
+
+
+def test_shrink_ok_accepts_a_rolling_page(tmp_path, serve):
+    dest = _stored(tmp_path, EUROSTAT_RAW)
+    shorter = b"".join(EUROSTAT_RAW.read_bytes().splitlines(keepends=True)[:-1])
+    serve(shorter)
+    common.download("https://x/eurostat", dest, _eurostat_months, shrink_ok=True)
+    assert dest.read_bytes() == shorter
+
+
+def _fx(value: str, retrieved_on: str = "2026-12-01") -> Fixing:
+    return Fixing("FRCPI_XT", "2026-02", "2025=100", value, "final", 0, "INSEE", "", "insee-bdm-011814056",
+                  retrieved_on)
+
+
+def test_revision_compares_decimal_values_and_keeps_the_stored_string():
+    merged, stats = merge_fixings([_fx("100.20")], [_fx("100.2", "2026-12-03")])
+    assert stats == {"new": 0, "unchanged": 1, "revised": 0}
+    assert [f.value for f in merged] == ["100.20"]
+    merged, stats = merge_fixings(merged, [_fx("100.21", "2026-12-03")])
+    assert stats["revised"] == 1 and [(f.value, f.revision) for f in merged] == [("100.20", 0), ("100.21", 1)]
+
+
+def _treasury_page(n: int, pages: int, rows: list[dict]) -> bytes:
+    return json.dumps({"data": rows, "meta": {"total-count": len(rows) * pages, "total-pages": pages},
+                       "links": {"self": f"&page%5Bnumber%5D={n}&page%5Bsize%5D=10000"}}).encode()
+
+
+def test_treasury_keeps_stored_pages_when_the_new_set_is_shorter(tmp_path, serve):
+    raw = tmp_path / "treasury"
+    ds = treasury.SUMMARY
+    for n in (1, 2):
+        p = treasury.page_path(raw, ds, n)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(_treasury_page(n, 2, [{"cusip": "X"}] * 2))
+    before = treasury.raw_sha256(raw, ds)
+    serve(_treasury_page(1, 1, [{"cusip": "X"}] * 3))
+    with pytest.raises(ValueError, match="3 rows received, fewer than the 4 stored"):
+        treasury.fetch_dataset(ds, raw)
+    assert treasury.raw_sha256(raw, ds) == before
+
+    serve(_treasury_page(1, 1, [{"cusip": "X"}] * 5))
+    assert treasury.fetch_dataset(ds, raw) == (5, 5, [])
+    assert [p.name for p in treasury.page_files(raw, ds)] == ["page-0001.json"]
+    assert sorted(p.name for p in raw.iterdir()) == [ds]

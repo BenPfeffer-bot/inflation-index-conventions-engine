@@ -29,7 +29,9 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
+import shutil
 import sys
 import time
 from dataclasses import dataclass
@@ -101,28 +103,36 @@ def page_path(raw_dir: Path, dataset: str, number: int) -> Path:
     return raw_dir / dataset / f"page-{number:04d}.json"
 
 
+def _page_rows(path: Path) -> int:
+    return len(json.loads(path.read_bytes())["data"])
+
+
 def _get(url: str, dest: Path, last: list[float]) -> bytes:
     wait = MIN_INTERVAL - (time.monotonic() - last[0])
     if wait > 0:
         time.sleep(wait)
     try:
-        return download(url, dest)
+        return download(url, dest, _page_rows)
     finally:
         last[0] = time.monotonic()
 
 
 def fetch_dataset(dataset: str, raw_dir: Path, retries: int = 3) -> tuple[int, int, list[int]]:
-    """Download every page of `dataset`. Returns (total-count announced, rows received, missing pages)."""
+    """Download every page of `dataset`. Returns (total-count announced, rows received, missing pages).
+
+    Pages go to <raw_dir>/.part/<dataset>/ first. The stored pages are replaced, as a whole, only
+    when every page arrived, the rows add up to total-count and they are not fewer than the stored
+    rows; otherwise the stored pages stay and ValueError says why (missing pages are returned)."""
     base = query_url(dataset)
     last = [0.0]
-    for old in (raw_dir / dataset).glob("page-*.json"):
-        old.unlink()
-    first = json.loads(_get(base + "&page%5Bnumber%5D=1", page_path(raw_dir, dataset, 1), last))
+    stage = raw_dir / ".part"
+    shutil.rmtree(stage / dataset, ignore_errors=True)
+    first = json.loads(_get(base + "&page%5Bnumber%5D=1", page_path(stage, dataset, 1), last))
     total, pages = int(first["meta"]["total-count"]), int(first["meta"]["total-pages"])
     missing = []
     for n in range(2, pages + 1):
         try:
-            _get(f"{base}&page%5Bnumber%5D={n}", page_path(raw_dir, dataset, n), last)
+            _get(f"{base}&page%5Bnumber%5D={n}", page_path(stage, dataset, n), last)
         except Exception as e:  # noqa: BLE001 - retried below, page by page
             print(f"{dataset}: page {n} failed ({e}); will retry", file=sys.stderr)
             missing.append(n)
@@ -133,12 +143,28 @@ def fetch_dataset(dataset: str, raw_dir: Path, retries: int = 3) -> tuple[int, i
         for n in missing:
             time.sleep(RETRY_INTERVAL)
             try:
-                _get(f"{base}&page%5Bnumber%5D={n}", page_path(raw_dir, dataset, n), last)
+                _get(f"{base}&page%5Bnumber%5D={n}", page_path(stage, dataset, n), last)
             except Exception as e:  # noqa: BLE001
                 print(f"{dataset}: page {n} failed again ({e})", file=sys.stderr)
                 still.append(n)
         missing = still
-    received = 0 if missing else len(load_rows(raw_dir, dataset))
+    if missing:
+        return total, 0, missing
+    received = len(load_rows(stage, dataset))
+    try:
+        stored = len(load_rows(raw_dir, dataset))
+    except (OSError, ValueError, KeyError):  # no stored pages, or pages that no longer add up
+        stored = 0
+    if received < stored:
+        raise ValueError(f"{dataset}: {received} rows received, fewer than the {stored} stored; stored pages kept")
+    old = raw_dir / ".old" / dataset
+    shutil.rmtree(old, ignore_errors=True)
+    old.parent.mkdir(parents=True, exist_ok=True)
+    if (raw_dir / dataset).exists():
+        os.replace(raw_dir / dataset, old)
+    os.replace(stage / dataset, raw_dir / dataset)
+    shutil.rmtree(raw_dir / ".old", ignore_errors=True)
+    shutil.rmtree(stage, ignore_errors=True)
     return total, received, missing
 
 
@@ -312,8 +338,9 @@ def cmd_fetch(raw_dir: Path) -> int:
     ok = True
     for ds in DATASETS:
         total, received, missing = fetch_dataset(ds, raw_dir)
-        (raw_dir / ds / "retrieved_on.txt").write_text(today() + "\n")
         status = "OK" if not missing and total == received else "MISMATCH"
+        if status == "OK":
+            (raw_dir / ds / "retrieved_on.txt").write_text(today() + "\n")
         print(f"{ds}: total-count={total} rows received={received} ({status})"
               + (f" missing pages: {missing}" if missing else ""))
         ok &= status == "OK"

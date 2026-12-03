@@ -52,6 +52,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Callable
 
 from iice.ingest.common import download, repo_root, sha256_file, today
 
@@ -94,10 +95,24 @@ class BondPage:
     csv_urls: list[str] = field(default_factory=list)
 
 
-def _get(url: str, dest: Path) -> str:
-    data = download(url, dest)
+def _html(path: Path) -> str:
+    return path.read_bytes().decode("utf-8", errors="replace")
+
+
+def _get(url: str, dest: Path, count: Callable[[str], int]) -> str:
+    """An inventory page; `count` gives the links or options that prove it is the expected page.
+    The inventory follows the site (bonds mature, years are added), so the count may fall."""
+    data = download(url, dest, lambda p: count(_html(p)), shrink_ok=True)
     time.sleep(THROTTLE_S)
     return data.decode("utf-8", errors="replace")
+
+
+def _year_options(page_html: str) -> int:
+    return len(_YEAR_OPT.findall(page_html))
+
+
+def _csv_values(path: Path) -> int:
+    return parse_csv(path.read_bytes(), path.name).nonempty_values
 
 
 def bond_pages(listing_html: str) -> list[str]:
@@ -123,10 +138,10 @@ def inventory(raw_dir: Path) -> list[BondPage]:
     pages_dir = raw_dir / "pages"
     out: list[BondPage] = []
     for listing, status in ((INDEX_PAGE, "outstanding"), (ARCHIVE_PAGE, "matured")):
-        text = _get(listing, pages_dir / f"{status}.html")
+        text = _get(listing, pages_dir / f"{status}.html", lambda t: len(bond_pages(t)))
         for url in bond_pages(text):
             slug = url.rstrip("/").rsplit("/", 1)[-1]
-            first = _get(url + "index.html", pages_dir / slug / "index.html")
+            first = _get(url + "index.html", pages_dir / slug / "index.html", _year_options)
             m = _TITLE.search(first)
             title = html.unescape(re.sub(r"\s+", " ", m.group(1))).split(" - MEF")[0].strip() if m else slug
             years = sorted({int(y) for y in _YEAR_OPT.findall(first)})
@@ -134,7 +149,7 @@ def inventory(raw_dir: Path) -> list[BondPage]:
             for y in years:
                 if y < FIRST_CSV_YEAR:
                     continue
-                t = _get(f"{url}index.html?selezione-anno={y}", pages_dir / slug / f"{y}.html")
+                t = _get(f"{url}index.html?selezione-anno={y}", pages_dir / slug / f"{y}.html", _year_options)
                 for u in csv_links(t):
                     if u not in bp.csv_urls:
                         bp.csv_urls.append(u)
@@ -308,7 +323,7 @@ def print_inventory(inv: list[BondPage], raw_dir: Path, offline: bool) -> None:
             url = bp.csv_urls[0]  # most recent first, as listed
             p = raw_path(raw_dir, url)
             if not offline and not p.exists():
-                download(url, p)
+                download(url, p, _csv_values)
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             print(f"   ISIN {cf.isin}  godimento {cf.dated_date}  scadenza {cf.maturity_date}"
@@ -329,7 +344,7 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
         for url in bp.csv_urls:
             p = raw_path(raw_dir, url)
             if not offline and not p.exists():
-                download(url, p)
+                download(url, p, _csv_values)
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             by_isin.setdefault(cf.isin, []).append(cf)

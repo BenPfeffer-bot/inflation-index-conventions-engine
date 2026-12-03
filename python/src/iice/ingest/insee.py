@@ -156,12 +156,9 @@ def fetch(raw_dir: Path) -> list[Series]:
     out = []
     for idbanks in CANDIDATES.values():
         for idbank in idbanks:
-            url = BDM_API.format(idbank=idbank)
-            data = download(url, raw_path(raw_dir, idbank))
-            try:
-                out.append(parse_sdmx(data, idbank))
-            except (ValueError, ET.ParseError) as e:
-                raise ValueError(f"{url}: {e}\n{data[:2000]!r}") from e
+            download(BDM_API.format(idbank=idbank), raw_path(raw_dir, idbank),
+                     lambda p, i=idbank: len(parse_sdmx(p.read_bytes(), i).values))
+            out.append(load_series(raw_dir, idbank))
     return out
 
 

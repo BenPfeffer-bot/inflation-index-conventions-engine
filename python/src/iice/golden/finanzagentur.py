@@ -239,7 +239,7 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
         raw = raw_dir / fname
         url = BASE_URL + fname
         if not offline:
-            download(url, raw)
+            download(url, raw, lambda p, base=base, key=key: parse_archive(p, base, key).nonempty_cells)
         a = parse_archive(raw, base, key)
         rows = golden_rows(a)
         _write_csv(out_dir / csv_name, GOLDEN_HEADER, rows)

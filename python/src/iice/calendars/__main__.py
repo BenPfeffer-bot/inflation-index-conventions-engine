@@ -6,6 +6,7 @@ import argparse
 import datetime as dt
 import sys
 import time
+from typing import Callable
 
 try:
     import tomllib
@@ -18,21 +19,32 @@ from . import business as biz
 from . import publication as pub
 from .common import write_business, write_publication
 
-# Saved file -> (URL, source key, note). Eurostat's calendar page draws its events from a JSON feed
-# that the page itself requests; the feed is read with a plain GET.
+def _ok(check: Callable[[str], object]) -> Callable[[Path], int]:
+    """Validator for `download`: the page parses. Calendar pages roll forward, so only a count of 0
+    (a page with none of the expected content) is refused, never a smaller one."""
+    def count(path: Path) -> int:
+        out = check(path.read_text(encoding="utf-8"))
+        return 1 if out is None else len(out[1] if isinstance(out, tuple) else out)
+    return count
+
+
+# Saved file -> (URL, validator). Eurostat's calendar page draws its events from a JSON feed that
+# the page itself requests; the feed is read with a plain GET.
 RAW_FILES = {
-    "ecb_t2.html": "https://www.ecb.europa.eu/paym/target/t2/html/index.en.html",
-    "fed_k8.html": "https://www.federalreserve.gov/aboutthefed/k8.htm",
-    "sifma_holidays.html": "https://www.sifma.org/resources/general/holiday-schedule/",
-    "govuk_bank_holidays.json": "https://www.gov.uk/bank-holidays.json",
-    "ons_release_calendar.ics": "https://www.ons.gov.uk/calendar/releasecalendar",
+    "ecb_t2.html": ("https://www.ecb.europa.eu/paym/target/t2/html/index.en.html", _ok(biz.check_ecb_rule)),
+    "fed_k8.html": ("https://www.federalreserve.gov/aboutthefed/k8.htm", _ok(biz.parse_fed_k8)),
+    "sifma_holidays.html": ("https://www.sifma.org/resources/general/holiday-schedule/", _ok(biz.parse_sifma_us)),
+    "govuk_bank_holidays.json": ("https://www.gov.uk/bank-holidays.json", _ok(biz.parse_govuk_bank_holidays)),
+    "ons_release_calendar.ics": ("https://www.ons.gov.uk/calendar/releasecalendar",
+                                 _ok(lambda t: pub.parse_ons_ics(t, "UKRPI"))),
     "eurostat_events.json": (
         "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z"
         "&end=2027-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator="
-        "&authorInclude=&authorExclude="
+        "&authorInclude=&authorExclude=",
+        _ok(pub.parse_eurostat_events),
     ),
-    "insee_ir_ipc.html": "https://www.insee.fr/fr/statistiques/9131332",
-    "statjp_cpi_schedule.html": "https://www.stat.go.jp/english/data/cpi/1582.html",
+    "insee_ir_ipc.html": ("https://www.insee.fr/fr/statistiques/9131332", _ok(pub.parse_insee_ipc)),
+    "statjp_cpi_schedule.html": ("https://www.stat.go.jp/english/data/cpi/1582.html", _ok(pub.parse_statjp_schedule)),
 }
 
 TARGET2_COVERAGE = (2023, 2040)
@@ -44,9 +56,9 @@ PUBLICATION_INDICES_BLOCKED = {
 def fetch(data: Path) -> int:
     raw = data / "raw" / "calendars"
     sums = []
-    for name, url in RAW_FILES.items():
+    for name, (url, check) in RAW_FILES.items():
         dest = raw / name
-        download(url, dest)
+        download(url, dest, check, shrink_ok=True)
         sums.append(f"{sha256_file(dest)}  {name}")
         print(f"fetched {name} ({dest.stat().st_size} bytes)")
         time.sleep(1.0)
