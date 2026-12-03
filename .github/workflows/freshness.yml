@@ -35,12 +35,15 @@ jobs:
     timeout-minutes: 60
     steps:
       # Credentials stay in the checkout: the pull request path pushes the data branch.
+      # Full history: the data branch is compared with the base to find commits the push would overwrite.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - name: Install
-        run: python -m pip install ".[ingest]"
+        run: python -m pip install ".[dev,ingest]"
       - name: Keep the fixings before the fetch
         run: cp -r data/fixings "$RUNNER_TEMP/fixings-before"
 
@@ -66,35 +69,66 @@ jobs:
           code=0
           python -m iice.ingest.validate data 2>&1 | tee "$RUNNER_TEMP/validate.log" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Golden replay
+        id: golden
+        run: |
+          code=0
+          iice verify-golden --data data 2>&1 | tee "$RUNNER_TEMP/golden.log" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Tests
+        id: tests
+        run: |
+          code=0
+          python -m pytest python/tests -q 2>&1 | tee "$RUNNER_TEMP/tests.log" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      # The remote head read here is the lease of the push: a branch moved since then is not overwritten.
+      - name: Read the data branch
+        id: branch
+        run: |
+          head=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
+          : > "$RUNNER_TEMP/branch.log"
+          if [ -n "$head" ]; then
+            git fetch --no-tags origin "$head"
+            git log --format='%h %an' "HEAD..$head" > "$RUNNER_TEMP/branch.log"
+          fi
+          cat "$RUNNER_TEMP/branch.log"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
       - name: Diff and decide
         id: decide
         env:
           FETCH_CODE: ${{ steps.fetch.outputs.code }}
           STATUS_CODE: ${{ steps.status.outputs.code }}
           VALIDATE_CODE: ${{ steps.validate.outputs.code }}
+          GOLDEN_CODE: ${{ steps.golden.outputs.code }}
+          TESTS_CODE: ${{ steps.tests.outputs.code }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           action=$(python -m iice.ingest.diff_fixings "$RUNNER_TEMP/fixings-before" data/fixings \
             --fetch-code "$FETCH_CODE" --fetch-log "$RUNNER_TEMP/fetch.log" \
             --validate-code "$VALIDATE_CODE" --validate-log "$RUNNER_TEMP/validate.log" \
             --status-code "$STATUS_CODE" --status-json "$RUNNER_TEMP/status.json" \
+            --golden-code "$GOLDEN_CODE" --golden-log "$RUNNER_TEMP/golden.log" \
+            --tests-code "$TESTS_CODE" --tests-log "$RUNNER_TEMP/tests.log" \
+            --branch-log "$RUNNER_TEMP/branch.log" \
             --run-url "$RUN_URL" --body "$RUNNER_TEMP/body.md")
           echo "action=$action" >> "$GITHUB_OUTPUT"
           { echo "decision: $action"; echo; cat "$RUNNER_TEMP/body.md"; } >> "$GITHUB_STEP_SUMMARY"
 
       # Only data/fixings goes into the pull request; the branch is rebuilt from the base on every run.
+      # decide routes to the issue when the branch holds a commit not authored by the bot.
       - name: Open or update the pull request
         if: steps.decide.outputs.action == 'pr'
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.ref_name }}
+          LEASE: ${{ steps.branch.outputs.head }} # empty: the branch must still not exist
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git switch -C "$BRANCH"
           git add data/fixings
           git commit -m "Add new fixings from the weekly fetch"
-          git push --force origin "$BRANCH"
+          git push --force-with-lease="refs/heads/$BRANCH:$LEASE" origin "$BRANCH"
           pr=$(gh pr list --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[0].number // empty')
           if [ -n "$pr" ]; then
             gh pr edit "$pr" --title "$PR_TITLE" --body-file "$RUNNER_TEMP/body.md"
