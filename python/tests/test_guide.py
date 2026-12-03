@@ -55,7 +55,7 @@ def test_guide_has_no_unchecked_code_block():
 def test_pycon_blocks(guide_env):
     globs: dict = {}
     parser, report = doctest.DocTestParser(), []
-    runner = doctest.DocTestRunner(optionflags=FLAGS)
+    runner = doctest.DocTestRunner(verbose=False, optionflags=FLAGS)
     for line, body in _blocks("pycon"):
         test = parser.get_doctest(body, globs, f"GUIDE.md:{line}", str(GUIDE), line)
         runner.run(test, out=report.append, clear_globs=False)
