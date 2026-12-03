@@ -207,6 +207,11 @@ def test_io_error_on_missing_directory(tmp_path: Path) -> None:
         iice.Engine.from_data_dir(str(tmp_path / "nope"))
 
 
+def test_io_error_on_a_directory_that_is_not_data() -> None:
+    with pytest.raises(iice.IoError):
+        iice.Engine.from_data_dir("/usr")
+
+
 def test_invalid_date_argument(mini: iice.Engine) -> None:
     with pytest.raises(iice.InvalidArgument):
         mini.index_ratio(BOND, "2026-02-30")

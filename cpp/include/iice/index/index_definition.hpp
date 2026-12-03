@@ -36,6 +36,14 @@ struct IndexDefinition {
     std::vector<IndexBase> bases;
     std::vector<Rebasing> rebasings;
 
+    [[nodiscard]] bool has_base(const BaseId& b) const {
+        if (b == current_base) return true;
+        for (const auto& x : bases) {
+            if (x.id == b) return true;
+        }
+        return false;
+    }
+
     [[nodiscard]] const Rebasing* find_rebasing(const BaseId& from, const BaseId& to) const {
         for (const auto& r : rebasings) {
             if (r.from_base == from && r.to_base == to) return &r;
