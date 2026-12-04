@@ -33,6 +33,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -120,13 +121,23 @@ def _get(url: str, dest: Path, last: list[float]) -> bytes:
 def fetch_dataset(dataset: str, raw_dir: Path, retries: int = 3) -> tuple[int, int, list[int]]:
     """Download every page of `dataset`. Returns (total-count announced, rows received, missing pages).
 
-    Pages go to <raw_dir>/.part/<dataset>/ first. The stored pages are replaced, as a whole, only
-    when every page arrived, the rows add up to total-count, every row holds what the golden build
-    reads (CHECKS) and they are not fewer than the stored rows; otherwise the stored pages stay and ValueError says why (missing pages are returned)."""
+    Pages go first to a staging directory of this run only, <raw_dir>/.part-<unique>/<dataset>/. The
+    stored pages are replaced, as a whole, only when every page arrived, the rows add up to
+    total-count, every row holds what the golden build reads (CHECKS) and they are not fewer than the
+    stored rows; otherwise the stored pages stay and ValueError says why (missing pages are returned).
+    The stored pages are moved into the staging directory before the new ones go in, and moved back if
+    that fails; the run removes its staging directory and nothing else."""
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix=".part-", dir=raw_dir))
+    try:
+        return _fetch_staged(dataset, raw_dir, stage, retries)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
+def _fetch_staged(dataset: str, raw_dir: Path, stage: Path, retries: int) -> tuple[int, int, list[int]]:
     base = query_url(dataset)
     last = [0.0]
-    stage = raw_dir / ".part"
-    shutil.rmtree(stage / dataset, ignore_errors=True)
     first = json.loads(_get(base + "&page%5Bnumber%5D=1", page_path(stage, dataset, 1), last))
     total, pages = int(first["meta"]["total-count"]), int(first["meta"]["total-pages"])
     missing = []
@@ -162,14 +173,15 @@ def fetch_dataset(dataset: str, raw_dir: Path, retries: int = 3) -> tuple[int, i
         stored = 0
     if received < stored:
         raise ValueError(f"{dataset}: {received} rows received, fewer than the {stored} stored; stored pages kept")
-    old = raw_dir / ".old" / dataset
-    shutil.rmtree(old, ignore_errors=True)
-    old.parent.mkdir(parents=True, exist_ok=True)
-    if (raw_dir / dataset).exists():
-        os.replace(raw_dir / dataset, old)
-    os.replace(stage / dataset, raw_dir / dataset)
-    shutil.rmtree(raw_dir / ".old", ignore_errors=True)
-    shutil.rmtree(stage, ignore_errors=True)
+    dest, backup = raw_dir / dataset, stage / ".old"
+    if dest.exists():
+        os.replace(dest, backup)
+    try:
+        os.replace(stage / dataset, dest)
+    except BaseException:
+        if backup.exists():
+            os.replace(backup, dest)
+        raise
     return total, received, missing
 
 

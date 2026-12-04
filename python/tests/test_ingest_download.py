@@ -223,6 +223,40 @@ def test_treasury_keeps_stored_pages_when_the_new_set_is_shorter(tmp_path, serve
     assert sorted(p.name for p in raw.iterdir()) == [ds]
 
 
+def test_treasury_keeps_stored_pages_when_installing_the_new_set_fails(tmp_path, serve, monkeypatch):
+    raw = tmp_path / "treasury"
+    shutil.copytree(TREASURY_FIX, raw)
+    ds = treasury.SUMMARY
+    before = treasury.raw_sha256(raw, ds)
+    rows = _treasury_rows(ds)
+    serve(_treasury_page(1, 1, rows + rows[:1]))  # a good, longer set
+    real = treasury.os.replace
+
+    def replace(src, dst):
+        if Path(dst) == raw / ds and Path(src).name == ds:
+            raise OSError("disk full")
+        return real(src, dst)
+
+    monkeypatch.setattr(treasury.os, "replace", replace)
+    with pytest.raises(OSError, match="disk full"):
+        treasury.fetch_dataset(ds, raw)
+    assert treasury.raw_sha256(raw, ds) == before
+    assert sorted(p.name for p in raw.iterdir()) == sorted(p.name for p in TREASURY_FIX.iterdir())
+
+
+def test_treasury_run_removes_only_its_own_staging(tmp_path, serve):
+    """Another run's staging directory on the same raw directory is left alone."""
+    raw = tmp_path / "treasury"
+    shutil.copytree(TREASURY_FIX, raw)
+    other = raw / ".part" / treasury.SUMMARY / "page-0001.json"
+    other.parent.mkdir(parents=True)
+    other.write_text("{}")
+    serve(_treasury_page(1, 1, _treasury_rows(treasury.SUMMARY)))
+    assert treasury.fetch_dataset(treasury.SUMMARY, raw)[2] == []
+    assert other.exists()
+    assert sorted(p.name for p in raw.iterdir()) == sorted([".part", *(p.name for p in TREASURY_FIX.iterdir())])
+
+
 @pytest.mark.parametrize("ds, field", [(treasury.DETAIL, "ref_cpi"), (treasury.DETAIL, "index_ratio"),
                                        (treasury.SUMMARY, "ref_cpi_on_dated_date")])
 def test_treasury_keeps_stored_pages_when_a_row_lacks_a_value(tmp_path, serve, ds, field):
