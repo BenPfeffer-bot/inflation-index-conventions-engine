@@ -229,6 +229,16 @@ def test_verify_golden_reports_issuers_absent_from_the_data_dir(tmp_path: Path, 
     assert capsys.readouterr().out.startswith("dmo: not in this data directory (frozen snapshot")
 
 
+@pytest.mark.parametrize("issuer", [[], ["treasury"], ["dmo"]])
+def test_verify_golden_refuses_a_root_that_is_not_a_data_dir(tmp_path: Path, capsys, issuer: list[str]) -> None:
+    """An absent issuer passes only inside a valid data directory: a wrong --data is an error."""
+    (tmp_path / "empty").mkdir()
+    for root in (tmp_path / "nonexistent", tmp_path / "empty"):
+        assert cli.main(["verify-golden", *issuer, "--data", str(root)]) == 1
+        captured = capsys.readouterr()
+        assert "IoError" in captured.err and "not in this data directory" not in captured.out
+
+
 # ---- fetch ----------------------------------------------------------------------------
 
 

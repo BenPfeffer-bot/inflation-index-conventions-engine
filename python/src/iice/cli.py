@@ -108,11 +108,13 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
 
     A row is compared as a string. allow_unverified is passed only for rows whose
     computation reads an UNVERIFIED convention field. Any difference, or no golden
-    file at all, is a failure. A known issuer whose directory is absent (a user data
-    directory holds no AFT or DMO snapshot) is reported on one line, not failed.
+    file at all, is a failure, and so is a root that is not a data directory. A known issuer whose
+    directory is absent from a valid data directory (a user data directory holds no AFT or DMO
+    snapshot) is reported on one line, not failed.
     """
     try:
         root = _data_root(args.data)
+        eng = _engine(str(root))  # first: an absent issuer passes only inside a valid data directory
         golden = root / "golden"
         present = {p.name.lower() for p in golden.iterdir() if p.is_dir()} if golden.is_dir() else set()
         issuer = args.issuer.lower() if args.issuer else None
@@ -128,7 +130,6 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
         if not files:
             _error(f"error: no golden CSV under {golden}" + (f" for issuer {args.issuer}" if args.issuer else ""))
             return 1
-        eng = _engine(str(root))
     except iice.Error as e:
         _error(f"error: {e}")
         return 1
