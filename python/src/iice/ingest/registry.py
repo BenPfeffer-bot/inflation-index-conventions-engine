@@ -44,9 +44,9 @@ def finanzagentur(d: Path) -> dict:
     from iice.golden import finanzagentur as m
 
     stats = m.run(d / "golden" / "finanzagentur", d / "raw" / "finanzagentur", False, today(), None)
-    bad = [f for f in m.ARCHIVES if stats[f] != stats[m.ARCHIVES[f][0]]]
+    bad = [f for f in m.ARCHIVES if stats[f] != stats[m.ARCHIVES[f][0]] or stats[f] == 0]
     if bad:
-        raise RuntimeError(f"finanzagentur: data cells and golden rows differ for {bad}")
+        raise RuntimeError(f"finanzagentur: data cells and golden rows differ, or are empty, for {bad}")
     return {"rows": sum(stats[c] for c, _, _ in m.ARCHIVES.values())}
 
 

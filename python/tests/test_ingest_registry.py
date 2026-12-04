@@ -72,3 +72,12 @@ def test_eurostat_refuses_to_run_with_only_some_archives(tmp_path):
     with pytest.raises(FileNotFoundError, match="archiv_referenzindex_bj2025.csv"):
         registry.SOURCES["eurostat"](tmp_path)
     assert not (tmp_path / "raw").exists() and not (tmp_path / "fixings").exists()
+
+
+def test_finanzagentur_entry_refuses_an_archive_without_golden_rows(tmp_path, monkeypatch):
+    from iice.golden import finanzagentur as m
+
+    empty = {k: 0 for f, (csv_name, _, _) in m.ARCHIVES.items() for k in (f, csv_name)}
+    monkeypatch.setattr(m, "run", lambda *a, **k: empty)
+    with pytest.raises(RuntimeError, match="or are empty"):
+        registry.finanzagentur(tmp_path)
