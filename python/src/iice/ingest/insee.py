@@ -38,7 +38,8 @@ import argparse
 import re
 import sys
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
 from pathlib import Path
 
 from iice.ingest.common import Fixing, download, merge_fixings, read_fixings, repo_root, today, write_fixings
@@ -46,6 +47,7 @@ from iice.ingest.common import Fixing, download, merge_fixings, read_fixings, re
 INDEX_ID = "FRCPI_XT"
 PUBLISHER = "INSEE"
 BDM_API = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/{idbank}"
+LEGACY_KEY = "aft-oati-ipc"  # source key of the stores written before ADR-0017
 
 # base id -> idbank of the France series (same as data/indices/FRCPI_XT.toml [[bases]] series_key)
 SERIES: dict[str, str] = {
@@ -171,15 +173,37 @@ def build_snapshot(raw_dir: Path, retrieved_on: str) -> tuple[list[Fixing], list
     return rows, pending
 
 
+def migrate_legacy(rows: list[Fixing], raw_dir: Path) -> tuple[list[Fixing], int]:
+    """A store written before ADR-0017 holds rows with source_key `aft-oati-ipc` (AFT first
+    publications), a key sources/frcpi.toml no longer defines. Each such row whose value equals the
+    BDM value of its month and base becomes `insee-bdm-<idbank>`, every other field kept; any other
+    row is left as it is. A legacy row the BDM does not confirm stops the run."""
+    def is_legacy(f: Fixing) -> bool:
+        return f.index_id == INDEX_ID and f.source_key == LEGACY_KEY
+
+    legacy = [f for f in rows if is_legacy(f)]
+    if not legacy:
+        return rows, 0
+    served = {base: load_series(raw_dir, idbank).values for base, idbank in SERIES.items()}
+    bad = [f"{f.ref_month} {f.base} {f.value} (BDM {served.get(f.base, {}).get(f.ref_month, 'absent')})"
+           for f in legacy
+           if f.ref_month not in served.get(f.base, {}) or Decimal(served[f.base][f.ref_month]) != Decimal(f.value)]
+    if bad:
+        raise ValueError(f"{INDEX_ID}: {len(bad)} {LEGACY_KEY} rows differ from the INSEE BDM, store left as it "
+                         f"is; rebuild it from the BDM: " + ", ".join(bad))
+    return [replace(f, source_key=source_key(SERIES[f.base])) if is_legacy(f) else f for f in rows], len(legacy)
+
+
 def update_fixings(out: Path, raw_dir: Path, retrieved_on: str | None = None) -> dict:
     snapshot, pending = build_snapshot(raw_dir, retrieved_on or today())
-    merged, stats = merge_fixings(read_fixings(Path(out)), snapshot)
+    existing, migrated = migrate_legacy(read_fixings(Path(out)), raw_dir)
+    merged, stats = merge_fixings(existing, snapshot)
     write_fixings(Path(out), merged)
     counts: dict[tuple[str, str], int] = {}
     for f in merged:
         if f.index_id == INDEX_ID:
             counts[(f.base, f.vintage)] = counts.get((f.base, f.vintage), 0) + 1
-    stats.update(rows=len(merged), by_base_vintage=counts, not_definitive=pending)
+    stats.update(rows=len(merged), by_base_vintage=counts, not_definitive=pending, migrated_from_aft=migrated)
     return stats
 
 

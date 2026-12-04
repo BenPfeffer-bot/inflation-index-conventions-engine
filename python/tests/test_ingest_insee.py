@@ -6,6 +6,7 @@ for 1998, 1999-01..02, 2006-01..02, 2015-11..2016-01 and 2025-11..2026-02.
 
 import re
 import shutil
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -17,7 +18,7 @@ except ModuleNotFoundError:  # Python < 3.11
     tomllib = pytest.importorskip("tomli")
 
 from iice.ingest import insee
-from iice.ingest.common import read_fixings
+from iice.ingest.common import read_fixings, write_fixings
 
 FIXTURES = Path(__file__).parent / "fixtures" / "insee"
 ROOT = Path(__file__).resolve().parents[2]
@@ -142,3 +143,35 @@ def test_a_store_holding_revisions_matches_a_fresh_build(tmp_path):
     p.write_text(p.read_text(encoding="utf-8").replace('OBS_VALUE="99.57"', 'OBS_VALUE="99.58"'), encoding="utf-8")
     insee.update_fixings(store, raw, retrieved_on="2026-12-02")
     _assert_store_matches_a_fresh_build(raw, store, tmp_path)
+
+
+LEGACY_STORE = FIXTURES / "FRCPI_XT_before_adr17.csv"  # the store on main, cut to the fixture months
+
+
+def test_a_store_written_before_adr17_is_migrated_to_the_bdm_keys(tmp_path):
+    store = tmp_path / "FRCPI_XT.csv"
+    legacy = read_fixings(LEGACY_STORE)
+    # a month revised locally: first value 99.4, then 99.5, the value the BDM serves today
+    rows = [replace(legacy[0], value="99.4")] + legacy[1:] + [
+        replace(legacy[0], vintage="revised", revision=1, retrieved_on="2026-12-02")]
+    write_fixings(store, rows)
+
+    stats = insee.update_fixings(store, FIXTURES, retrieved_on="2026-12-04")
+    expected = [replace(r, source_key=f"insee-bdm-{insee.SERIES[r.base]}") for r in rows]
+    assert sorted(read_fixings(store), key=str) == sorted(expected, key=str)
+    assert stats["migrated_from_aft"] == 13
+    assert (stats["new"], stats["revised"], stats["unchanged"]) == (0, 0, len(legacy))
+    stats = insee.update_fixings(store, FIXTURES, retrieved_on="2026-12-05")
+    assert stats["migrated_from_aft"] == 0 and stats["new"] == 0
+
+
+def test_a_legacy_row_the_bdm_does_not_confirm_stops_the_run(tmp_path):
+    store = tmp_path / "FRCPI_XT.csv"
+    store.write_text(LEGACY_STORE.read_text(encoding="utf-8").replace(
+        "2025-12,2025=100,99.95,final,0,INSEE,,aft-oati-ipc", "2025-12,2025=100,99.96,final,0,INSEE,,aft-oati-ipc"),
+        encoding="utf-8")
+    before = store.read_bytes()
+    with pytest.raises(ValueError, match=r"1 aft-oati-ipc rows differ from the INSEE BDM.*2025-12 2025=100 99\.96 "
+                                         r"\(BDM 99\.95\)"):
+        insee.update_fixings(store, FIXTURES)
+    assert store.read_bytes() == before
