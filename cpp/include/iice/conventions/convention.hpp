@@ -60,7 +60,7 @@ struct RebasingRule {
 
 struct Convention {
     ConventionId id;
-    std::string kind;  // bond | swap
+    std::string kind;  // bond
 
     Field<IndexId> index;
     Field<int> lag_months;

@@ -52,6 +52,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Callable
 
 from iice.ingest.common import download, repo_root, sha256_file, today
 
@@ -64,7 +65,7 @@ SOURCE_KEYS = {"2015=100": "mef-coefficienti-b2015", "2025=100": "mef-coefficien
 GOLDEN_HEADER = ["issuer", "instrument_id", "date", "quantity", "expected", "base", "source_key"]
 MANIFEST_HEADER = ["issuer", "file", "url", "retrieved_on", "sha256", "licence"]
 FIRST_CSV_YEAR = 2020
-THROTTLE_S = 0.3
+THROTTLE_S = 1.0  # at least 1 s between two files of the same site
 
 _MONTHS = {"gen": 1, "feb": 2, "mar": 3, "apr": 4, "mag": 5, "giu": 6,
            "lug": 7, "ago": 8, "set": 9, "ott": 10, "nov": 11, "dic": 12}
@@ -94,10 +95,36 @@ class BondPage:
     csv_urls: list[str] = field(default_factory=list)
 
 
-def _get(url: str, dest: Path) -> str:
-    data = download(url, dest)
+def _html(path: Path) -> str:
+    return path.read_bytes().decode("utf-8", errors="replace")
+
+
+def _get(url: str, dest: Path, count: Callable[[str], list], shrink_ok: bool = False) -> str:
+    """An inventory page; `count` gives the links or options that prove it is the expected page.
+    Only the outstanding listing may hold fewer of them than the stored page (bonds mature)."""
+    data = download(url, dest, lambda p: count(_html(p)), shrink_ok=shrink_ok)
     time.sleep(THROTTLE_S)
     return data.decode("utf-8", errors="replace")
+
+
+def _year_options(page_html: str) -> list:
+    return _YEAR_OPT.findall(page_html) + csv_links(page_html)
+
+
+def _bond_page(page_html: str) -> list:
+    """A bond page: its title and years (its CSV links follow the year shown, so they are not
+    counted). Some bonds listed in the archive lead to the site's « Errore 404 » page (served with
+    HTTP 200, no year): kept as the site serves it, it lists no file, and it never replaces a stored
+    page that listed years. Any other page without a year is not a bond page."""
+    titles, years = _TITLE.findall(page_html), _YEAR_OPT.findall(page_html)
+    if not years and not any(t.strip().startswith("Errore 404") for t in titles):
+        raise ValueError(f"no year and not the site's 404 page (title {titles[:1]})")
+    return titles + years
+
+
+def _csv_values(path: Path) -> list:
+    cf = parse_csv(path.read_bytes(), path.name)
+    return [(cf.isin, cf.dated_date, cf.maturity_date, cf.coupon, cf.base, cf.base_date, cf.base_ir)] + cf.rows
 
 
 def bond_pages(listing_html: str) -> list[str]:
@@ -123,10 +150,10 @@ def inventory(raw_dir: Path) -> list[BondPage]:
     pages_dir = raw_dir / "pages"
     out: list[BondPage] = []
     for listing, status in ((INDEX_PAGE, "outstanding"), (ARCHIVE_PAGE, "matured")):
-        text = _get(listing, pages_dir / f"{status}.html")
+        text = _get(listing, pages_dir / f"{status}.html", bond_pages, shrink_ok=status == "outstanding")
         for url in bond_pages(text):
             slug = url.rstrip("/").rsplit("/", 1)[-1]
-            first = _get(url + "index.html", pages_dir / slug / "index.html")
+            first = _get(url + "index.html", pages_dir / slug / "index.html", _bond_page)
             m = _TITLE.search(first)
             title = html.unescape(re.sub(r"\s+", " ", m.group(1))).split(" - MEF")[0].strip() if m else slug
             years = sorted({int(y) for y in _YEAR_OPT.findall(first)})
@@ -134,7 +161,7 @@ def inventory(raw_dir: Path) -> list[BondPage]:
             for y in years:
                 if y < FIRST_CSV_YEAR:
                     continue
-                t = _get(f"{url}index.html?selezione-anno={y}", pages_dir / slug / f"{y}.html")
+                t = _get(f"{url}index.html?selezione-anno={y}", pages_dir / slug / f"{y}.html", _year_options)
                 for u in csv_links(t):
                     if u not in bp.csv_urls:
                         bp.csv_urls.append(u)
@@ -290,8 +317,16 @@ def instrument_toml(isin: str, files: list[CoeffFile], name: str) -> str:
 
 
 def _save_inventory(raw_dir: Path, inv: list[BondPage]) -> None:
+    """Write the inventory, unless it lost a CSV file of the stored one: the golden build reads only
+    the files listed there."""
+    path = raw_dir / "inventory.json"
+    if path.exists():
+        lost = {u for b in _load_inventory(raw_dir) for u in b.csv_urls} - {u for b in inv for u in b.csv_urls}
+        if lost:
+            raise ValueError(f"inventory lost {len(lost)} CSV files of the stored one (first {min(lost)});"
+                             f" {path} kept")
     raw_dir.mkdir(parents=True, exist_ok=True)
-    (raw_dir / "inventory.json").write_text(json.dumps([asdict(b) for b in inv], indent=1), encoding="utf-8")
+    path.write_text(json.dumps([asdict(b) for b in inv], indent=1), encoding="utf-8")
 
 
 def _load_inventory(raw_dir: Path) -> list[BondPage]:
@@ -308,7 +343,7 @@ def print_inventory(inv: list[BondPage], raw_dir: Path, offline: bool) -> None:
             url = bp.csv_urls[0]  # most recent first, as listed
             p = raw_path(raw_dir, url)
             if not offline and not p.exists():
-                download(url, p)
+                download(url, p, _csv_values)
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             print(f"   ISIN {cf.isin}  godimento {cf.dated_date}  scadenza {cf.maturity_date}"
@@ -329,7 +364,7 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
         for url in bp.csv_urls:
             p = raw_path(raw_dir, url)
             if not offline and not p.exists():
-                download(url, p)
+                download(url, p, _csv_values)
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             by_isin.setdefault(cf.isin, []).append(cf)

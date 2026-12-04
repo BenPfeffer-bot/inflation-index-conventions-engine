@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<rss version="2.0">
+    <channel>
+        <title>Publications conjoncturelles</title>
+        <link>https://www.insee.fr</link>
+        <description>Les dernières mises à jour, les parutions d’indicateurs conjoncturels et de publications</description>
+        <language>fr</language>
+        <copyright>© Copyright Insee</copyright>
+        <webMaster>webmaster@insee.fr</webMaster>
+        <pubDate>Fri, 04 Dec 2026 07:45:00 GMT</pubDate>
+        <image>
+            <url>https://www.insee.fr/static/img/logoInseeFr.svg</url>
+            <title>Institut national de la statistique et des études économiques</title>
+            <link>https://www.insee.fr/fr/statistiques?debut=0&amp;categorie=10</link>
+            <width>50</width>
+            <height>50</height>
+            <description>Institut national de la statistique et des études économiques</description>
+        </image>
+        <item>
+            <title>En octobre 2026, la production manufacturière augmente fortement (+2,2 %)</title>
+            <link>https://www.insee.fr/fr/statistiques/9180144</link>
+            <description>En octobre 2026, la production augmente fortement dans l’industrie manufacturière (+2,2 % après +0,3 % en septembre 2026). Elle rebondit nettement dans l'ensemble de l'industrie (+1,7 % après ‑0,6 %).</description>
+            <pubDate>Fri, 04 Dec 2026 07:45:00 GMT</pubDate>
+        </item>
+        <item>
+            <title>Au troisième trimestre 2026, l’emploi salarié est stable sur le trimestre et en recul sur un an (-0,3 %)</title>
+            <link>https://www.insee.fr/fr/statistiques/9164251</link>
+            <description>Au troisième trimestre 2026, l’emploi salarié est stable (0,0 %, soit -12 200 emplois) après une quasi-stabilité au trimestre précédent (-0,1 %, soit -26 100 emplois). Pour le cinquième trimestre consécutif, il se situe sous son niveau d’un an auparavant : -0,3 % par rapport au troisième trimestre 2025 (soit -94 400 emplois), mais il dépasse encore nettement son niveau d’avant la crise sanitaire, fin 2019 (+4,8 % soit +1,2 million d’emplois).Dans le secteur privé, l’emploi salarié est quasi stable (-0,1 %), comme au trimestre précédent (soit -29 000 emplois après -28 400 emplois). Sur un an, il baisse de 0,5 % (soit ‑109 000 emplois) : iI s’agit du septième trimestre consécutif de recul sur un an. Par rapport au premier trimestre 2024, où l'emploi salarié privé a atteint son sommet, il a baissé de 0,7 % (soit -137 700 emplois). Il excède toutefois encore largement son niveau d’avant-crise sanitaire, fin 2019 (+5,1 %, soit +1,0 million d'emplois). Dans la fonction publique, l’emploi salarié est en hausse au troisième trimestre 2026 (+0,3 %, soit +16 800 emplois) après une stabilité au trimestre précédent (0,0 %, soit +2 300 emplois). Sur un an, l’emploi salarié public augmente légèrement (+0,2 %, soit +14 500 emplois). Il reste nettement au-dessus de son niveau d’avant-crise sanitaire (+3,9 %, soit +0,2 million d’emplois). Sur un an, l’emploi salarié public continue d’augmenter pour les contractuels et de baisser pour les fonctionnaires.</description>
+            <pubDate>Fri, 27 Nov 2026 07:45:00 GMT</pubDate>
+        </item>
+        <item>
+            <title>En novembre 2026, les prix à la consommation augmenteraient de 2,9 % sur un an</title>
+            <link>https://www.insee.fr/fr/statistiques/9161375</link>
+            <description></description>
+            <pubDate>Fri, 27 Nov 2026 07:45:00 GMT</pubDate>
+        </item>
+        <item>
+            <title>En octobre 2026, les prix à la consommation augmentent de 3,4 % sur un an</title>
+            <link>https://www.insee.fr/fr/statistiques/9131332</link>
+            <description></description>
+            <pubDate>Fri, 13 Nov 2026 07:45:00 GMT</pubDate>
+        </item>
+        <item>
+            <title>En octobre 2026, les prix à la consommation augmenteraient de 3,4 % sur un an</title>
+            <link>https://www.insee.fr/fr/statistiques/9107965</link>
+            <description></description>
+            <pubDate>Fri, 30 Oct 2026 07:45:00 GMT</pubDate>
+        </item>
+        <item>
+            <title>En septembre 2026, les prix à la consommation augmentent de 3,1 % sur un an</title>
+            <link>https://www.insee.fr/fr/statistiques/9080209</link>
+            <description></description>
+            <pubDate>Thu, 15 Oct 2026 06:45:00 GMT</pubDate>
+        </item>
+    </channel>
+</rss>

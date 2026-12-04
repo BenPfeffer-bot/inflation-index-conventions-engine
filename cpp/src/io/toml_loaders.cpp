@@ -213,6 +213,7 @@ Expected<RoundingChain> field_rounding(const RawField& r, std::string_view origi
         if (!mode) return make_error(data_error(origin, p + ".mode", mode.error().message + ": " + mode_s));
         chain.push_back(RoundingRule{static_cast<int>(*dec), *mode});
     }
+    if (chain.empty()) return make_error(data_error(origin, key + ".value", "empty rounding chain"));
     return chain;
 }
 
@@ -237,6 +238,11 @@ Expected<RebasingRule> field_rebasing(const RawField& r, std::string_view origin
             const toml::node* eff = t->get("effective_from");
             if (!eff) return make_error(data_error(origin, p + ".effective_from", "missing required key"));
             IICE_TRY(const Date d, node_date(*eff, origin, p + ".effective_from"));
+            for (const auto& s : rule.switches) {
+                if (s.effective_from == d) {
+                    return make_error(data_error(origin, p + ".effective_from", "two switches on " + d.to_string()));
+                }
+            }
             rule.switches.push_back(BaseSwitch{BaseId(from), BaseId(to), d});
         }
     }
@@ -367,10 +373,12 @@ Expected<IndexDefinition> parse_index_toml(std::string_view text, std::string_vi
             def.bases.push_back(std::move(b));
         }
     }
-    if (def.bases.empty() && def.current_base.empty()) {
-        return make_error(data_error(origin, "bases", "an index needs at least one base or a current_base"));
-    }
+    if (def.bases.empty()) return make_error(data_error(origin, "bases", "an index needs at least one base"));
     if (def.current_base.empty()) def.current_base = def.bases.back().id;
+    if (!def.has_base(def.current_base)) {
+        return make_error(data_error(origin, "current_base",
+                                     "current_base " + def.current_base.str() + " is not a base of the index"));
+    }
     if (const toml::node* n = root.get("rebasings")) {
         const toml::array* a = n->as_array();
         if (!a) return make_error(data_error(origin, "rebasings", "expected an array of tables"));
@@ -392,6 +400,16 @@ Expected<IndexDefinition> parse_index_toml(std::string_view text, std::string_vi
             IICE_TRY(const Decimal old_v, node_decimal(*ov, origin, p + ".old_value"));
             IICE_TRY(const Decimal new_v, node_decimal(*nv, origin, p + ".new_value"));
             IICE_TRY(const std::string src, req_string(*t, "source", origin, p + ".source"));
+            for (const std::string& b : {from, to}) {
+                if (!def.has_base(BaseId(b))) {
+                    return make_error(data_error(origin, p, "base " + b + " is not a base of the index"));
+                }
+            }
+            for (const auto& r : def.rebasings) {
+                if (r.from_base == BaseId(from)) {
+                    return make_error(data_error(origin, p + ".from_base", "two rebasings from base " + from));
+                }
+            }
             def.rebasings.push_back(Rebasing{BaseId(from), BaseId(to), *lm, old_v, new_v, SourceKey(src)});
         }
     }
@@ -404,8 +422,8 @@ Expected<Convention> parse_convention_toml(std::string_view text, std::string_vi
     IICE_TRY(const std::string id, req_string(root, "id", origin, "id"));
     c.id = ConventionId(id);
     c.kind = opt_string(root, "kind").value_or("bond");
-    if (c.kind != "bond" && c.kind != "swap") {
-        return make_error(data_error(origin, "kind", "kind must be bond or swap, got " + c.kind));
+    if (c.kind != "bond") {
+        return make_error(data_error(origin, "kind", "kind must be bond, got " + c.kind));
     }
 
     // Closed schema (shared contract): an unknown top-level key is an error.
@@ -509,13 +527,11 @@ Expected<Convention> parse_convention_toml(std::string_view text, std::string_vi
         FixingPolicy p{};
         if (v == "FirstPublication") {
             p = FixingPolicy::FirstPublication;
-        } else if (v == "LatestAsOf") {
-            p = FixingPolicy::LatestAsOf;
         } else if (v == "Final") {
             p = FixingPolicy::Final;
         } else {
             return make_error(data_error(origin, "fixing_policy.value",
-                                         "unknown fixing_policy (expected FirstPublication|LatestAsOf|Final): " + v));
+                                         "unknown fixing_policy (expected FirstPublication|Final): " + v));
         }
         c.fixing_policy = make_field(r, p);
     }
@@ -678,13 +694,17 @@ Expected<BusinessCalendar> parse_business_calendar_csv(std::string_view text, co
             to = *b;
         } else if (k == "weekend") {
             weekend.clear();
-            std::stringstream ss(v);
-            std::string item;
-            while (std::getline(ss, item, ',')) {
-                if (item.empty() || item.find_first_not_of(" 1234567") != std::string::npos) {
+            for (std::size_t start = 0;;) {
+                const std::size_t comma = v.find(',', start);
+                const std::string item = v.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+                const auto a = item.find_first_not_of(' ');
+                const auto b = item.find_last_not_of(' ');
+                if (a == std::string::npos || a != b || item[a] < '1' || item[a] > '7') {
                     return make_error(data_error(origin, "weekend", "expected ISO weekday numbers, e.g. 6,7"));
                 }
-                weekend.push_back(static_cast<unsigned>(std::stoi(item)));
+                weekend.push_back(static_cast<unsigned>(item[a] - '0'));
+                if (comma == std::string::npos) break;
+                start = comma + 1;
             }
         }
     }

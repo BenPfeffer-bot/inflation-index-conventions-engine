@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #include "iice/fixings/fixing_store.hpp"
 #include "support.hpp"
@@ -28,10 +30,8 @@ Fixing row(const char* month, const char* value, Vintage v, int revision, const 
     return f;
 }
 
-FixingQuery query(const char* month, FixingPolicy p, const char* as_of = "") {
-    FixingQuery q{IndexId("HICPXT_EA"), BaseId("2015=100"), M(month), p, std::nullopt, {}};
-    if (*as_of) q.as_of = D(as_of);
-    return q;
+FixingQuery query(const char* month, FixingPolicy p) {
+    return FixingQuery{IndexId("HICPXT_EA"), BaseId("2015=100"), M(month), p, {}};
 }
 
 std::string got(const Expected<Fixing>& f) { return f.has_value() ? f->published : "<" + f.error().what() + ">"; }
@@ -48,7 +48,7 @@ TEST(FixingStorePolicy, FirstPublicationTakesSmallestNonFlashRevision) {
         ASSERT_TRUE(s.add(revised_first ? revised : first).has_value());
         ASSERT_TRUE(s.add(revised_first ? first : revised).has_value());
         EXPECT_EQ(got(s.get(query("2025-12", FixingPolicy::FirstPublication))), "128.89") << revised_first;
-        EXPECT_EQ(got(s.get(query("2025-12", FixingPolicy::LatestAsOf))), "128.91") << revised_first;
+        EXPECT_EQ(got(s.get(query("2025-12", FixingPolicy::LatestIncludingFlash))), "128.91") << revised_first;
         EXPECT_EQ(got(s.get(query("2025-12", FixingPolicy::Final))), "128.89") << revised_first;
     }
 }
@@ -66,65 +66,13 @@ TEST(FixingStorePolicy, FirstPublicationPrefersEarlierStageOnEqualRevision) {
     ASSERT_TRUE(s.add(row("2026-01", "99.95", Vintage::Provisional, 0, "2026-02-25")).has_value());
     EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::FirstPublication))), "99.95");
     EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::Final))), "99.97");
-    EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::LatestAsOf))), "99.97");
-    EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::LatestAsOf, "2026-03-01"))), "99.95");
-}
-
-TEST(FixingStorePolicy, LatestAsOfRespectsCut) {
-    FixingStore s;
-    ASSERT_TRUE(s.add(row("2025-12", "128.89", Vintage::Final, 0, "2026-01-20")).has_value());
-    ASSERT_TRUE(s.add(row("2025-12", "128.91", Vintage::Revised, 1, "2026-07-17")).has_value());
-    EXPECT_EQ(got(s.get(query("2025-12", FixingPolicy::LatestAsOf, "2026-07-16"))), "128.89");
-    EXPECT_EQ(got(s.get(query("2025-12", FixingPolicy::LatestAsOf, "2026-07-17"))), "128.91");
-    auto early = s.get(query("2025-12", FixingPolicy::LatestAsOf, "2026-01-19"));
-    ASSERT_FALSE(early.has_value());
-    EXPECT_EQ(early.error().code, ErrorCode::FixingNotYetPublished);
-    EXPECT_EQ(early.error().get("published_on"), "2026-01-20");
-    EXPECT_EQ(early.error().get("month"), "2025-12");
-}
-
-// An empty published_on cannot be placed relative to as_of: the query fails
-// with a reason instead of skipping the row.
-TEST(FixingStorePolicy, LatestAsOfWithEmptyPublishedOnIsExplicit) {
-    FixingStore s;
-    ASSERT_TRUE(s.add(row("2025-12", "128.89", Vintage::Final, 0, "2026-01-20")).has_value());
-    ASSERT_TRUE(s.add(row("2025-12", "128.91", Vintage::Revised, 1, "")).has_value());
-    // Without a cut, the latest row is returned whatever its date.
-    EXPECT_EQ(got(s.get(query("2025-12", FixingPolicy::LatestAsOf))), "128.91");
-    // With a cut, the undated latest row makes the answer undecidable.
-    auto r = s.get(query("2025-12", FixingPolicy::LatestAsOf, "2026-12-31"));
-    ASSERT_FALSE(r.has_value());
-    EXPECT_EQ(r.error().code, ErrorCode::MissingFixing);
-    EXPECT_EQ(r.error().get("reason"), "published_on_unknown");
-    EXPECT_EQ(r.error().get("revision"), "1");
-    EXPECT_EQ(r.error().get("vintage"), "revised");
-}
-
-TEST(FixingStorePolicy, LatestAsOfUndatedEarlierRowNotReachedWhenLaterRowQualifies) {
-    FixingStore s;
-    ASSERT_TRUE(s.add(row("2025-12", "128.89", Vintage::Final, 0, "")).has_value());
-    ASSERT_TRUE(s.add(row("2025-12", "128.91", Vintage::Revised, 1, "2026-07-17")).has_value());
-    EXPECT_EQ(got(s.get(query("2025-12", FixingPolicy::LatestAsOf, "2026-08-01"))), "128.91");
-    auto r = s.get(query("2025-12", FixingPolicy::LatestAsOf, "2026-07-01"));
-    ASSERT_FALSE(r.has_value());
-    EXPECT_EQ(r.error().get("reason"), "published_on_unknown");
-    EXPECT_EQ(r.error().get("revision"), "0");
-}
-
-TEST(FixingStorePolicy, FirstPublicationWithCutAndEmptyPublishedOn) {
-    FixingStore s;
-    ASSERT_TRUE(s.add(row("2025-12", "128.89", Vintage::Final, 0, "")).has_value());
-    EXPECT_EQ(got(s.get(query("2025-12", FixingPolicy::FirstPublication))), "128.89");
-    auto r = s.get(query("2025-12", FixingPolicy::FirstPublication, "2026-12-31"));
-    ASSERT_FALSE(r.has_value());
-    EXPECT_EQ(r.error().code, ErrorCode::MissingFixing);
-    EXPECT_EQ(r.error().get("reason"), "published_on_unknown");
+    EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::LatestIncludingFlash))), "99.97");
 }
 
 TEST(FixingStorePolicy, FlashOnlyIsAnErrorUnlessNamed) {
     FixingStore s;
     ASSERT_TRUE(s.add(row("2026-10", "101.50", Vintage::Flash, 0, "2026-10-31")).has_value());
-    for (const auto p : {FixingPolicy::FirstPublication, FixingPolicy::LatestAsOf, FixingPolicy::Final}) {
+    for (const auto p : {FixingPolicy::FirstPublication, FixingPolicy::Final}) {
         auto r = s.get(query("2026-10", p));
         ASSERT_FALSE(r.has_value()) << to_string(p);
         EXPECT_EQ(r.error().code, ErrorCode::MissingFixing);
@@ -143,24 +91,13 @@ TEST(FixingStorePolicy, FinalAbsent) {
 
 TEST(FixingStorePolicy, MissingFixingNamesTheMonth) {
     FixingStore s;
-    auto r = s.get(query("2031-01", FixingPolicy::FirstPublication, "2031-03-01"));
+    auto r = s.get(query("2031-01", FixingPolicy::FirstPublication));
     ASSERT_FALSE(r.has_value());
     EXPECT_EQ(r.error().code, ErrorCode::MissingFixing);
     EXPECT_EQ(r.error().get("index"), "HICPXT_EA");
     EXPECT_EQ(r.error().get("base"), "2015=100");
     EXPECT_EQ(r.error().get("month"), "2031-01");
     EXPECT_EQ(r.error().get("policy"), "FirstPublication");
-    EXPECT_EQ(r.error().get("as_of"), "2031-03-01");
-}
-
-TEST(FixingStorePolicy, NotYetPublished) {
-    FixingStore s;
-    ASSERT_TRUE(s.add(row("2026-01", "100.10", Vintage::Final, 0, "2026-02-25")).has_value());
-    auto r = s.get(query("2026-01", FixingPolicy::FirstPublication, "2026-02-24"));
-    ASSERT_FALSE(r.has_value());
-    EXPECT_EQ(r.error().code, ErrorCode::FixingNotYetPublished);
-    EXPECT_EQ(r.error().get("published_on"), "2026-02-25");
-    EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::FirstPublication, "2026-02-25"))), "100.10");
 }
 
 // ADR-0007: substitutes are used only when the index was never published and
@@ -179,6 +116,47 @@ TEST(FixingStorePolicy, SubstitutesFromAcceptedPublishersOnly) {
     EXPECT_EQ(got(s.get(q)), "325.500");
 }
 
+TEST(FixingStorePolicy, SubstituteNeverBeatsTheIndexUnderLatestIncludingFlash) {
+    FixingQuery q = query("2025-10", FixingPolicy::LatestIncludingFlash);
+    q.accepted_substitutes = {"US_TREASURY"};
+    FixingStore s;
+    ASSERT_TRUE(s.add(row("2025-10", "325.604", Vintage::Substitute, 0, "2025-11-13", "US_TREASURY")).has_value());
+    EXPECT_EQ(got(s.get(q)), "325.604");
+    ASSERT_TRUE(s.add(row("2025-10", "325.100", Vintage::Flash, 0, "2025-11-01")).has_value());
+    EXPECT_EQ(got(s.get(q)), "325.100");
+    ASSERT_TRUE(s.add(row("2025-10", "325.300", Vintage::Final, 0, "2025-12-01")).has_value());
+    EXPECT_EQ(got(s.get(q)), "325.300");
+}
+
+TEST(FixingStorePolicy, LatestIncludingFlashTakesTheLatestSubstituteRevision) {
+    FixingStore s;
+    ASSERT_TRUE(s.add(row("2025-10", "100", Vintage::Substitute, 0, "2025-11-13", "US_TREASURY")).has_value());
+    ASSERT_TRUE(s.add(row("2025-10", "101", Vintage::Substitute, 1, "2025-11-20", "US_TREASURY")).has_value());
+    for (const auto& [policy, want] : {std::pair{FixingPolicy::LatestIncludingFlash, "101"},
+                                      std::pair{FixingPolicy::FirstPublication, "100"},
+                                      std::pair{FixingPolicy::Final, "100"}}) {
+        FixingQuery q = query("2025-10", policy);
+        q.accepted_substitutes = {"US_TREASURY"};
+        EXPECT_EQ(got(s.get(q)), want);
+    }
+}
+
+// Rows of one stage and revision, one without a date: the answer must not depend on
+// insertion order (the comparator is a strict weak ordering).
+TEST(FixingStorePolicy, SelectionIgnoresInsertionOrder) {
+    std::vector<Fixing> rows{row("2026-01", "100.30", Vintage::Final, 0, "2026-03-01", "A"),
+                             row("2026-01", "100.20", Vintage::Final, 0, "", "B"),
+                             row("2026-01", "100.10", Vintage::Final, 0, "2026-01-01", "C")};
+    std::vector<int> order{0, 1, 2};
+    do {
+        FixingStore s;
+        for (const int i : order) ASSERT_TRUE(s.add(rows[static_cast<std::size_t>(i)]).has_value());
+        EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::LatestIncludingFlash))), "100.30");
+        EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::FirstPublication))), "100.20");
+        EXPECT_EQ(got(s.get(query("2026-01", FixingPolicy::Final))), "100.20");
+    } while (std::next_permutation(order.begin(), order.end()));
+}
+
 TEST(FixingStorePolicy, BasesAreSeparate) {
     FixingStore s;
     ASSERT_TRUE(s.add(row("2025-12", "128.89", Vintage::Final, 0)).has_value());
@@ -192,6 +170,7 @@ TEST(FixingStorePolicy, BasesAreSeparate) {
 
 TEST(FixingStorePolicy, PolicyNames) {
     EXPECT_EQ(*parse_fixing_policy("first_publication"), FixingPolicy::FirstPublication);
-    EXPECT_EQ(*parse_fixing_policy("LatestAsOf"), FixingPolicy::LatestAsOf);
+    EXPECT_EQ(*parse_fixing_policy("latest_including_flash"), FixingPolicy::LatestIncludingFlash);
+    EXPECT_FALSE(parse_fixing_policy("LatestAsOf").has_value());
     EXPECT_FALSE(parse_fixing_policy("latest").has_value());
 }

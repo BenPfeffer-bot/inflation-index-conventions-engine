@@ -133,7 +133,7 @@ public:
         Instrument ins;
         ins.id = InstrumentId(id);
         ins.family = ConventionId(family);
-        ins.dated_date = D("2000-01-01");
+        ins.dated_date = D("1990-01-01");
         ins.maturity_date = *maturity ? D(maturity) : D("2099-12-31");
         for (const auto& [base, value] : base_refs) {
             ins.base_reference_index.push_back(BaseReferenceIndex{BaseId(base), Dec(value.c_str()), SourceKey("test-src")});

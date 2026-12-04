@@ -5,11 +5,11 @@ namespace iice {
 std::string_view to_string(ErrorCode code) noexcept {
     switch (code) {
         case ErrorCode::MissingFixing: return "MissingFixing";
-        case ErrorCode::FixingNotYetPublished: return "FixingNotYetPublished";
         case ErrorCode::UnverifiedConvention: return "UnverifiedConvention";
         case ErrorCode::RebasingRuleMissing: return "RebasingRuleMissing";
         case ErrorCode::CalendarCoverageError: return "CalendarCoverageError";
         case ErrorCode::UnknownInstrument: return "UnknownInstrument";
+        case ErrorCode::OutsideInstrumentLife: return "OutsideInstrumentLife";
         case ErrorCode::UnknownIndex: return "UnknownIndex";
         case ErrorCode::UnknownConvention: return "UnknownConvention";
         case ErrorCode::UnknownCalendar: return "UnknownCalendar";

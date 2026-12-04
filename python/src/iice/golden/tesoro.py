@@ -27,7 +27,12 @@ base-2015 file up to 2016-03-01 (the same coefficients, computed on 2005=100: th
 values for ES00000126A4 and ES00000127C8 on 2014-05-01..2016-02-29), are left out: the index has no
 2005=100 series (data/fixings/HICPXT_EA.csv). Bonds without ISIN are left out and counted.
 
+`fetch` downloads the three XLSX files (plain GET, 1 s apart) and stamps the day in
+retrieved_on.txt, which `golden` writes into the manifest. The ECB lists that `instruments` checks the
+ISINs against are not fetched.
+
 Usage:
+    python -m iice.golden.tesoro fetch --raw data/raw/tesoro
     python -m iice.golden.tesoro instruments --raw data/raw/tesoro --out data/instruments
     python -m iice.golden.tesoro golden --raw data/raw/tesoro --out data/golden/tesoro
 """
@@ -40,16 +45,17 @@ import datetime as dt
 import gzip
 import io
 import sys
+import time
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
-from iice.ingest.common import repo_root, sha256_file
+from iice.ingest.common import download, repo_root, sha256_file, today
 
 ISSUER = "TESORO"
 PAGE_URL = "https://www.tesoro.es/deuda-publica/valores-del-tesoro/emisiones-indexadas"
-RETRIEVED_ON = "2026-12-01"
-LICENCE = "UNVERIFIED"  # no licence statement on the page
+RETRIEVED_ON = "2026-12-01"  # files saved before `fetch` existed carry no retrieved_on.txt
+LICENCE = "Tesoro-AvisoLegal"  # docs/DATA_LICENCES.md
 GOLDEN_HEADER = ["issuer", "instrument_id", "date", "quantity", "expected", "base", "source_key"]
 MANIFEST_HEADER = ["issuer", "file", "url", "retrieved_on", "sha256", "licence"]
 SWITCH_DATE = dt.date(2026, 3, 2)  # first day on the 2025=100 base (nota Tesoro)
@@ -337,6 +343,24 @@ def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -> None:
     path.write_text(buf.getvalue(), encoding="utf-8")
 
 
+def _records(cf: CoefFile) -> list:
+    return cf.bonds + cf.rows
+
+
+def fetch(raw_dir: Path) -> list[CoefFile]:
+    for i, spec in enumerate(FILES):
+        if i:
+            time.sleep(1.0)
+        download(spec.url, raw_dir / spec.name, lambda p, spec=spec: _records(parse_coef(p, spec)))
+    (raw_dir / "retrieved_on.txt").write_text(today() + "\n", encoding="utf-8")
+    return load_files(raw_dir)
+
+
+def _retrieved_on(raw_dir: Path) -> str:
+    stamp = raw_dir / "retrieved_on.txt"
+    return stamp.read_text(encoding="utf-8").strip() if stamp.exists() else RETRIEVED_ON
+
+
 def load_files(raw_dir: Path) -> list[CoefFile]:
     return [parse_coef(raw_dir / s.name, s) for s in FILES]
 
@@ -362,7 +386,7 @@ def run_golden(out_dir: Path, raw_dir: Path) -> int:
     rows, left = golden_rows(files)
     total = sum(cf.ci_cells for cf in files)
     _write_csv(out_dir / f"{ISSUER.lower()}_spgbei.csv", GOLDEN_HEADER, rows)
-    manifest = [[ISSUER, s.name, s.url, RETRIEVED_ON, sha256_file(raw_dir / s.name), LICENCE] for s in FILES]
+    manifest = [[ISSUER, s.name, s.url, _retrieved_on(raw_dir), sha256_file(raw_dir / s.name), LICENCE] for s in FILES]
     manifest.sort(key=lambda r: r[1])
     _write_csv(out_dir / "manifest.csv", MANIFEST_HEADER, manifest)
     ok = len(rows) + sum(left.values()) == total
@@ -375,11 +399,18 @@ def main(argv: list[str] | None = None) -> int:
     root = repo_root()
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("fetch", help="download the coefficient files into the raw directory")
+    f.add_argument("--raw", default=str(root / "data" / "raw" / "tesoro"))
     for name, default_out in (("instruments", "instruments"), ("golden", "golden/tesoro")):
         s = sub.add_parser(name)
         s.add_argument("--raw", default=str(root / "data" / "raw" / "tesoro"))
         s.add_argument("--out", default=str(root / "data" / default_out))
     a = p.parse_args(argv)
+    if a.cmd == "fetch":
+        files = fetch(Path(a.raw))
+        print("\n".join(f"{cf.spec.name}: {len(cf.bonds)} bonds, {len(cf.rows)} days, {cf.ci_cells} coefficients"
+                        for cf in files))
+        return 0
     fn = run_instruments if a.cmd == "instruments" else run_golden
     return fn(Path(a.out), Path(a.raw))
 

@@ -37,14 +37,13 @@ struct Fixing {
 
 // Which published value a query selects (SPEC §4.3).
 //   FirstPublication      first non-flash value ever published
-//   LatestAsOf            latest non-flash value with published_on <= as_of
 //   Final                 the first value tagged final; error if not yet final
-//   LatestIncludingFlash  like LatestAsOf, but flash values are eligible
+//   LatestIncludingFlash  latest value, flash values included
 // Flash values are only ever returned by a policy that names them.
-enum class FixingPolicy { FirstPublication, LatestAsOf, Final, LatestIncludingFlash };
+enum class FixingPolicy { FirstPublication, Final, LatestIncludingFlash };
 
 std::string_view to_string(FixingPolicy p) noexcept;
-// Accepts "FirstPublication" | "LatestAsOf" | "Final" | "LatestIncludingFlash"
+// Accepts "FirstPublication" | "Final" | "LatestIncludingFlash"
 // and the snake_case spellings used by the Python API.
 Expected<FixingPolicy> parse_fixing_policy(std::string_view text);
 
@@ -53,7 +52,6 @@ struct FixingQuery {
     BaseId base;
     Month month;
     FixingPolicy policy = FixingPolicy::FirstPublication;
-    std::optional<Date> as_of;
     // Publishers whose `substitute` rows may be used when no regular value exists.
     std::vector<std::string> accepted_substitutes;
 };
@@ -65,9 +63,7 @@ public:
     // Fails with DataFormat on a duplicate (index, base, month, vintage, revision, publisher).
     Expected<void> add(Fixing f);
 
-    // MissingFixing{index, base, month, policy, as_of} when nothing matches;
-    // FixingNotYetPublished{..., published_on} when the selected value was
-    // published after as_of.
+    // MissingFixing{index, base, month, policy} when nothing matches.
     [[nodiscard]] Expected<Fixing> get(const FixingQuery& q) const;
 
     // All rows for an (index, base, month), in insertion order.

@@ -1,0 +1,5 @@
+# coverage: 2026-11..2027-01
+index_id,ref_month,release,release_date,release_time,tz,status,source_key
+UKCPIH,2026-11,final,2026-12-16,07:00,UTC,scheduled,ons-calendar-cpi
+UKCPIH,2026-12,final,2027-01-20,07:00,UTC,scheduled,ons-calendar-cpi
+UKCPIH,2027-01,final,2027-02-17,07:00,UTC,scheduled,ons-calendar-cpi

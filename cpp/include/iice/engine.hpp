@@ -20,8 +20,6 @@
 namespace iice {
 
 struct QueryOptions {
-    // Vintage cut: only values published on or before this date are eligible.
-    std::optional<Date> as_of;
     bool allow_unverified = false;
     bool with_trace = false;
     // Forces the index base instead of the one the convention's rebasing rule
@@ -53,9 +51,6 @@ public:
     // Index ratio at maturity with the convention's deflation floor (SPEC §5.4).
     [[nodiscard]] Expected<Computed<IndexRatio>> redemption_ratio(const InstrumentId& id,
                                                                   const QueryOptions& opts = {}) const;
-    // Index level for a ZC swap start or end date under a swap convention (SPEC §5.5).
-    [[nodiscard]] Expected<Computed<IndexValue>> fixing_for_swap(const IndexId& index, const ConventionId& convention,
-                                                                 const Date& date, const QueryOptions& opts = {}) const;
     // Reference index under a convention, without an instrument. The base is
     // opts.base, else the convention's rebasing rule, else the index's current base.
     [[nodiscard]] Expected<Computed<IndexValue>> reference_index_for_convention(const ConventionId& convention,
@@ -82,10 +77,8 @@ private:
     Expected<const Convention*> convention_of(const Instrument& ins) const;
     Expected<BaseId> resolve_base(const Convention& c, const Instrument* ins, const Date& date,
                                   const QueryOptions& opts, Trace* trace) const;
-    Expected<RefResult> compute_ref(const Convention& c, const BaseId& base, const Date& date,
-                                    const QueryOptions& opts, Trace* trace) const;
-    Expected<Fixing> fixing(const Convention& c, const BaseId& base, const Month& m, const QueryOptions& opts,
-                            Trace* trace) const;
+    Expected<RefResult> compute_ref(const Convention& c, const BaseId& base, const Date& date, Trace* trace) const;
+    Expected<Fixing> fixing(const Convention& c, const BaseId& base, const Month& m, Trace* trace) const;
     Expected<Computed<IndexRatio>> ratio_impl(const Instrument& ins, const Convention& c, const Date& date,
                                               const QueryOptions& opts, Trace* trace) const;
     // rebasing_rule "rescale_by_link_month" (ADR-0015): base reference in `base` computed from a
