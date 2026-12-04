@@ -271,18 +271,29 @@ def write_fixings(path: Path, rows: Iterable[Fixing]) -> None:
     os.replace(tmp, path)
 
 
+_STAGE = ("flash", "provisional", "final", "revised", "substitute")
+
+
 def _sort_key(f: Fixing) -> tuple:
-    return (f.index_id, f.base, f.ref_month, f.publisher, f.revision)
+    return (f.index_id, f.base, f.ref_month, f.publisher, f.revision, _STAGE.index(f.vintage))
+
+
+def _chain(f: Fixing) -> tuple:
+    """Rows one publication chain shares: a row's identity is (index_id, ref_month, base, publisher,
+    vintage, revision), as in FixingStore::add, and a final and its revisions (`revised`) are one chain."""
+    return (f.index_id, f.ref_month, f.base, f.publisher, "final" if f.vintage == "revised" else f.vintage)
 
 
 def merge_fixings(existing: list[Fixing], snapshot: list[Fixing],
                   first_publication_keys: set[tuple[str, str, str]] | None = None) -> tuple[list[Fixing], dict[str, int]]:
     """Merge a fresh snapshot into the existing store without ever rewriting a row.
 
-    Rows are grouped by (index_id, ref_month, base, publisher). For each snapshot value:
-      - no row yet for the group        -> appended as given (revision 0);
+    Rows are grouped by chain (`_chain`: index_id, ref_month, base, publisher, vintage, with `revised`
+    in the chain of `final`), so a flash and a final of one month are two rows. For each snapshot value:
+      - no row yet for the chain        -> appended as given (revision 0);
       - latest row has the same value   -> nothing written (values compare as decimals);
-      - latest row has another value    -> appended with vintage `revised`, revision = latest + 1.
+      - latest row has another value    -> appended with revision = latest + 1, vintage `revised` for a
+                                           final, the snapshot's vintage otherwise.
 
     Rows whose (ref_month, base, source_key) is in `first_publication_keys` are attested first publications
     (ADR-0010): skipped when the store already holds a revision-0 row with that value; an error if
@@ -291,16 +302,16 @@ def merge_fixings(existing: list[Fixing], snapshot: list[Fixing],
     first_publication_keys = first_publication_keys or set()
     latest: dict[tuple, Fixing] = {}
     for f in existing:
-        k = (f.index_id, f.ref_month, f.base, f.publisher)
+        k = _chain(f)
         if k not in latest or f.revision > latest[k].revision:
             latest[k] = f
     out = list(existing)
     stats = {"new": 0, "unchanged": 0, "revised": 0}
     for s in snapshot:
-        k = (s.index_id, s.ref_month, s.base, s.publisher)
+        k = _chain(s)
         prev = latest.get(k)
         if (s.ref_month, s.base, s.source_key) in first_publication_keys and prev is not None:
-            rev0 = [f for f in out if (f.index_id, f.ref_month, f.base, f.publisher) == k and f.revision == 0]
+            rev0 = [f for f in out if _chain(f) == k and f.revision == 0]
             if rev0 and Decimal(rev0[0].value) == Decimal(s.value):
                 stats["unchanged"] += 1
                 continue
@@ -314,7 +325,8 @@ def merge_fixings(existing: list[Fixing], snapshot: list[Fixing],
             stats["unchanged"] += 1
         else:
             rev = Fixing(
-                s.index_id, s.ref_month, s.base, s.value, "revised", prev.revision + 1,
+                s.index_id, s.ref_month, s.base, s.value, "revised" if k[-1] == "final" else s.vintage,
+                prev.revision + 1,
                 s.publisher, s.published_on, s.source_key, s.retrieved_on,
             )
             out.append(rev)

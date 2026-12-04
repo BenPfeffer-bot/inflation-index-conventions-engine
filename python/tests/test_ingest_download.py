@@ -3,6 +3,7 @@
 
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -189,6 +190,20 @@ def test_revision_compares_decimal_values_and_keeps_the_stored_string():
     assert [f.value for f in merged] == ["100.20"]
     merged, stats = merge_fixings(merged, [_fx("100.21", "2026-12-03")])
     assert stats["revised"] == 1 and [(f.value, f.revision) for f in merged] == [("100.20", 0), ("100.21", 1)]
+
+
+def test_flash_and_final_of_one_month_are_two_rows():
+    """Row identity is (index_id, ref_month, base, publisher, vintage, revision), as in FixingStore::add:
+    a stored flash r0 does not stand for the final r0 of the month, with the same value or another."""
+    flash = replace(_fx("100.2"), vintage="flash")
+    for final in (_fx("100.2", "2026-12-03"), _fx("100.3", "2026-12-03")):
+        merged, stats = merge_fixings([flash], [final])
+        assert stats == {"new": 1, "unchanged": 0, "revised": 0}
+        assert merged == [flash, final]
+    merged, stats = merge_fixings(merged, [_fx("100.4", "2026-12-04"), replace(_fx("100.1"), vintage="flash")])
+    assert stats == {"new": 0, "unchanged": 0, "revised": 2}
+    assert [(f.vintage, f.revision, f.value) for f in merged] == [
+        ("flash", 0, "100.2"), ("final", 0, "100.3"), ("flash", 1, "100.1"), ("revised", 1, "100.4")]
 
 
 def _treasury_page(n: int, pages: int, rows: list[dict]) -> bytes:
