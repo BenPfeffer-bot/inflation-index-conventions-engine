@@ -153,6 +153,19 @@ def test_insee_quality_change_alone_replaces_the_stored_file(tmp_path, serve):
     assert dest.read_bytes() == served
 
 
+def test_insee_series_with_another_base_never_replaces_the_stored_file(tmp_path, serve):
+    raw = tmp_path / "insee"
+    shutil.copytree(FIX / "insee", raw)
+    dest = raw / "011814056.xml"
+    before = dest.read_bytes()
+    bodies = {i: (FIX / "insee" / f"{i}.xml").read_bytes() for i in insee.SERIES.values()}
+    bodies["011814056"] = before.replace(b"Base 2025", b"Base 2030")
+    serve(bodies)
+    with pytest.raises(ValueError, match="title says base 2030=100, expected 2025=100") as err:
+        insee.fetch(raw)
+    _assert_rejected(dest, before, err, "base 2030")
+
+
 def test_mof_changed_index_page_replaces_the_stored_one(tmp_path, serve):
     pytest.importorskip("xlrd")
     xls = "Ekeisuu20260910.xls"

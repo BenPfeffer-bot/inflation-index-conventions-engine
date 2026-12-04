@@ -127,16 +127,20 @@ def load_series(raw_dir: Path, idbank: str) -> Series:
     return parse_sdmx(p.read_bytes(), idbank)
 
 
-def _records(path: Path, idbank: str) -> dict[str, tuple[str, str]]:
-    """Value and OBS_QUAL per month: a PROV to DEF change with the same value is a new record."""
+def _records(path: Path, idbank: str, base: str) -> dict[str, tuple[str, str]]:
+    """Value and OBS_QUAL per month: a PROV to DEF change with the same value is a new record. A
+    series whose title names another base is refused, so it never replaces the stored file."""
     s = parse_sdmx(path.read_bytes(), idbank)
+    if s.base != base:
+        raise ValueError(f"BDM {idbank}: title says base {s.base}, expected {base}")
     return {m: (v, s.qual[m]) for m, v in s.values.items()}
 
 
 def fetch(raw_dir: Path) -> list[Series]:
     out = []
-    for idbank in SERIES.values():
-        download(BDM_API.format(idbank=idbank), raw_path(raw_dir, idbank), lambda p, i=idbank: _records(p, i))
+    for base, idbank in SERIES.items():
+        download(BDM_API.format(idbank=idbank), raw_path(raw_dir, idbank),
+                 lambda p, i=idbank, b=base: _records(p, i, b))
         out.append(load_series(raw_dir, idbank))
     return out
 
