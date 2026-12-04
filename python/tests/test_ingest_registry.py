@@ -18,6 +18,13 @@ def test_every_automatic_source_and_only_those():
     assert not {"aft", "aft-oati", "dmo"} & set(registry.SOURCES)
 
 
+def test_dependencies_are_known_sources_that_run_first():
+    assert registry.NEEDS == {"eurostat": ("finanzagentur",)}
+    order = list(registry.SOURCES)
+    for name, needs in registry.NEEDS.items():
+        assert all(order.index(n) < order.index(name) for n in needs)
+
+
 def test_eurostat_refuses_to_run_before_the_finanzagentur_archives(tmp_path):
     with pytest.raises(FileNotFoundError, match="run finanzagentur first"):
         registry.SOURCES["eurostat"](tmp_path)

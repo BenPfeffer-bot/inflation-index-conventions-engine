@@ -14,7 +14,10 @@ Contract of `SOURCES[name](data_dir) -> dict`:
     (unless the source published in between).
   - Entries run in dict order, and the order matters: eurostat reads the Finanzagentur golden files
     (first publications, ADR-0010), so finanzagentur runs first and eurostat refuses to run without
-    them. One failing entry does not prevent running the next ones; the caller decides.
+    them. `NEEDS[name]` lists the sources an entry reads, each earlier in the order: when one of
+    them fails in a run, the caller skips the entry (stale archives would let eurostat store an
+    unattested API value as revision 0). One failing entry does not prevent running the
+    independent ones.
   - `calendars` also reads `<data_dir>/indices/HICPXT_EA.toml` (whether the flash estimate covers the
     index).
 
@@ -142,4 +145,8 @@ SOURCES: dict[str, Callable[[Path], dict]] = {
     "mof": mof,
     "treasury": treasury,
     "calendars": calendars,
+}
+
+NEEDS: dict[str, tuple[str, ...]] = {
+    "eurostat": ("finanzagentur",),
 }

@@ -258,6 +258,7 @@ def sources(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
         return run
 
     monkeypatch.setattr(registry, "SOURCES", {n: entry(n) for n in ("golden", "fixings", "calendars")})
+    monkeypatch.setattr(registry, "NEEDS", {})
     return state
 
 
@@ -270,6 +271,30 @@ def test_fetch_all_a_failing_source_does_not_stop_the_others(sources, tmp_path: 
     captured = capsys.readouterr()
     assert captured.out == "golden: new=1 unchanged=0 not_attested=1\ncalendars: new=1 unchanged=0 not_attested=1\n"
     assert captured.err == "fixings: error: RuntimeError: HTTP 403 for https://example.invalid\n"
+
+
+def test_fetch_all_skips_a_source_whose_dependency_failed(sources, tmp_path: Path, capsys, monkeypatch) -> None:
+    """eurostat reads the finanzagentur archives: run after a failed finanzagentur, it would store an
+    unattested API value as revision 0. A dependent is skipped and failed, transitively; the others run."""
+    monkeypatch.setattr(registry, "SOURCES", {**registry.SOURCES, "late": registry.SOURCES["calendars"]})
+    monkeypatch.setattr(registry, "NEEDS", {"fixings": ("golden",), "late": ("fixings",)})
+    sources.failing["golden"] = RuntimeError("HTTP 503")
+    data = tmp_path / "d"
+    assert cli.main(["fetch", "all", "--data", str(data)]) == 1
+    assert sources.calls == ["golden", "calendars"]
+    captured = capsys.readouterr()
+    assert captured.out == "calendars: new=1 unchanged=0 not_attested=1\n"
+    assert captured.err == ("golden: error: RuntimeError: HTTP 503\n"
+                            "fixings: skipped: needs golden, which failed in this run\n"
+                            "late: skipped: needs fixings, which failed in this run\n")
+
+
+def test_fetch_one_source_runs_without_its_dependency(sources, tmp_path: Path, monkeypatch) -> None:
+    """Fetched alone, a dependent runs: the dependency's earlier output is its own check (eurostat
+    refuses to run without the archives)."""
+    monkeypatch.setattr(registry, "NEEDS", {"fixings": ("golden",)})
+    assert cli.main(["fetch", "fixings", "--data", str(tmp_path / "d")]) == 0
+    assert sources.calls == ["fixings"]
 
 
 def test_fetch_all_copies_the_shipped_definitions(sources, tmp_path: Path) -> None:

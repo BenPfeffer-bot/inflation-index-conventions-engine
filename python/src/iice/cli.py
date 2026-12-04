@@ -14,7 +14,8 @@ directory that ``iice fetch`` fills.
 ``iice fetch`` copies the definitions shipped with the package (indices,
 conventions, instruments, sources; calendars only into a directory that has none)
 into that directory, then runs the sources of ``iice.ingest.registry``: every one
-in registry order, or the one named.
+in registry order, or the one named. A source whose dependency (``registry.NEEDS``)
+failed in the same run is skipped and counted as failed.
 
 Exit codes: 0 success, 1 error (typed engine error, golden mismatch, failed
 update, an index late for ``status``), 2 usage error (unknown issuer or source,
@@ -246,13 +247,18 @@ def cmd_fetch(args: argparse.Namespace) -> int:
     except ValueError as e:
         _error(f"error: {e}")
         return 2
-    failed = 0
-    # Registry order: the golden sources run before the fixings (eurostat reads the finanzagentur archives).
+    failed: set[str] = set()
+    # Registry order: a source runs after the sources it needs (registry.NEEDS).
     for name in registry.SOURCES if source == "all" else [source]:
+        broken = [n for n in registry.NEEDS.get(name, ()) if n in failed]
+        if broken:
+            failed.add(name)  # failed too: its own dependents are skipped in turn
+            _error(f"{name}: skipped: needs {', '.join(broken)}, which failed in this run")
+            continue
         try:
             stats = registry.SOURCES[name](root)
         except (Exception, SystemExit) as e:  # CLI boundary: one failing source does not stop the others
-            failed += 1
+            failed.add(name)
             _error(f"{name}: error: {type(e).__name__}: {e}")
             continue
         line = " ".join(f"{k}={len(v) if isinstance(v, list) else v}" for k, v in stats.items() if not isinstance(v, dict))
