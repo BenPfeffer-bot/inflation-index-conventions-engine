@@ -46,7 +46,8 @@ RAW_FILES = {
         "&authorInclude=&authorExclude=",
         _ok(lambda t: pub.parse_eurostat_events(t) + pub.parse_eurostat_events(t, flash=True)),
     ),
-    "insee_ir_ipc.html": ("https://www.insee.fr/fr/statistiques/9131332", _ok(pub.parse_insee_ipc)),
+    "insee_conjoncture_rss.xml": (pub.INSEE_FEED, _ok(pub.insee_ipc_bulletins)),
+    "insee_ir_ipc.html": (None, _ok(pub.parse_insee_ipc)),  # URL read from the feed, see fetch_insee_bulletin
     "statjp_cpi_schedule.html": ("https://www.stat.go.jp/english/data/cpi/1582.html", _ok(pub.parse_statjp_schedule)),
 }
 
@@ -56,14 +57,32 @@ PUBLICATION_INDICES_BLOCKED = {
 }
 
 
+def fetch_insee_bulletin(feed: Path, dest: Path) -> str:
+    """Save the latest definitive IPC Informations Rapides listed in the saved feed; return its URL.
+    INSEE publishes a provisional then a definitive bulletin each month, so the latest definitive one
+    is one of the two newest IPC bulletins; a provisional page fails the parser and is not saved."""
+    check = RAW_FILES[dest.name][1]
+    refused = []
+    for url in pub.insee_ipc_bulletins(feed.read_text(encoding="utf-8"))[:2]:
+        try:
+            download(url, dest, check, shrink_ok=True)
+            return url
+        except ValueError as e:
+            refused.append(str(e))
+    raise ValueError(f"INSEE: no definitive IPC bulletin among the two newest of {feed}: {refused}")
+
+
 def fetch(data: Path) -> int:
     raw = data / "raw" / "calendars"
     sums = []
     for name, (url, check) in RAW_FILES.items():
         dest = raw / name
-        download(url, dest, check, shrink_ok=True)
+        if url is None:
+            url = fetch_insee_bulletin(raw / "insee_conjoncture_rss.xml", dest)
+        else:
+            download(url, dest, check, shrink_ok=True)
         sums.append(f"{sha256_file(dest)}  {name}")
-        print(f"fetched {name} ({dest.stat().st_size} bytes)")
+        print(f"fetched {name} ({dest.stat().st_size} bytes) from {url}")
         time.sleep(1.0)
     (raw / "SHA256SUMS").write_text("\n".join(sorted(sums, key=lambda s: s.split("  ")[1])) + "\n", encoding="utf-8")
     return 0
