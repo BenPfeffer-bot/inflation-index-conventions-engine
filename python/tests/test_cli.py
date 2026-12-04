@@ -337,12 +337,8 @@ def test_retired_definitions_are_not_shipped() -> None:
 
 
 def _shipped_gilt_8m() -> bytes:
-    """GILT_8M.toml as the first release shipped it (commit 7bc4a2b)."""
-    try:
-        return subprocess.run(["git", "-C", str(REPO), "show", "7bc4a2b:data/conventions/GILT_8M.toml"],
-                              capture_output=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
-        pytest.skip("no git history (shallow clone or sdist): the shipped GILT_8M.toml is unavailable")
+    """GILT_8M.toml as the first release shipped it (commit 7bc4a2b), kept as a fixture."""
+    return (Path(__file__).parent / "fixtures" / "retired" / "GILT_8M.toml").read_bytes()
 
 
 def test_fetch_one_source_keeps_the_fetched_calendars(sources, tmp_path: Path) -> None:
