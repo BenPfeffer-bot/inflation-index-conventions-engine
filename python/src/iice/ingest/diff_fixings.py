@@ -1,6 +1,7 @@
 """What a fetch changed in the fixings store, and what the weekly freshness workflow does about it.
 
-A row is identified by (index_id, ref_month, base, publisher, revision); the store is append-only
+A row is identified by (index_id, ref_month, base, publisher, vintage, revision), as in
+`FixingStore::add`: a flash and a final of one month are both revision 0. The store is append-only
 (`iice.ingest.common.merge_fixings`), so a publisher's revision of a stored month is a new row with
 the next revision number.
 
@@ -51,9 +52,18 @@ class FixingsDiff:
     removed: list[Fixing] = field(default_factory=list)
 
 
+VINTAGE_ORDER = ["flash", "provisional", "final", "revised", "substitute"]  # FixingStore's stage()
+
+
 def _rows(fixings_dir: Path) -> dict[tuple, Fixing]:
-    return {(f.index_id, f.ref_month, f.base, f.publisher, f.revision): f
+    return {(f.index_id, f.ref_month, f.base, f.publisher, f.vintage, f.revision): f
             for p in sorted(Path(fixings_dir).glob("*.csv")) for f in read_fixings(p)}
+
+
+def _previous(old: dict[tuple, Fixing], series: tuple, revision: int) -> Optional[Fixing]:
+    """The stored row a new revision revises: the latest vintage of the series at revision - 1."""
+    rows = [f for k, f in old.items() if k[:4] == series and f.revision == revision - 1]
+    return max(rows, key=lambda f: VINTAGE_ORDER.index(f.vintage), default=None)
 
 
 def _same(a: Fixing, b: Fixing) -> bool:
@@ -69,7 +79,7 @@ def diff_fixings(old_dir: Path, new_dir: Path) -> FixingsDiff:
             if not _same(old[k], f):
                 d.revised.append((old[k], f))
         elif k[:4] in series:
-            d.revised.append((old.get((*k[:4], f.revision - 1)), f))
+            d.revised.append((_previous(old, k[:4], f.revision), f))
         else:
             d.new.append(f)
     return d
@@ -79,7 +89,7 @@ def diff_fixings(old_dir: Path, new_dir: Path) -> FixingsDiff:
 
 
 def _label(f: Fixing) -> str:
-    return f"{f.index_id} {f.ref_month} base {f.base} {f.publisher} rev {f.revision}"
+    return f"{f.index_id} {f.ref_month} base {f.base} {f.publisher} {f.vintage} rev {f.revision}"
 
 
 def _listing(title: str, lines: list[str]) -> list[str]:

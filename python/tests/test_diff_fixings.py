@@ -63,6 +63,21 @@ def test_diff_removed_row_and_removed_file(tmp_path: Path) -> None:
     assert sorted(f.index_id + " " + f.ref_month for f in d.removed) == ["UKCPIH 2026-10", "UKRPI 2026-11"]
 
 
+
+def test_diff_flash_and_final_of_one_month_are_two_rows(tmp_path: Path) -> None:
+    """The identity holds the vintage, as FixingStore::add does: flash r0 and final r0 coexist."""
+    flash = OCT.replace("402.1,final", "401.9,flash")
+    d = _diff(tmp_path, flash + OCT, OCT)
+    assert [(f.vintage, f.value) for f in d.removed] == [("flash", "401.9")]
+    assert (d.new, d.revised) == ([], [])
+
+
+def test_diff_revision_after_a_flash_is_compared_with_the_final(tmp_path: Path) -> None:
+    flash = OCT.replace("402.1,final", "401.9,flash")
+    oct_r1 = OCT.replace("402.1,final,0", "402.3,revised,1")
+    d = _diff(tmp_path, flash + OCT, flash + OCT + oct_r1)
+    assert [(o.value, n.value) for o, n in d.revised] == [("402.1", "402.3")]
+
 # ---- decision table: one case per branch ------------------------------------------
 
 
@@ -77,7 +92,7 @@ def test_decide_nothing_new(tmp_path: Path) -> None:
 def test_decide_only_new_rows_and_green_checks_opens_a_pr(tmp_path: Path) -> None:
     action, body = decide(_row(tmp_path, NOV), 0, 0, OK_STATUS, 0, run_url="https://run")
     assert action == "pr"
-    assert "UKRPI 2026-11 base 1987-01=100 ONS rev 0: 403.0" in body and "Run: https://run" in body
+    assert "UKRPI 2026-11 base 1987-01=100 ONS final rev 0: 403.0" in body and "Run: https://run" in body
     assert "Needs a human" not in body
 
 

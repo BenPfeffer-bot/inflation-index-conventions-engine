@@ -15,7 +15,8 @@ Checks:
     (both round up iff the remainder below the 5th decimal is >= 0.000005); both are printed so
     the report states it per ISIN;
   - fixings/*.csv: header, index_id = file name, months, vintages, value strings > 0 with no more
-    decimals than the index's published_decimals, no duplicate (month, base, publisher, revision),
+    decimals than the index's published_decimals, no duplicate (month, base, publisher, vintage,
+    revision) (the identity of `FixingStore::add`),
     revisions contiguous from 0 per (month, base, publisher), no `revised` row at revision 0;
   - golden/*/*.csv: header, quantity, expected strings, one value per (instrument, date, quantity,
     base) across all files, no row repeated by the same source; manifest.csv header;
@@ -486,7 +487,7 @@ def validate(data: Path) -> Report:
                     rep.err(where, "bad retrieved_on")
                 elif row["retrieved_on"] > today:
                     rep.err(where, f"retrieved_on {row['retrieved_on']} is in the future")
-                k = (row["index_id"], row["ref_month"], row["base"], row["publisher"],
+                k = (row["index_id"], row["ref_month"], row["base"], row["publisher"], row["vintage"],
                      row["revision"] if rev is None else rev)
                 if k in keys:
                     rep.err(where, f"duplicate {k}")

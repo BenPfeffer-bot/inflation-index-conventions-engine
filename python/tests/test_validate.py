@@ -91,6 +91,15 @@ def test_revision_is_read_as_a_number(data):
     assert e.startswith("USCPI_U_NSA.csv:3: duplicate")
 
 
+
+def test_flash_and_final_of_one_month_are_not_duplicates(data):
+    """The identity holds the vintage, as FixingStore::add does."""
+    write_fixings(data, fix("317.500", "flash"), fix())
+    assert errors(data) == []
+    write_fixings(data, fix("317.500", "flash"), fix(), fix("317.600", "flash"))
+    (e,) = errors(data)
+    assert e.startswith("USCPI_U_NSA.csv:4: duplicate")
+
 def test_index_id_must_match_file_name(data):
     (data / "fixings" / "USCPI_U_NSA.csv").rename(data / "fixings" / "UKRPI.csv")
     assert "UKRPI.csv:2: index_id 'USCPI_U_NSA' != file name" in errors(data)
