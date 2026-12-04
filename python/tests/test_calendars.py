@@ -9,8 +9,8 @@ import iice
 
 
 @pytest.fixture(scope="module")
-def eng() -> iice.Engine:
-    return iice.Engine.from_data_dir(Path(__file__).resolve().parents[2] / "data")
+def eng(frozen_data: Path) -> iice.Engine:
+    return iice.Engine.from_data_dir(frozen_data)
 
 
 def test_business_calendar_lookup(eng):

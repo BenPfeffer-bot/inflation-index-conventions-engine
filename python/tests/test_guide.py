@@ -5,8 +5,9 @@ one bash process each: the ``$`` lines are the script and the other lines its
 expected output (stdout and stderr). ``...`` matches any text in both. A block whose
 info string contains ``network-only`` is not run.
 
-The examples read the checkout data: IICE_DATA_DIR points at ``data/``, and the
-working directory holds ``iice-data``, a link to it, for the explicit-path examples.
+The examples read the checkout data frozen at 2026-12-01 (conftest ``frozen_data``):
+IICE_DATA_DIR points at it, and the working directory holds ``iice-data``, a link to it, for
+the explicit-path examples. ``iice verify-golden`` replays the golden files of the checkout data.
 """
 
 from __future__ import annotations
@@ -34,12 +35,12 @@ def _blocks(lang: str) -> list[tuple[int, str]]:
 
 
 @pytest.fixture
-def guide_env(tmp_path, monkeypatch):
+def guide_env(tmp_path, monkeypatch, frozen_data):
     try:
-        (tmp_path / "iice-data").symlink_to(REPO / "data", target_is_directory=True)
+        (tmp_path / "iice-data").symlink_to(frozen_data, target_is_directory=True)
     except OSError as e:  # Windows without the symlink privilege
         pytest.skip(f"cannot link iice-data to the checkout data: {e}")
-    monkeypatch.setenv("IICE_DATA_DIR", str(REPO / "data"))
+    monkeypatch.setenv("IICE_DATA_DIR", str(frozen_data))
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
@@ -70,7 +71,8 @@ def test_console_block(guide_env, line, body):
     script = "\n".join(s[2:] for s in lines if s.startswith("$ "))
     want = "".join(s + "\n" for s in lines if not s.startswith("$ "))
     env = {**os.environ, "PYTHONUNBUFFERED": "1",
-           "PATH": str(Path(sys.executable).parent) + os.pathsep + os.environ.get("PATH", "")}
+           "PATH": str(Path(sys.executable).parent) + os.pathsep + os.environ.get("PATH", ""),
+           **({"IICE_DATA_DIR": str(REPO / "data")} if "verify-golden" in script else {})}  # golden files: fresh data
     got = subprocess.run(["bash", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, env=env, timeout=60).stdout
     assert doctest.OutputChecker().check_output(want, got, FLAGS), f"GUIDE.md:{line}\n--- want\n{want}--- got\n{got}"

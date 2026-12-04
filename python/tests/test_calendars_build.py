@@ -21,6 +21,7 @@ from iice.calendars.common import Holiday, Release, write_business, write_public
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 RAW = Path(__file__).resolve().parent / "fixtures" / "calendars"
+CALENDARS_SNAPSHOT = Path(__file__).resolve().parent / "fixtures" / "calendars_snapshot"  # RAW built as of 2026-12-01
 needs_raw = pytest.mark.skipif(not RAW.exists(), reason="fixtures/calendars not present")
 
 
@@ -139,8 +140,8 @@ def test_status_is_a_clean_split_at_as_of(tmp_path):
 
 
 @needs_raw
-def test_shipped_files_match_the_generators():
-    """Rebuilding from the stored fixtures reproduces the committed CSV exactly."""
+def test_build_reproduces_the_frozen_snapshot():
+    """Building from the stored fixtures reproduces the frozen snapshot exactly (conftest)."""
     from iice.calendars.__main__ import build
 
     import shutil
@@ -152,7 +153,7 @@ def test_shipped_files_match_the_generators():
         shutil.copytree(DATA / "indices", data / "indices")
         build(data, dt.date(2026, 12, 1))
         for kind in ("business", "publication"):
-            for p in sorted((DATA / "calendars" / kind).glob("*.csv")):
+            for p in sorted((CALENDARS_SNAPSHOT / kind).glob("*.csv")):
                 assert (data / "calendars" / kind / p.name).read_text() == p.read_text(), p.name
 
 
