@@ -2,8 +2,9 @@
 
 For each index of ``<data>/indices/*.toml``:
 
-- ``last``: the latest ``ref_month`` of ``<data>/fixings/<INDEX>.csv`` (substitute rows are not
-  publications and do not count);
+- ``last``: the latest ``ref_month`` of ``<data>/fixings/<INDEX>.csv`` with a ``final`` (or
+  ``revised``) row: ``due`` is a final release, so a month with only a flash, a provisional or a
+  substitute row is still due;
 - ``next``: the month after ``last``;
 - ``due``: the date of the ``final`` release of ``next`` in
   ``<data>/calendars/publication/<INDEX>.csv`` (the ingest modules store final values only);
@@ -12,7 +13,7 @@ For each index of ``<data>/indices/*.toml``:
     release for ``next``;
   - ``late`` when ``today`` is after the first weekday that follows ``due`` (one business day of
     margin, weekends only: a release seen the day after it is out is still on time), or when the
-    index has no fixings at all;
+    index has no final fixing at all;
   - ``ok`` otherwise.
 """
 
@@ -25,6 +26,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 State = Literal["ok", "late", "no_calendar"]
+FINAL = {"final", "revised"}  # a revised row revises a final one
 
 
 @dataclass(frozen=True)
@@ -56,7 +58,7 @@ def _next_weekday(day: dt.date) -> dt.date:
 
 
 def index_status(data: Path, index: str, today: dt.date) -> IndexStatus:
-    months = [r["ref_month"] for r in _rows(data / "fixings" / f"{index}.csv") if r["vintage"] != "substitute"]
+    months = [r["ref_month"] for r in _rows(data / "fixings" / f"{index}.csv") if r["vintage"] in FINAL]
     if not months:
         return IndexStatus(index, None, None, None, "late")
     last = max(months)

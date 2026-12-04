@@ -63,3 +63,11 @@ def test_status_index_without_fixings_is_late(tmp_path: Path) -> None:
     data = shutil.copytree(FIXTURE, tmp_path / "d")
     (data / "fixings" / "ONTIME.csv").unlink()
     assert _by_index("2026-12-03", data)["ONTIME"] == IndexStatus("ONTIME", None, None, None, "late")
+
+
+def test_status_month_with_only_a_flash_is_still_due(tmp_path: Path) -> None:
+    """A flash (or provisional) row is not the final release the calendar's due date is for."""
+    data = shutil.copytree(FIXTURE, tmp_path / "d")
+    with (data / "fixings" / "LATE.csv").open("a") as fh:
+        fh.write("LATE,2026-10,2015=100,99.5,flash,0,TEST,,test,2026-12-01\n")
+    assert _by_index("2026-12-03", data)["LATE"] == IndexStatus("LATE", "2026-09", "2026-10", dt.date(2026, 11, 18), "late")
