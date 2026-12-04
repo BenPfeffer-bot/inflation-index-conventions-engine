@@ -171,8 +171,12 @@ def parse_archive(path: Path, base: str, source_key: str) -> Archive:
 
 
 def _records(a: Archive) -> list:
-    """What the golden rows and the instruments read from an archive."""
-    return [(c.isin, c.meta) for c in a.columns] + a.rows
+    """What the builds read from an archive: its golden rows (one per published value, so blank
+    cells count for nothing) and the instrument headers."""
+    rows = golden_rows(a)
+    if not rows:
+        raise ValueError(f"{a.file}: no published value")
+    return rows + [(c.isin, c.meta) for c in a.columns]
 
 
 def golden_rows(a: Archive) -> list[list[str]]:

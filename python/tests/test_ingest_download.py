@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from iice.golden import mof, treasury
+from iice.golden import finanzagentur, mof, treasury
 from iice.ingest import bls, common, eurostat, insee, ons
 from iice.ingest.common import Fixing, merge_fixings
 
@@ -523,4 +523,30 @@ def test_bls_refusal_message_hides_the_registration_key():
     with pytest.raises(ValueError) as e:
         bls.parse_bls_json(refused)
     assert "SECRET" not in str(e.value) and "registrationkey=***" in str(e.value)
+
+
+FA_FILE = next(iter(finanzagentur.ARCHIVES))
+
+
+@pytest.mark.parametrize("blank", ["every value", "one ratio"])
+def test_finanzagentur_archive_with_blank_values_keeps_the_stored_one(tmp_path, serve, blank):
+    """Same ISINs and dates as the stored archive, but values left blank: fewer golden rows, so the
+    stored archive stays and no golden file is written."""
+    pytest.importorskip("openpyxl")
+    from test_ingest_golden import ROWS, make_archive
+
+    raw, out = tmp_path / "raw", tmp_path / "golden"
+    raw.mkdir()
+    make_archive(raw / FA_FILE, ROWS)
+    before = (raw / FA_FILE).read_bytes()
+    if blank == "every value":
+        rows = [(d, None, None, None) for d, *_ in ROWS]
+    else:
+        rows = [ROWS[0], (ROWS[1][0], ROWS[1][1], None, ROWS[1][3]), ROWS[2]]
+    make_archive(tmp_path / "new.xlsx", rows)
+    serve((tmp_path / "new.xlsx").read_bytes())
+    with pytest.raises(ValueError) as err:
+        finanzagentur.run(out, raw, offline=False, retrieved_on="2026-12-04", instruments_dir=None)
+    _assert_rejected(raw / FA_FILE, before, err, "")
+    assert not out.exists()
 
