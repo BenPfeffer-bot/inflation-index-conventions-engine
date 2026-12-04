@@ -259,6 +259,26 @@ def test_treasury_keeps_stored_pages_when_installing_the_new_set_fails(tmp_path,
     assert sorted(p.name for p in raw.iterdir()) == sorted(p.name for p in TREASURY_FIX.iterdir())
 
 
+def test_treasury_keeps_the_backup_when_install_and_restore_both_fail(tmp_path, serve, monkeypatch):
+    raw = tmp_path / "treasury"
+    shutil.copytree(TREASURY_FIX, raw)
+    ds = treasury.SUMMARY
+    rows = _treasury_rows(ds)
+    serve(_treasury_page(1, 1, rows + rows[:1]))
+    real = treasury.os.replace
+
+    def replace(src, dst):
+        if Path(dst) == raw / ds:  # the install and the restore both write there
+            raise OSError("permission denied")
+        return real(src, dst)
+
+    monkeypatch.setattr(treasury.os, "replace", replace)
+    with pytest.raises(OSError, match="permission denied"):
+        treasury.fetch_dataset(ds, raw)
+    [backup] = raw.glob(".part-*/.old")
+    assert sorted(p.name for p in backup.rglob("*.json")) == sorted(p.name for p in (TREASURY_FIX / ds).rglob("*.json"))
+
+
 def test_treasury_run_removes_only_its_own_staging(tmp_path, serve):
     """Another run's staging directory on the same raw directory is left alone."""
     raw = tmp_path / "treasury"

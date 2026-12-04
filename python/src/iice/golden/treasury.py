@@ -132,7 +132,11 @@ def fetch_dataset(dataset: str, raw_dir: Path, retries: int = 3) -> tuple[int, i
     try:
         return _fetch_staged(dataset, raw_dir, stage, retries)
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
+        if (stage / ".old").exists() and not (raw_dir / dataset).exists():
+            # Install and restore both failed: the backup is the only copy, so the stage stays.
+            print(f"{dataset}: stored pages could not be put back; they are in {stage / '.old'}", file=sys.stderr)
+        else:
+            shutil.rmtree(stage, ignore_errors=True)
 
 
 def _fetch_staged(dataset: str, raw_dir: Path, stage: Path, retries: int) -> tuple[int, int, list[int]]:
