@@ -17,7 +17,8 @@ Checks:
   - fixings/*.csv: header, index_id = file name, months, vintages, value strings > 0 with no more
     decimals than the index's published_decimals, no duplicate (month, base, publisher, vintage,
     revision) (the identity of `FixingStore::add`),
-    revisions contiguous from 0 per (month, base, publisher), no `revised` row at revision 0;
+    revisions contiguous from 0 per chain (month, base, publisher, vintage, with `revised` in the
+    chain of `final`, as merge_fixings numbers them), no `revised` row at revision 0;
   - golden/*/*.csv: header, quantity, expected strings, one value per (instrument, date, quantity,
     base) across all files, no row repeated by the same source; manifest.csv header;
   - no retrieved_on (sources, fixings, manifests) after today;
@@ -45,7 +46,7 @@ try:
 except ModuleNotFoundError:  # Python < 3.11
     import tomli as tomllib  # type: ignore[no-redef]
 
-from iice.ingest.common import FIXINGS_HEADER, VINTAGES
+from iice.ingest.common import FIXINGS_HEADER, VINTAGES, Fixing, _chain
 
 CONVENTION_FIELDS = [
     "index", "lag_months", "interpolation", "anchor_day", "interpolation_daycount",
@@ -450,7 +451,7 @@ def validate(data: Path) -> Report:
                 rep.err(p.name, f"header {r.fieldnames}")
                 continue
             keys = set()
-            revisions: dict[tuple[str, str, str, str], set[int]] = {}
+            revisions: dict[tuple, set[int]] = {}
             for i, row in enumerate(r, start=2):
                 where = f"{p.name}:{i}"
                 if row["index_id"] != p.stem:
@@ -477,8 +478,7 @@ def validate(data: Path) -> Report:
                 if rev is None:
                     rep.err(where, "bad revision")
                 else:
-                    group = (row["index_id"], row["ref_month"], row["base"], row["publisher"])
-                    revisions.setdefault(group, set()).add(rev)
+                    revisions.setdefault(_chain(Fixing.from_row(row)), set()).add(rev)  # merge_fixings' numbering
                     if row["vintage"] == "revised" and rev == 0:
                         rep.err(where, "vintage revised at revision 0")
                 if row["published_on"] and not _is_date(row["published_on"]):

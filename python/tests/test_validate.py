@@ -78,6 +78,16 @@ def test_final_then_revised_is_accepted(data):
     assert errors(data) == []
 
 
+def test_revisions_are_numbered_per_chain(data):
+    """merge_fixings numbers the flash, provisional and final chains apart (`revised` in the final
+    chain): a flash at 0 does not stand in for the missing final at 0."""
+    write_fixings(data, fix("317.500", "flash"), fix("317.700", "revised", 1))
+    (e,) = errors(data)
+    assert "'final')" in e and "[1], not contiguous from 0" in e
+    write_fixings(data, fix("317.500", "flash"), fix("317.600", "flash", 1), fix(), fix("317.700", "revised", 1))
+    assert errors(data) == []
+
+
 def test_revised_vintage_at_revision_zero(data):
     write_fixings(data, fix(vintage="revised"))
     assert errors(data) == ["USCPI_U_NSA.csv:2: vintage revised at revision 0"]
