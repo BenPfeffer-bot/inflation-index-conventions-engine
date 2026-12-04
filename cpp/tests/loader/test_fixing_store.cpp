@@ -132,7 +132,7 @@ TEST(FixingStorePolicy, LatestIncludingFlashTakesTheLatestSubstituteRevision) {
     FixingStore s;
     ASSERT_TRUE(s.add(row("2025-10", "100", Vintage::Substitute, 0, "2025-11-13", "US_TREASURY")).has_value());
     ASSERT_TRUE(s.add(row("2025-10", "101", Vintage::Substitute, 1, "2025-11-20", "US_TREASURY")).has_value());
-    for (const auto [policy, want] : {std::pair{FixingPolicy::LatestIncludingFlash, "101"},
+    for (const auto& [policy, want] : {std::pair{FixingPolicy::LatestIncludingFlash, "101"},
                                       std::pair{FixingPolicy::FirstPublication, "100"},
                                       std::pair{FixingPolicy::Final, "100"}}) {
         FixingQuery q = query("2025-10", policy);
