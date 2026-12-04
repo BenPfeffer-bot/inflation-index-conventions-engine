@@ -300,8 +300,9 @@ class GoldenSet:
 
 def check_detail(detail: list[dict[str, str]]) -> None:
     """Every detail row has a CUSIP, an index_date, a ref_cpi and an index_ratio as published, and
-    appears once."""
+    appears once. The Ref CPI of a date is the same for every CUSIP."""
     seen: set[tuple[str, str]] = set()
+    ref_of: dict[str, str] = {}
     for r in detail:
         cusip, d = r.get("cusip"), r.get("index_date")
         if not isinstance(cusip, str) or not cusip.strip() or not isinstance(d, str) or not _DATE.match(d):
@@ -313,12 +314,13 @@ def check_detail(detail: list[dict[str, str]]) -> None:
         if (cusip, d) in seen:
             raise ValueError(f"duplicate detail row {cusip} {d}")
         seen.add((cusip, d))
+        if ref_of.setdefault(d, r["ref_cpi"]) != r["ref_cpi"]:
+            raise ValueError(f"{d}: Ref CPI differs between CUSIPs: {sorted({ref_of[d], r['ref_cpi']})}")
 
 
 def golden_rows(detail: list[dict[str, str]], instruments: dict[str, Tips]) -> GoldenSet:
     """index_ratio: every detail row (CUSIP in the summary). ref_index: one row per index_date,
-    attached to the first CUSIP (sorted) alive that date. The Ref CPI must be the same for every
-    CUSIP on a date."""
+    attached to the first CUSIP (sorted) alive that date."""
     src = DATASETS[DETAIL][1]
     check_detail(detail)
     excluded: dict[str, int] = {}
@@ -333,9 +335,6 @@ def golden_rows(detail: list[dict[str, str]], instruments: dict[str, Tips]) -> G
     ratio_rows = ref_rows = 0
     for d in sorted(per_date):
         rows = sorted(per_date[d], key=lambda r: r["cusip"].strip())
-        refs = {r["ref_cpi"] for r in rows}
-        if len(refs) != 1:
-            raise ValueError(f"{d}: Ref CPI differs between CUSIPs: {sorted(refs)}")
         out = by_year.setdefault(d[:4], [])
         first = instruments[rows[0]["cusip"].strip()].isin
         out.append([ISSUER, first, d, "ref_index", rows[0]["ref_cpi"], BASE, src])

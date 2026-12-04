@@ -309,6 +309,21 @@ def test_treasury_keeps_stored_pages_when_a_row_lacks_a_value(tmp_path, serve, d
     assert len(treasury.load_rows(raw, ds)) == len(rows)
 
 
+def test_treasury_keeps_stored_pages_when_two_cusips_disagree_on_a_ref_cpi(tmp_path, serve):
+    """Every (CUSIP, date) is unique, but two CUSIPs publish another Ref CPI for one date: the golden
+    build would refuse that set, so the stored pages stay."""
+    raw = tmp_path / "treasury"
+    shutil.copytree(TREASURY_FIX, raw)
+    before = treasury.raw_sha256(raw, treasury.DETAIL)
+    rows = _treasury_rows(treasury.DETAIL)
+    other = next(r for r in rows[1:] if r["index_date"] == rows[0]["index_date"])
+    other["ref_cpi"] = "999.00000"
+    serve(_treasury_page(1, 1, rows))
+    with pytest.raises(ValueError, match="content rejected.*Ref CPI differs"):
+        treasury.fetch_dataset(treasury.DETAIL, raw)
+    assert treasury.raw_sha256(raw, treasury.DETAIL) == before
+
+
 @pytest.mark.parametrize("cusip", [912828123, "  "])
 def test_treasury_keeps_stored_pages_when_a_cusip_is_not_a_nonempty_string(tmp_path, serve, cusip):
     raw = tmp_path / "treasury"
@@ -508,3 +523,4 @@ def test_bls_refusal_message_hides_the_registration_key():
     with pytest.raises(ValueError) as e:
         bls.parse_bls_json(refused)
     assert "SECRET" not in str(e.value) and "registrationkey=***" in str(e.value)
+
