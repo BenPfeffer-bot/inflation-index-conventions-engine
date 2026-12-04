@@ -29,8 +29,9 @@ import datetime as dt
 import json
 import shutil
 import sys
+from itertools import chain
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Iterable, Optional, Sequence
 
 import iice
 from iice.ingest.common import redact
@@ -180,6 +181,16 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
 
 
 DEFINITIONS = ("indices", "conventions", "instruments", "calendars", "sources")
+WRITTEN = ("raw", "fixings", "golden", "calendars")  # where the registry sources write (iice.ingest.registry)
+
+
+def _refuse_links(target: Path, paths: Iterable[Path], what: str) -> None:
+    """Raises ValueError at the first path that is a symbolic link or resolves outside the target:
+    a write through it could land anywhere. The target itself may be a link."""
+    root = target.resolve()
+    for p in paths:
+        if p.is_symlink() or not p.resolve().is_relative_to(root):
+            raise ValueError(f"refusing to {what}: {p} is a symbolic link or leaves {target}")
 
 
 def _shipped_data() -> Path:
@@ -192,8 +203,9 @@ def _copy_definitions(target: Path) -> None:
     """Overwrite the target's definitions with the shipped ones: the package is authoritative.
 
     calendars/ is the exception: the calendars source fetches newer ones, so the shipped copy only
-    seeds a target that has none. Raises ValueError, before writing anything, when a destination is a symbolic link or resolves
-    outside the target: a copy through it could land anywhere.
+    seeds a target that has none; cmd_fetch checks a kept calendars/ with the sources' destinations.
+    Raises ValueError, before writing anything, when a destination is a symbolic link or resolves
+    outside the target.
     """
     src = _shipped_data()
     root = target.resolve()
@@ -206,9 +218,7 @@ def _copy_definitions(target: Path) -> None:
         shipped += [src / name, *(src / name).rglob("*")]
     # Sorted: every directory comes before its content, so checking each path checks every parent.
     pairs = [(s, target / s.relative_to(src)) for s in sorted(shipped)]
-    for _, dst in pairs:
-        if dst.is_symlink() or not dst.resolve().is_relative_to(root):
-            raise ValueError(f"refusing to copy the definitions: {dst} is a symbolic link or leaves {target}")
+    _refuse_links(target, (dst for _, dst in pairs), "copy the definitions")
     for s, dst in pairs:
         if s.is_dir():
             dst.mkdir(exist_ok=True)
@@ -229,6 +239,8 @@ def cmd_fetch(args: argparse.Namespace) -> int:
         return 2
     root.mkdir(parents=True, exist_ok=True)
     try:
+        # Every source's destinations, before any write; lazy: a link is refused before it is walked.
+        _refuse_links(root, (p for top in WRITTEN for p in chain([root / top], (root / top).rglob("*"))), "fetch")
         _copy_definitions(root)  # first: the calendars build reads indices/HICPXT_EA.toml in the target
     except ValueError as e:
         _error(f"error: {e}")

@@ -316,6 +316,24 @@ def test_fetch_refuses_to_copy_through_a_symbolic_link_below_a_definition_dir(so
     assert outside.read_text() == "mine\n"
 
 
+@pytest.mark.parametrize("link", ["calendars", "calendars/publication", "raw", "raw/calendars", "fixings",
+                                  "fixings/UKRPI.csv", "golden", "golden/mof"])
+def test_fetch_refuses_a_symbolic_link_where_a_source_writes(sources, tmp_path: Path, capsys, link: str) -> None:
+    """The sources write under raw/, fixings/, golden/ and calendars/: a link there, even below a
+    non-empty calendars/ that the definitions copy leaves alone, would let a source write anywhere."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "mine.csv").write_text("mine\n")
+    data = tmp_path / "d"
+    (data / link).parent.mkdir(parents=True, exist_ok=True)
+    (data / link).symlink_to(outside / "mine.csv" if link.endswith(".csv") else outside, not link.endswith(".csv"))
+    assert cli.main(["fetch", "calendars", "--data", str(data)]) == 2
+    assert "symbolic link" in capsys.readouterr().err
+    assert sources.calls == []
+    assert [p.name for p in outside.iterdir()] == ["mine.csv"]
+    assert (outside / "mine.csv").read_text() == "mine\n"
+
+
 def test_fetch_into_a_symlinked_root_is_allowed(sources, tmp_path: Path) -> None:
     """Only links below the target are refused: the data directory itself may live on another disk."""
     real = tmp_path / "real"
