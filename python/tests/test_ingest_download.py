@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from iice.golden import finanzagentur, mof, treasury
+from iice.golden import finanzagentur, mef, mof, treasury
 from iice.ingest import bls, common, eurostat, insee, ons
 from iice.ingest.common import Fixing, merge_fixings
 
@@ -550,3 +550,77 @@ def test_finanzagentur_archive_with_blank_values_keeps_the_stored_one(tmp_path, 
     _assert_rejected(raw / FA_FILE, before, err, "")
     assert not out.exists()
 
+
+MEF_SLUG = "coefficienti_indicizzazione_15_11_23_10anni"
+MEF_BOND = mef.INDEX_PAGE + MEF_SLUG + "/"
+MEF_LISTING = f'<a href="/it/debito_pubblico/dati_statistici/coefficienti_di_indicizzazione_btpei/{MEF_SLUG}/">x</a>'
+MEF_TITLE = "<title>Coefficienti di indicizzazione con base 15&#46;11&#46;23 - MEF Dipartimento del Tesoro</title>"
+MEF_YEAR = '<option value="2026"><option value="2025"><a href="/c/{y}-01.csv">gen</a><a href="/c/{y}-02.csv">feb</a>'
+
+
+def _mef_site(bond_page: str, year_page: str = MEF_YEAR) -> dict[str, bytes]:
+    """Responses of the MEF site, most specific URL first (the bond pages sit under the index page)."""
+    return {mef.ARCHIVE_PAGE: MEF_LISTING.encode(), "selezione-anno=2025": year_page.format(y=2025).encode(),
+            "selezione-anno=2026": year_page.format(y=2026).encode(), MEF_BOND: bond_page.encode(),
+            mef.INDEX_PAGE: MEF_LISTING.encode()}
+
+
+@pytest.fixture
+def mef_site(serve, monkeypatch):
+    monkeypatch.setattr(mef.time, "sleep", lambda s: None)
+    monkeypatch.setattr(common, "MIN_INTERVAL_S", 0.0)
+    return lambda *a: serve(_mef_site(*a))
+
+
+@pytest.mark.parametrize("page", [
+    "<html><head><title>Manutenzione - MEF</title></head><body>Sito in manutenzione</body></html>",
+    "<html><head><title>Errore 404 - MEF</title></head></html>",
+])
+def test_mef_bond_page_without_its_years_keeps_the_stored_one(tmp_path, mef_site, page):
+    """A bond page served with HTTP 200 that no longer lists the years (a maintenance page, or the
+    site's 404 page for a bond that listed years): the stored page stays and the fetch fails."""
+    raw = tmp_path / "mef"
+    mef_site(MEF_TITLE + MEF_YEAR)
+    first = mef.inventory(raw)
+    assert [len(b.csv_urls) for b in first] == [4, 4]
+    stored = raw / "pages" / MEF_SLUG / "index.html"
+    before = stored.read_bytes()
+    mef_site(page)
+    with pytest.raises(ValueError) as err:
+        mef.inventory(raw)
+    _assert_rejected(stored, before, err, "")
+
+
+def test_mef_unknown_page_is_refused_but_the_site_404_is_kept(tmp_path, mef_site):
+    """With no stored page, the site's « Errore 404 » page (a bond of the archive whose page is gone)
+    is kept and lists no file; any other page without years is refused."""
+    mef_site("<title>Errore 404 - MEF</title>")
+    assert [b.csv_urls for b in mef.inventory(tmp_path / "a")] == [[], []]
+    mef_site("<title>Manutenzione - MEF</title>")
+    with pytest.raises(ValueError, match="rejected"):
+        mef.inventory(tmp_path / "b")
+
+
+def test_mef_year_page_with_fewer_files_keeps_the_stored_one(tmp_path, mef_site):
+    raw = tmp_path / "mef"
+    mef_site(MEF_TITLE + MEF_YEAR)
+    mef.inventory(raw)
+    stored = raw / "pages" / MEF_SLUG / "2025.html"
+    before = stored.read_bytes()
+    mef_site(MEF_TITLE + MEF_YEAR, '<option value="2026"><option value="2025"><a href="/c/{y}-01.csv">gen</a>')
+    with pytest.raises(ValueError) as err:
+        mef.inventory(raw)
+    _assert_rejected(stored, before, err, "fewer than")
+
+
+def test_mef_inventory_that_loses_a_csv_file_is_not_saved(tmp_path, mef_site):
+    """The outstanding listing may shrink (bonds mature), but a bond and its files must not vanish
+    from the inventory the golden build reads."""
+    raw = tmp_path / "mef"
+    mef_site(MEF_TITLE + MEF_YEAR)
+    mef._save_inventory(raw, mef.inventory(raw))
+    before = (raw / "inventory.json").read_bytes()
+    lost = [replace(b, csv_urls=b.csv_urls[1:]) for b in mef._load_inventory(raw)]
+    with pytest.raises(ValueError, match="kept"):
+        mef._save_inventory(raw, lost)
+    assert (raw / "inventory.json").read_bytes() == before

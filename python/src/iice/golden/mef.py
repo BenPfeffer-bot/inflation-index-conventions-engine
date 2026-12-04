@@ -99,10 +99,10 @@ def _html(path: Path) -> str:
     return path.read_bytes().decode("utf-8", errors="replace")
 
 
-def _get(url: str, dest: Path, count: Callable[[str], list]) -> str:
+def _get(url: str, dest: Path, count: Callable[[str], list], shrink_ok: bool = False) -> str:
     """An inventory page; `count` gives the links or options that prove it is the expected page.
-    The inventory follows the site (bonds mature, years are added), so the count may fall."""
-    data = download(url, dest, lambda p: count(_html(p)), shrink_ok=True)
+    Only the outstanding listing may hold fewer of them than the stored page (bonds mature)."""
+    data = download(url, dest, lambda p: count(_html(p)), shrink_ok=shrink_ok)
     time.sleep(THROTTLE_S)
     return data.decode("utf-8", errors="replace")
 
@@ -112,10 +112,14 @@ def _year_options(page_html: str) -> list:
 
 
 def _bond_page(page_html: str) -> list:
-    """A bond page: its title, years and CSV links. Some bonds listed in the archive lead to the
-    site's « Errore 404 » page (served with HTTP 200, no year): kept as the site serves it, it lists
-    no file."""
-    return _TITLE.findall(page_html) + _year_options(page_html)
+    """A bond page: its title and years (its CSV links follow the year shown, so they are not
+    counted). Some bonds listed in the archive lead to the site's « Errore 404 » page (served with
+    HTTP 200, no year): kept as the site serves it, it lists no file, and it never replaces a stored
+    page that listed years. Any other page without a year is not a bond page."""
+    titles, years = _TITLE.findall(page_html), _YEAR_OPT.findall(page_html)
+    if not years and not any(t.strip().startswith("Errore 404") for t in titles):
+        raise ValueError(f"no year and not the site's 404 page (title {titles[:1]})")
+    return titles + years
 
 
 def _csv_values(path: Path) -> list:
@@ -146,7 +150,7 @@ def inventory(raw_dir: Path) -> list[BondPage]:
     pages_dir = raw_dir / "pages"
     out: list[BondPage] = []
     for listing, status in ((INDEX_PAGE, "outstanding"), (ARCHIVE_PAGE, "matured")):
-        text = _get(listing, pages_dir / f"{status}.html", bond_pages)
+        text = _get(listing, pages_dir / f"{status}.html", bond_pages, shrink_ok=status == "outstanding")
         for url in bond_pages(text):
             slug = url.rstrip("/").rsplit("/", 1)[-1]
             first = _get(url + "index.html", pages_dir / slug / "index.html", _bond_page)
@@ -313,8 +317,16 @@ def instrument_toml(isin: str, files: list[CoeffFile], name: str) -> str:
 
 
 def _save_inventory(raw_dir: Path, inv: list[BondPage]) -> None:
+    """Write the inventory, unless it lost a CSV file of the stored one: the golden build reads only
+    the files listed there."""
+    path = raw_dir / "inventory.json"
+    if path.exists():
+        lost = {u for b in _load_inventory(raw_dir) for u in b.csv_urls} - {u for b in inv for u in b.csv_urls}
+        if lost:
+            raise ValueError(f"inventory lost {len(lost)} CSV files of the stored one (first {min(lost)});"
+                             f" {path} kept")
     raw_dir.mkdir(parents=True, exist_ok=True)
-    (raw_dir / "inventory.json").write_text(json.dumps([asdict(b) for b in inv], indent=1), encoding="utf-8")
+    path.write_text(json.dumps([asdict(b) for b in inv], indent=1), encoding="utf-8")
 
 
 def _load_inventory(raw_dir: Path) -> list[BondPage]:
