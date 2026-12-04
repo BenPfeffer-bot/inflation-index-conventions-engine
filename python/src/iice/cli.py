@@ -13,7 +13,8 @@ directory that ``iice fetch`` fills.
 
 ``iice fetch`` copies the definitions shipped with the package (indices,
 conventions, instruments, sources; calendars only into a directory that has none)
-into that directory, then runs the sources of ``iice.ingest.registry``: every one
+into that directory, deletes the unchanged definitions an earlier release shipped and
+this one dropped, then runs the sources of ``iice.ingest.registry``: every one
 in registry order, or the one named. A source whose dependency (``registry.NEEDS``)
 failed in the same run is skipped and counted as failed.
 
@@ -27,6 +28,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import hashlib
 import json
 import shutil
 import sys
@@ -184,6 +186,11 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
 
 DEFINITIONS = ("indices", "conventions", "instruments", "calendars", "sources")
 WRITTEN = ("raw", "fixings", "golden", "calendars")  # where the registry sources write (iice.ingest.registry)
+# Definitions an earlier release shipped and this one no longer does: path -> sha256 of every shipped
+# version. A fetch deletes such a file only when unchanged; add an entry whenever a release drops one.
+RETIRED = {
+    "conventions/GILT_8M.toml": {"216b6e85c330007c390398103e877831749efd5ffc2265a99b81699670a20dde"},
+}
 
 
 def _refuse_links(target: Path, paths: Iterable[Path], what: str) -> None:
@@ -206,6 +213,8 @@ def _copy_definitions(target: Path) -> None:
 
     calendars/ is the exception: the calendars source fetches newer ones, so the shipped copy only
     seeds a target that has none; cmd_fetch checks a kept calendars/ with the sources' destinations.
+    A definition iice no longer ships (RETIRED) is deleted when its content is a shipped version,
+    kept with a warning when edited; any other file of the target, the user's own, stays.
     Raises ValueError, before writing anything, when a destination is a symbolic link or resolves
     outside the target.
     """
@@ -220,12 +229,19 @@ def _copy_definitions(target: Path) -> None:
         shipped += [src / name, *(src / name).rglob("*")]
     # Sorted: every directory comes before its content, so checking each path checks every parent.
     pairs = [(s, target / s.relative_to(src)) for s in sorted(shipped)]
-    _refuse_links(target, (dst for _, dst in pairs), "copy the definitions")
+    retired = [p for p in RETIRED if (target / p).is_file() or (target / p).is_symlink()]
+    _refuse_links(target, chain((dst for _, dst in pairs), (target / p for p in retired)), "copy the definitions")
     for s, dst in pairs:
         if s.is_dir():
             dst.mkdir(exist_ok=True)
         else:
             shutil.copy2(s, dst)
+    for p in retired:
+        if hashlib.sha256((target / p).read_bytes()).hexdigest() in RETIRED[p]:
+            (target / p).unlink()
+        else:
+            _error(f"warning: kept {p}: iice no longer ships it and this copy differs from every shipped"
+                   " version; the engine still loads it, delete it unless it is yours")
 
 
 def cmd_fetch(args: argparse.Namespace) -> int:

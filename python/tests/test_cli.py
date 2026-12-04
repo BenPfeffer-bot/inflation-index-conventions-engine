@@ -310,6 +310,41 @@ def test_fetch_all_copies_the_shipped_definitions(sources, tmp_path: Path) -> No
     assert (data / "sources.toml").read_bytes() == (shipped / "sources.toml").read_bytes()
 
 
+def test_fetch_removes_retired_definitions_iice_shipped(sources, tmp_path: Path, capsys) -> None:
+    """A directory filled by an older release keeps conventions/GILT_8M.toml, which the engine would
+    still load: removed when its content is a version iice shipped, kept with a warning when edited.
+    The user's own definitions stay."""
+    data = tmp_path / "d"
+    (data / "conventions").mkdir(parents=True)
+    retired = data / "conventions" / "GILT_8M.toml"
+    retired.write_bytes(_shipped_gilt_8m())
+    (data / "conventions" / "MY_OWN.toml").write_text("mine = true\n")
+    assert cli.main(["fetch", "all", "--data", str(data)]) == 0
+    assert not retired.exists()
+    assert (data / "conventions" / "MY_OWN.toml").read_text() == "mine = true\n"
+    assert capsys.readouterr().err == ""
+
+    retired.write_bytes(_shipped_gilt_8m() + b"# edited\n")
+    assert cli.main(["fetch", "all", "--data", str(data)]) == 0
+    assert retired.exists()
+    err = capsys.readouterr().err
+    assert err.startswith("warning: kept conventions/GILT_8M.toml") and "no longer ships" in err
+
+
+def test_retired_definitions_are_not_shipped() -> None:
+    shipped = cli._shipped_data()
+    assert cli.RETIRED and not [p for p in cli.RETIRED if (shipped / p).exists()]
+
+
+def _shipped_gilt_8m() -> bytes:
+    """GILT_8M.toml as the first release shipped it (commit 7bc4a2b)."""
+    try:
+        return subprocess.run(["git", "-C", str(REPO), "show", "7bc4a2b:data/conventions/GILT_8M.toml"],
+                              capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("no git history (shallow clone or sdist): the shipped GILT_8M.toml is unavailable")
+
+
 def test_fetch_one_source_keeps_the_fetched_calendars(sources, tmp_path: Path) -> None:
     """calendars/ is fetched too: the shipped copy only seeds a target without one."""
     data = tmp_path / "d"
