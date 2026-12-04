@@ -286,6 +286,13 @@ def golden_rows(periods: list[Period], isins: IsinTable) -> tuple[list[list[str]
     return out, skipped
 
 
+def unknown_issues(periods: list[Period], isins: IsinTable) -> list[int]:
+    """Issues from 22 on with a published coefficient and no instrument (a JGBi issued since the
+    instrument definitions were written), sorted. `golden_rows` leaves their cells out."""
+    return sorted({i for p in periods for _, _, coefs in p.rows for i, v in zip(p.issues, coefs)
+                   if v is not None and i >= FIRST_GOLDEN_ISSUE and i not in isins.by_issue})
+
+
 # ------------------------------------------------------------------ evidence: recompute the published figures
 
 REFERENCE_CPI = {  # printed « Reference CPI » of each issue: (value, base of the value)

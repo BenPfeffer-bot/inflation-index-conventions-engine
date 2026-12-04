@@ -6,7 +6,8 @@ Contract of `SOURCES[name](data_dir) -> dict`:
     fixings go to `<data_dir>/fixings/<INDEX>.csv`, golden files to `<data_dir>/golden/<name>/`,
     calendars to `<data_dir>/calendars/`.
   - It downloads from the official source, then builds; it returns counts for a report (fixings:
-    new, unchanged, revised, rows; golden: rows written).
+    new, unchanged, revised, rows; golden: rows written). treasury and mof also return
+    `unknown_instruments`, the issues left out of the golden files for want of an instrument definition.
   - It raises on any failure. A raw file is never replaced by content that fails validation
     (`iice.ingest.common.download`), so a failed run leaves the previous raw files and outputs usable.
   - Run twice on the same day, the second run reports new=0 and leaves the raw files byte-identical
@@ -104,9 +105,11 @@ def tesoro(d: Path) -> dict:
 def mof(d: Path) -> dict:
     from iice.golden import mof as m
 
-    m.fetch(d / "raw" / "mof")
-    _check(m.run_golden(d / "golden" / "mof", d / "raw" / "mof"), "mof golden")
-    return {"files": len(m.load_periods(d / "raw" / "mof"))}
+    raw = d / "raw" / "mof"
+    m.fetch(raw)
+    _check(m.run_golden(d / "golden" / "mof", raw), "mof golden")
+    periods = m.load_periods(raw)
+    return {"files": len(periods), "unknown_instruments": m.unknown_issues(periods, m.load_isins(raw))}
 
 
 def treasury(d: Path) -> dict:
