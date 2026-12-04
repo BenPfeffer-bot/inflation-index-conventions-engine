@@ -331,6 +331,17 @@ def test_fetch_removes_retired_definitions_iice_shipped(sources, tmp_path: Path,
     assert err.startswith("warning: kept conventions/GILT_8M.toml") and "no longer ships" in err
 
 
+def test_fetch_removes_a_retired_definition_checked_out_with_crlf(sources, tmp_path: Path) -> None:
+    """A Windows git checkout (autocrlf) holds the shipped version with CRLF endings."""
+    data = tmp_path / "d"
+    (data / "conventions").mkdir(parents=True)
+    retired = data / "conventions" / "GILT_8M.toml"
+    lf = _shipped_gilt_8m().replace(b"\r\n", b"\n")
+    retired.write_bytes(lf.replace(b"\n", b"\r\n"))
+    assert cli.main(["fetch", "all", "--data", str(data)]) == 0
+    assert not retired.exists()
+
+
 def test_retired_definitions_are_not_shipped() -> None:
     shipped = cli._shipped_data()
     assert cli.RETIRED and not [p for p in cli.RETIRED if (shipped / p).exists()]
@@ -338,7 +349,7 @@ def test_retired_definitions_are_not_shipped() -> None:
 
 def _shipped_gilt_8m() -> bytes:
     """GILT_8M.toml as the first release shipped it (commit 7bc4a2b), kept as a fixture."""
-    return (Path(__file__).parent / "fixtures" / "retired" / "GILT_8M.toml").read_bytes()
+    return (Path(__file__).parent / "fixtures" / "retired" / "GILT_8M.toml").read_bytes().replace(b"\r\n", b"\n")
 
 
 def test_fetch_one_source_keeps_the_fetched_calendars(sources, tmp_path: Path) -> None:

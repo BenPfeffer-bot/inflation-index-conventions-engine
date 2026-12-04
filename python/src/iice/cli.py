@@ -237,7 +237,8 @@ def _copy_definitions(target: Path) -> None:
         else:
             shutil.copy2(s, dst)
     for p in retired:
-        if hashlib.sha256((target / p).read_bytes()).hexdigest() in RETIRED[p]:
+        # LF bytes: a Windows git checkout (autocrlf) holds the shipped version with CRLF endings.
+        if hashlib.sha256((target / p).read_bytes().replace(b"\r\n", b"\n")).hexdigest() in RETIRED[p]:
             (target / p).unlink()
         else:
             _error(f"warning: kept {p}: iice no longer ships it and this copy differs from every shipped"
