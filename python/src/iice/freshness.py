@@ -10,10 +10,11 @@ For each index of ``<data>/indices/*.toml``:
   ``<data>/calendars/publication/<INDEX>.csv`` (the ingest modules store final values only);
 - ``state``:
   - ``no_calendar`` when the index has no publication calendar or the calendar has no final
-    release for ``next``;
+    release for ``next`` and none overdue for a later month;
   - ``late`` when ``today`` is after the first weekday that follows ``due`` (one business day of
-    margin, weekends only: a release seen the day after it is out is still on time), or when the
-    index has no final fixing at all;
+    margin, weekends only: a release seen the day after it is out is still on time), when the
+    calendar no longer lists ``next`` but the final release of a later month is past that margin
+    (``due`` is then the earliest such release), or when the index has no final fixing at all;
   - ``ok`` otherwise.
 """
 
@@ -64,9 +65,14 @@ def index_status(data: Path, index: str, today: dt.date) -> IndexStatus:
     last = max(months)
     nxt = _next_month(last)
     calendar = data / "calendars" / "publication" / f"{index}.csv"
-    due = next((dt.date.fromisoformat(r["release_date"]) for r in _rows(calendar)
-                if r["ref_month"] == nxt and r["release"] == "final"), None)
+    finals = [(r["ref_month"], dt.date.fromisoformat(r["release_date"]))
+              for r in _rows(calendar) if r["release"] == "final"]
+    due = next((d for m, d in finals if m == nxt), None)
     if due is None:
+        # A rolling calendar may have moved past `next`; a later month's overdue final proves it late.
+        overdue = [d for m, d in finals if m > nxt and today > _next_weekday(d)]
+        if overdue:
+            return IndexStatus(index, last, nxt, min(overdue), "late")
         return IndexStatus(index, last, nxt, None, "no_calendar")
     return IndexStatus(index, last, nxt, due, "late" if today > _next_weekday(due) else "ok")
 

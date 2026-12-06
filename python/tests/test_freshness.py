@@ -59,6 +59,23 @@ def test_status_december_rolls_into_january(tmp_path: Path) -> None:
     assert _by_index("2027-02-01", tmp_path)["X"] == IndexStatus("X", "2026-12", "2027-01", dt.date(2027, 2, 17), "ok")
 
 
+@pytest.mark.parametrize("today,due,state", [
+    ("2027-01-18", None, "no_calendar"),                # December's final is out, its margin day is not over
+    ("2027-01-19", dt.date(2027, 1, 15), "late"),      # past it: November, released before December, is late
+])
+def test_status_a_later_final_release_proves_next_is_late(tmp_path: Path, today: str, due, state: str) -> None:
+    """The rolling calendar has moved past November (last fixing October); December's final release
+    on Friday 2027-01-15 proves November late once its one business day of margin is over."""
+    (tmp_path / "indices").mkdir()
+    (tmp_path / "indices" / "X.toml").write_text('id = "X"\n')
+    (tmp_path / "fixings").mkdir()
+    (tmp_path / "fixings" / "X.csv").write_text(H + "X,2026-10,b,1.0,final,0,T,,t,2026-11-13\n")
+    (tmp_path / "calendars" / "publication").mkdir(parents=True)
+    (tmp_path / "calendars" / "publication" / "X.csv").write_text(
+        C + "X,2026-12,final,2027-01-15,,UTC,published,t\nX,2027-01,final,2027-02-18,,UTC,scheduled,t\n")
+    assert _by_index(today, tmp_path)["X"] == IndexStatus("X", "2026-10", "2026-11", due, state)
+
+
 def test_status_index_without_fixings_is_late(tmp_path: Path) -> None:
     data = shutil.copytree(FIXTURE, tmp_path / "d")
     (data / "fixings" / "ONTIME.csv").unlink()
