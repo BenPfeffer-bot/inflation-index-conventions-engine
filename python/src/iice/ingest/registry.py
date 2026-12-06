@@ -101,7 +101,7 @@ def mef(d: Path) -> dict:
 def tesoro(d: Path) -> dict:
     from iice.golden import tesoro as m
 
-    m.fetch(d / "raw" / "tesoro")
+    m.fetch(d / "raw" / "tesoro", d / "golden" / "tesoro" / "manifest.csv")
     _check(m.run_golden(d / "golden" / "tesoro", d / "raw" / "tesoro"), "tesoro golden")
     return {"files": len(m.FILES)}
 
@@ -110,7 +110,7 @@ def mof(d: Path) -> dict:
     from iice.golden import mof as m
 
     raw = d / "raw" / "mof"
-    m.fetch(raw)
+    m.fetch(raw, d / "golden" / "mof" / "manifest.csv")
     _check(m.run_golden(d / "golden" / "mof", raw), "mof golden")
     periods = m.load_periods(raw)
     return {"files": len(periods), "unknown_instruments": m.unknown_issues(periods, m.load_isins(raw))}

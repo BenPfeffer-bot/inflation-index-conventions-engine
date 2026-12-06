@@ -383,7 +383,8 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
             p = raw_path(raw_dir, url)
             # A cached file with no date for its content (a run stopped before recording it) comes again.
             if not offline and not (p.exists() and dated(p)):
-                retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values), retrieved_on)
+                retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values),
+                                          retrieved_on, out_dir / "manifest.csv")
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             by_isin.setdefault(cf.isin, []).append(cf)

@@ -67,7 +67,7 @@ def test_mof_reports_issues_without_an_instrument(tmp_path, monkeypatch):
         f"{i},{mof.instrument_id(i)},mof-coef\n" for i in range(22, 30)), encoding="utf-8")
     for p in raw.glob("Ekeisuu*.xls"):  # no network: the workbooks are in place, as a fetch leaves them
         retrieval.record(raw, p.name, sha256_file(p), "2026-12-01")
-    monkeypatch.setattr(mof, "fetch", lambda out: [])
+    monkeypatch.setattr(mof, "fetch", lambda out, manifest=None: [])
     stats = registry.SOURCES["mof"](tmp_path)
     assert stats["unknown_instruments"] == [30, 31]
     rows = list(csv.DictReader((tmp_path / "golden" / "mof" / "ekeisuu_2023_2027.csv").open(encoding="utf-8")))

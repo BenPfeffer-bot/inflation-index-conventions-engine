@@ -38,12 +38,25 @@ def record(raw_dir: Path, file: str, sha256: str, day: str) -> None:
     os.replace(tmp, d / name)
 
 
-def record_download(raw_dir: Path, file: str, dest: Path, received: bytes, day: str) -> None:
-    """Note `day` for `file` when `dest` holds the bytes received that day. A stored file that a
-    download kept for its equal records (other bytes) keeps the day it was itself retrieved."""
-    sha = hashlib.sha256(dest.read_bytes()).hexdigest()
-    if hashlib.sha256(received).hexdigest() == sha:
-        record(raw_dir, file, sha, day)
+def record_download(raw_dir: Path, file: str, dest: Path, received: bytes, day: str,
+                    manifest: Path | None = None) -> None:
+    """Note `day` for `file`, whose download (checked by `download`) brought `received`.
+
+    A stored file that the download kept for its equal records (other bytes) keeps the day it was
+    itself retrieved, from the records or `manifest`. If it has none, `received` replaces it and is
+    dated: undated bytes would otherwise fail every later build the same way."""
+    sha = hashlib.sha256(received).hexdigest()
+    stored = hashlib.sha256(dest.read_bytes()).hexdigest()
+    if stored != sha:
+        try:
+            dates(raw_dir, manifest or raw_dir / RECORDS / "no-manifest")(file, stored)
+            return
+        except ValueError:
+            fd, tmp = tempfile.mkstemp(dir=dest.parent, suffix=".tmp")
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(received)
+            os.replace(tmp, dest)
+    record(raw_dir, file, sha, day)
 
 
 def dates(raw_dir: Path, manifest: Path) -> Callable[[str, str], str]:
