@@ -475,6 +475,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     pf = sub.add_parser("fetch", help="download the MoF page, the Ekeisuu files and the notice")
     pf.add_argument("--out", default=str(root / "data" / "raw" / "mof"))
+    pf.add_argument("--manifest", default=str(root / "data" / "golden" / "mof" / "manifest.csv"),
+                    help="golden manifest that dates the stored files")
     for name, default in (("instruments", "instruments"), ("golden", "golden/mof")):
         sp = sub.add_parser(name)
         sp.add_argument("--raw", default=str(root / "data" / "raw" / "mof"))
@@ -492,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(bad))
         return 0 if counts["coef_rounded_ok"] == counts["coef_cells"] else 1
     if a.cmd == "fetch":
-        print("\n".join(fetch(Path(a.out))))
+        print("\n".join(fetch(Path(a.out), Path(a.manifest))))
         return 0
     if a.cmd == "instruments":
         return run_instruments(Path(a.out), Path(a.raw))

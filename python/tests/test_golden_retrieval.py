@@ -158,3 +158,39 @@ def test_mef_dates_each_csv_the_day_it_is_received(tmp_path, monkeypatch):
     registry.SOURCES["mef"](tmp_path)
     assert _manifest(tmp_path / "golden" / "mef" / "manifest.csv") == {
         f"series_0/{MEF_FILES[0]}": "2026-12-06", f"series_1/{MEF_FILES[1]}": "2026-12-07"}
+
+
+@pytest.mark.parametrize("source", ["tesoro", "mof"])
+def test_fetch_command_keeps_a_file_the_stored_manifest_dates(tmp_path, monkeypatch, source):
+    """`python -m iice.golden.<source> fetch` with its default directories: a response with equal
+    records in other bytes leaves a stored file whose date the golden manifest holds, as `iice fetch`
+    does, instead of replacing it as undated."""
+    import importlib
+
+    from iice.ingest.common import sha256_file
+
+    m = importlib.import_module(f"iice.golden.{source}")
+    raw, golden = tmp_path / "data" / "raw" / source, tmp_path / "data" / "golden" / source
+    raw.mkdir(parents=True)
+    golden.mkdir(parents=True)
+    names = [spec.name for spec in m.FILES] if source == "tesoro" else ["Ekeisuu20260910.xls"]
+    rows = []
+    for n in names:
+        (raw / n).write_bytes(b"stored " + n.encode())
+        rows.append(f"X,{n},u,2026-11-30,{sha256_file(raw / n)},L\n")
+    (golden / "manifest.csv").write_text("issuer,file,url,retrieved_on,sha256,licence\n" + "".join(rows),
+                                         encoding="utf-8")
+
+    def download(url, dest, validate, **kw):  # equal records, other bytes: the stored file is kept
+        if dest.name == "coefficient.htm":
+            return b'<a href="./Ekeisuu20260910.xls">'
+        return b"other bytes"
+
+    monkeypatch.setattr(m, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(m, "download", download)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    monkeypatch.setattr(m, "load_files" if source == "tesoro" else "load_periods", lambda raw: [])
+    if source == "mof":
+        monkeypatch.setattr(m, "report_lines", lambda periods: [])
+    m.main(["fetch"])
+    assert {n: (raw / n).read_bytes() for n in names} == {n: b"stored " + n.encode() for n in names}
