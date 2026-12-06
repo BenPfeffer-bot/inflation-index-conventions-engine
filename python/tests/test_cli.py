@@ -540,3 +540,17 @@ def test_status_shipped_data_lists_every_index(capsys: pytest.CaptureFixture[str
     cli.main(["status", "--data", str(REPO / "data"), "--today", "2026-12-03"])
     indices = [line.split()[0] for line in capsys.readouterr().out.splitlines()[1:]]
     assert indices == sorted(p.stem for p in (REPO / "data" / "indices").glob("*.toml"))
+
+
+def test_a_second_fetch_into_one_data_dir_is_refused(tmp_path, monkeypatch, capsys):
+    """One fetch at a time per data directory: a second one, started while the first holds the
+    directory, stops before any source runs, instead of racing it on the same raw and golden files."""
+    from iice.ingest import registry
+
+    data = tmp_path / "d"
+    monkeypatch.setattr(registry, "SOURCES", {"fixings": lambda d: pytest.fail("ran beside another fetch")})
+    with cli.fetch_lock(data):
+        assert cli.main(["fetch", "fixings", "--data", str(data)]) == 2
+    assert "another iice fetch is writing" in capsys.readouterr().err
+    monkeypatch.setattr(registry, "SOURCES", {"fixings": lambda d: {"rows": 0}})
+    assert cli.main(["fetch", "fixings", "--data", str(data)]) == 0  # released: the next fetch runs
