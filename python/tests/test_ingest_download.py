@@ -659,10 +659,11 @@ def test_finanzagentur_dates_the_bytes_it_keeps_not_the_values_it_confirms(tmp_p
 
     raw, out = tmp_path / "raw", tmp_path / "golden"
     raw.mkdir()
+    make_archive(tmp_path / "a.xlsx", ROWS)  # once: two builds a second apart differ in their zip times
+    stored = (tmp_path / "a.xlsx").read_bytes()
     for fname in finanzagentur.ARCHIVES:
-        make_archive(raw / fname, ROWS)
+        (raw / fname).write_bytes(stored)
         retrieval.record(raw, fname, sha256_file(raw / fname), "2026-12-01")
-    stored = (raw / FA_FILE).read_bytes()
     other = tmp_path / "other.xlsx"
     with zipfile.ZipFile(raw / FA_FILE) as src, zipfile.ZipFile(other, "w") as dst:
         for info in src.infolist():
