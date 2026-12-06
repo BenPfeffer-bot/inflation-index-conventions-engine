@@ -34,6 +34,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # The data branch is rebuilt on the checked-out ref: built on a working branch, the open pull
+      # request into main would carry that branch's code. A scheduled run is always on main.
+      - name: Refuse a run outside main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::the freshness workflow updates $BRANCH from main only; this run is on $GITHUB_REF"
+          exit 1
       # Credentials stay in the checkout: the pull request path pushes the data branch.
       # Full history: the data branch is compared with the base to find commits the push would overwrite.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -120,7 +127,7 @@ jobs:
         if: steps.decide.outputs.action == 'pr'
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.ref_name }}
+          BASE: main # the first step refuses any other ref
           LEASE: ${{ steps.branch.outputs.head }} # empty: the branch must still not exist
         run: |
           git config user.name "github-actions[bot]"
