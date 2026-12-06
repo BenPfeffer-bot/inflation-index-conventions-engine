@@ -12,6 +12,9 @@ from pathlib import Path
 import pytest
 
 from iice.ingest import validate
+from iice.ingest.common import merge_fixings, read_fixings
+from iice.ingest.common import write_fixings as store_fixings
+from iice.ingest.diff_fixings import diff_fixings
 
 ROOT = Path(__file__).resolve().parents[2]
 HEADER = "index_id,ref_month,base,value,vintage,revision,publisher,published_on,source_key,retrieved_on\n"
@@ -100,6 +103,43 @@ def test_revision_is_read_as_a_number(data):
     (e,) = errors(data)
     assert e.startswith("USCPI_U_NSA.csv:3: duplicate")
 
+
+
+def test_revision_repeated_in_one_chain(data):
+    """`revised` is in the chain of `final`, so final/1 and revised/1 are one revision written twice."""
+    write_fixings(data, fix(), fix("317.700", "final", 1), fix("317.700", "revised", 1))
+    (e,) = errors(data)
+    assert e.startswith("USCPI_U_NSA.csv:4: duplicate") and "'final', 1)" in e
+
+
+# Stored rows, fetched rows, and the diff merge_fixings' grouping implies: every module must agree.
+CHAINS = [
+    pytest.param([fix("317.500", "flash"), fix()], [fix("317.600", "flash")],
+                 [], [("flash", "317.500", "317.600")], id="flash-revised-beside-a-final"),
+    pytest.param([fix("317.500", "flash"), fix()], [fix("317.700")],
+                 [], [("revised", "317.671", "317.700")], id="final-revised-beside-a-flash"),
+    pytest.param([fix("317.500", "flash")], [fix()],
+                 [("final", "317.671")], [], id="final-after-a-flash-is-a-new-chain"),
+    pytest.param([fix(), fix("317.700", "revised", 1)], [fix("317.800")],
+                 [], [("revised", "317.700", "317.800")], id="second-revision-of-a-final"),
+    pytest.param([fix("317.400", "provisional"), fix()], [fix("317.450", "provisional")],
+                 [], [("provisional", "317.400", "317.450")], id="provisional-revised-beside-a-final"),
+]
+
+
+@pytest.mark.parametrize("stored,fetched,new,revised", CHAINS)
+def test_merge_diff_and_validate_group_revisions_alike(data, tmp_path, stored, fetched, new, revised):
+    write_fixings(data, *stored)
+    before = shutil.copytree(data / "fixings", tmp_path / "before")
+    write_fixings(data, *fetched)
+    snapshot = read_fixings(data / "fixings" / "USCPI_U_NSA.csv")
+    merged, _ = merge_fixings(read_fixings(before / "USCPI_U_NSA.csv"), snapshot)
+    store_fixings(data / "fixings" / "USCPI_U_NSA.csv", merged)
+    assert errors(data) == []
+    d = diff_fixings(before, data / "fixings")
+    assert [(f.vintage, f.value) for f in d.new] == new
+    assert [(n.vintage, o.value if o else None, n.value) for o, n in d.revised] == revised
+    assert d.removed == []
 
 
 def test_flash_and_final_of_one_month_are_not_duplicates(data):
