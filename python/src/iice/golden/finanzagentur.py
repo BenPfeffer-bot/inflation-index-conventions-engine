@@ -246,9 +246,9 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
     # together as the first publications, so a failed archive must leave the previous set whole.
     if not offline:
         for fname, (_, key, base) in ARCHIVES.items():
-            download(BASE_URL + fname, raw_dir / fname,
-                     lambda p, base=base, key=key: _records(parse_archive(p, base, key)))
-            retrieval.record(raw_dir, fname, sha256_file(raw_dir / fname), retrieved_on)
+            data = download(BASE_URL + fname, raw_dir / fname,
+                            lambda p, base=base, key=key: _records(parse_archive(p, base, key)))
+            retrieval.record_download(raw_dir, fname, raw_dir / fname, data, retrieved_on)
     archives = [parse_archive(raw_dir / fname, base, key) for fname, (_, key, base) in ARCHIVES.items()]
     golden = [golden_rows(a) for a in archives]
     date = retrieval.dates(raw_dir, out_dir / "manifest.csv")

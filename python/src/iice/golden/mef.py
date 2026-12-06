@@ -344,8 +344,7 @@ def print_inventory(inv: list[BondPage], raw_dir: Path, offline: bool) -> None:
             url = bp.csv_urls[0]  # most recent first, as listed
             p = raw_path(raw_dir, url)
             if not offline and not p.exists():
-                download(url, p, _csv_values)
-                retrieval.record(raw_dir, manifest_file(p), sha256_file(p), today())
+                retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values), today())
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             print(f"   ISIN {cf.isin}  godimento {cf.dated_date}  scadenza {cf.maturity_date}"
@@ -373,8 +372,7 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
         for url in bp.csv_urls:
             p = raw_path(raw_dir, url)
             if not offline and not p.exists():
-                download(url, p, _csv_values)
-                retrieval.record(raw_dir, manifest_file(p), sha256_file(p), retrieved_on)
+                retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values), retrieved_on)
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             by_isin.setdefault(cf.isin, []).append(cf)

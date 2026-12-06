@@ -351,8 +351,8 @@ def fetch(raw_dir: Path) -> list[CoefFile]:
     for i, spec in enumerate(FILES):
         if i:
             time.sleep(1.0)
-        download(spec.url, raw_dir / spec.name, lambda p, spec=spec: _records(parse_coef(p, spec)))
-        retrieval.record(raw_dir, spec.name, sha256_file(raw_dir / spec.name), today())
+        data = download(spec.url, raw_dir / spec.name, lambda p, spec=spec: _records(parse_coef(p, spec)))
+        retrieval.record_download(raw_dir, spec.name, raw_dir / spec.name, data, today())
     return load_files(raw_dir)
 
 

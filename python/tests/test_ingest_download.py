@@ -79,7 +79,7 @@ def test_same_records_keep_the_stored_bytes(tmp_path, serve):
     served = before.replace(b"18/11/26 11:00:00", b"03/12/26 21:52:47")
     assert served != before
     serve(served)
-    assert common.download("https://x/eurostat", dest, _eurostat_months) == before
+    assert common.download("https://x/eurostat", dest, _eurostat_months) == served
     assert dest.read_bytes() == before and not (dest.parent / ".part").exists()
     serve(served.replace(b"100.61", b"100.62"))  # a revision is written
     common.download("https://x/eurostat", dest, _eurostat_months)
@@ -643,3 +643,42 @@ def test_finanzagentur_unknown_retrieval_leaves_every_golden_file_unchanged(tmp_
     with pytest.raises(Exception, match="fetch it again"):
         finanzagentur.run(out, raw, offline=True, retrieved_on="2026-12-06", instruments_dir=None)
     assert {p.name: p.read_text() for p in out.iterdir()} == stored
+
+
+def test_finanzagentur_dates_the_bytes_it_keeps_not_the_values_it_confirms(tmp_path, serve):
+    """A republished archive whose records equal the stored ones, in other bytes (here the zip entry
+    times): the stored file stays, and so does the day it was retrieved. The same bytes received
+    again are a retrieval of that content, dated the day of the run."""
+    pytest.importorskip("openpyxl")
+    import csv
+    import zipfile
+    from test_ingest_golden import ROWS, make_archive
+
+    from iice.golden import retrieval
+    from iice.ingest.common import sha256_file
+
+    raw, out = tmp_path / "raw", tmp_path / "golden"
+    raw.mkdir()
+    for fname in finanzagentur.ARCHIVES:
+        make_archive(raw / fname, ROWS)
+        retrieval.record(raw, fname, sha256_file(raw / fname), "2026-12-01")
+    stored = (raw / FA_FILE).read_bytes()
+    other = tmp_path / "other.xlsx"
+    with zipfile.ZipFile(raw / FA_FILE) as src, zipfile.ZipFile(other, "w") as dst:
+        for info in src.infolist():
+            info.date_time = (2026, 12, 6, 9, 0, 0)
+            dst.writestr(info, src.read(info))
+    assert other.read_bytes() != stored
+
+    def dates():
+        with open(out / "manifest.csv", newline="", encoding="utf-8") as fh:
+            return {r["file"]: r["retrieved_on"] for r in csv.DictReader(fh)}
+
+    serve(other.read_bytes())
+    finanzagentur.run(out, raw, offline=False, retrieved_on="2026-12-06", instruments_dir=None)
+    assert (raw / FA_FILE).read_bytes() == stored
+    assert set(dates().values()) == {"2026-12-01"}
+
+    serve(stored)
+    finanzagentur.run(out, raw, offline=False, retrieved_on="2026-12-06", instruments_dir=None)
+    assert set(dates().values()) == {"2026-12-06"}
