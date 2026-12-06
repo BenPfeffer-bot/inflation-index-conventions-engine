@@ -53,7 +53,8 @@ def finanzagentur(d: Path) -> dict:
 def eurostat(d: Path) -> dict:
     from iice.ingest import eurostat as m
 
-    return m.update_fixings(d / "fixings", d / "raw" / "eurostat", golden_dir=d / "golden" / "finanzagentur")
+    return m.update_fixings(d / "fixings", d / "raw" / "eurostat", golden_dir=d / "golden" / "finanzagentur",
+                            indices_dir=d / "indices")
 
 
 def insee(d: Path) -> dict:

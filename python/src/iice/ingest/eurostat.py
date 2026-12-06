@@ -19,12 +19,14 @@ Finanzagentur reference index on the 1st of month M *is* the fixing of M-3 as fi
 such value must be exact at Eurostat precision (2 decimals: the published 5-decimal string ends in
 "000"), otherwise the run stops and lists the cases. It is stored as `vintage=final, revision=0,
 publisher=EUROSTAT, source_key=<archive key>`; a differing current API value follows as
-`vintage=revised, revision=1`. When both agree, a single API row is kept. Months no archive covers
-keep the API value alone (revision 0, first publication not attested) and are listed.
+`vintage=revised, revision=1`. When both agree, a single API row is kept. Each archive must attest
+its own base on the 1st of every month of its range and the link months of the rebasings in
+data/indices/HICPXT_EA.toml, otherwise the run stops before any download or write. Months no archive
+covers keep the API value alone (revision 0, first publication not attested) and are listed.
 
 Usage:
     python -m iice.ingest.eurostat --out data/fixings [--raw data/raw/eurostat] [--offline]
-        [--golden data/golden/finanzagentur]
+        [--golden data/golden/finanzagentur] [--indices data/indices]
 """
 
 from __future__ import annotations
@@ -37,6 +39,11 @@ import re
 import sys
 from decimal import Decimal
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib  # type: ignore[no-redef]
 
 from iice.golden.finanzagentur import ARCHIVES
 from iice.ingest.common import (
@@ -111,11 +118,26 @@ def _month_minus(d: dt.date, n: int) -> str:
     return f"{y:04d}-{m + 1:02d}"
 
 
-def attested_first_publications(golden_dir: Path, retrieved_on: str) -> list[Fixing]:
-    """Fixings implied by issuer reference indices on the 1st of each month (ADR-0010)."""
+def _month_index(m: str) -> int:
+    return int(m[:4]) * 12 + int(m[5:]) - 1
+
+
+def _month_str(i: int) -> str:
+    return f"{i // 12:04d}-{i % 12 + 1:02d}"
+
+
+def attested_first_publications(golden_dir: Path, retrieved_on: str, rebasings: list[dict]) -> list[Fixing]:
+    """Fixings implied by issuer reference indices on the 1st of each month (ADR-0010).
+
+    Each archive of `finanzagentur.ARCHIVES` must attest its own base on the 1st of every month from
+    its first to its last, and the link month of every rebasing (`rebasings`, from the index
+    definition) that starts or ends at its base. Otherwise a month the archive should cover would be
+    stored with the current API value as its first publication, which no later run can repair."""
     out: dict[tuple[str, str], Fixing] = {}
     errors = []
-    for path in sorted(Path(golden_dir).glob("archiv_*.csv")):
+    for csv_name, _, archive_base in ARCHIVES.values():
+        path = Path(golden_dir) / csv_name
+        months: list[str] = []
         with open(path, newline="", encoding="utf-8") as fh:
             for row in csv.DictReader(fh):
                 if row["quantity"] != "ref_index":
@@ -124,23 +146,36 @@ def attested_first_publications(golden_dir: Path, retrieved_on: str) -> list[Fix
                 if d.day != 1:
                     continue
                 exp, base = row["expected"], row["base"]
-                if base not in SERIES.values():
-                    errors.append(f"{path.name} {row['date']}: unknown base {base!r}")
+                if base != archive_base:
+                    errors.append(f"{csv_name} {row['date']}: base {base!r}, the archive is {archive_base!r}")
                     continue
                 whole, _, frac = exp.partition(".")
                 extra = frac[EUROSTAT_DECIMALS:]
                 if extra.strip("0") != "":
-                    errors.append(f"{path.name} {row['date']} ({base}): {exp} not exact at {EUROSTAT_DECIMALS} decimals")
+                    errors.append(f"{csv_name} {row['date']} ({base}): {exp} not exact at {EUROSTAT_DECIMALS} decimals")
                     continue
                 value = whole + ("." + frac[:EUROSTAT_DECIMALS] if EUROSTAT_DECIMALS else "")
                 month = _month_minus(d, LAG_MONTHS)
+                months.append(month)
                 f = Fixing(INDEX_ID, month, base, value, "final", 0, PUBLISHER, "", row["source_key"], retrieved_on)
                 prev = out.get((month, base))
                 if prev is not None and prev.value != value:
                     errors.append(f"{month} {base}: archives disagree ({prev.value} vs {value})")
                 out.setdefault((month, base), f)
+        if not months:
+            errors.append(f"{csv_name}: no reference index on the 1st of a month in base {archive_base}")
+            continue
+        have = {_month_index(m) for m in months}
+        gaps = [_month_str(i) for i in range(min(have), max(have) + 1) if i not in have]
+        if gaps:
+            errors.append(f"{csv_name}: no reference index on the 1st of the month for {', '.join(_ranges(gaps))}"
+                          f" ({archive_base}, fixing months)")
+        for r in rebasings:
+            if archive_base in (r["from_base"], r["to_base"]) and _month_index(r["link_month"]) not in have:
+                errors.append(f"{csv_name}: lacks {r['link_month']} ({archive_base}), link month of the rebasing"
+                              f" {r['from_base']} -> {r['to_base']}")
     if errors:
-        raise ValueError("attested first publications rejected:\n  " + "\n  ".join(errors))
+        raise ValueError("attested first publications rejected (run finanzagentur again):\n  " + "\n  ".join(errors))
     return sorted(out.values(), key=lambda f: (f.base, f.ref_month))
 
 
@@ -171,20 +206,26 @@ def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixi
 
 
 def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offline: bool = False,
-                   retrieved_on: str | None = None, golden_dir: str | Path | None = None) -> dict:
+                   retrieved_on: str | None = None, golden_dir: str | Path | None = None,
+                   indices_dir: str | Path | None = None) -> dict:
     """Fetch both bases (unless `offline`), add attested first publications from `golden_dir`
     (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv`.
 
-    Every golden file of the Finanzagentur archives must be there, otherwise nothing is fetched or
-    written: a month whose archive is missing would be stored with the current API value as its
-    first publication."""
+    Every golden file of the Finanzagentur archives must be there and cover its base (see
+    `attested_first_publications`; the rebasings come from `<indices_dir>/HICPXT_EA.toml`, default
+    data/indices), otherwise nothing is fetched or written: a month its archive should attest would be
+    stored with the current API value as its first publication."""
     out_dir = Path(out_dir)
     raw_dir = Path(raw_dir) if raw_dir else repo_root() / "data" / "raw" / "eurostat"
     golden_dir = Path(golden_dir) if golden_dir else repo_root() / "data" / "golden" / "finanzagentur"
+    indices_dir = Path(indices_dir) if indices_dir else repo_root() / "data" / "indices"
     missing = [csv_name for csv_name, _, _ in ARCHIVES.values() if not (golden_dir / csv_name).is_file()]
     if missing:
         raise FileNotFoundError(f"{golden_dir} lacks {missing}: run finanzagentur first (first publications)")
+    with open(indices_dir / f"{INDEX_ID}.toml", "rb") as fh:
+        rebasings = tomllib.load(fh).get("rebasings", [])
     retrieved_on = retrieved_on or today()
+    attested = attested_first_publications(golden_dir, retrieved_on, rebasings)
     snapshot: list[Fixing] = []
     for key in SERIES:
         raw = raw_dir / raw_filename(key)
@@ -192,7 +233,6 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
             download(API.format(dataset=DATASET, key=key), raw,
                      lambda p, key=key: parse_sdmx_csv(p.read_text(encoding="utf-8"), key, retrieved_on))
         snapshot += parse_sdmx_csv(raw.read_text(encoding="utf-8"), key, retrieved_on)
-    attested = attested_first_publications(golden_dir, retrieved_on)
     api_count = len(snapshot)
     snapshot, att_keys, not_attested = build_snapshot(snapshot, attested)
     path = out_dir / f"{INDEX_ID}.csv"
@@ -208,8 +248,7 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
 
 def _ranges(months: list[str]) -> list[str]:
     """['2020-01','2020-02','2020-05'] -> ['2020-01..2020-02', '2020-05']"""
-    def idx(m: str) -> int:
-        return int(m[:4]) * 12 + int(m[5:]) - 1
+    idx = _month_index
     out, start, prev = [], months[0], months[0]
     for m in months[1:] + [None]:
         if m is not None and idx(m) == idx(prev) + 1:
@@ -228,8 +267,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--offline", action="store_true", help="parse the raw files already on disk")
     p.add_argument("--retrieved-on", default=None, help="override retrieved_on (YYYY-MM-DD)")
     p.add_argument("--golden", default=None, help="issuer golden dir (default data/golden/finanzagentur)")
+    p.add_argument("--indices", default=None, help="index definitions dir (default data/indices)")
     a = p.parse_args(argv)
-    stats = update_fixings(a.out, a.raw, a.offline, a.retrieved_on, a.golden)
+    stats = update_fixings(a.out, a.raw, a.offline, a.retrieved_on, a.golden, a.indices)
     print(f"{INDEX_ID}: api={stats['snapshot']} attested={stats['attested']} "
           f"(differs from API: {stats['attested_differs']}) new={stats['new']} unchanged={stats['unchanged']} "
           f"revised={stats['revised']} total_rows={stats['rows']}")
