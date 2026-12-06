@@ -54,6 +54,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from iice.golden import retrieval
 from iice.ingest.common import download, repo_root, sha256_file, today
 
 ISSUER = "MEF"
@@ -344,6 +345,7 @@ def print_inventory(inv: list[BondPage], raw_dir: Path, offline: bool) -> None:
             p = raw_path(raw_dir, url)
             if not offline and not p.exists():
                 download(url, p, _csv_values)
+                retrieval.record(raw_dir, manifest_file(p), sha256_file(p), today())
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             print(f"   ISIN {cf.isin}  godimento {cf.dated_date}  scadenza {cf.maturity_date}"
@@ -352,12 +354,19 @@ def print_inventory(inv: list[BondPage], raw_dir: Path, offline: bool) -> None:
             print(f"   {u}")
 
 
+def manifest_file(p: Path) -> str:
+    return f"{p.parent.name}/{p.name}"
+
+
 def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
         instruments_dir: Path | None) -> tuple[int, int]:
+    """Build the golden files from the inventory. A CSV file already in `raw_dir` is not downloaded
+    again (slow site, files of past months); `retrieved_on` is the day of the downloads of this run, and
+    a cached file keeps the day it was retrieved (iice.golden.retrieval)."""
     inv = _load_inventory(raw_dir) if offline else inventory(raw_dir)
     if not offline:
         _save_inventory(raw_dir, inv)
-    manifest: list[list[str]] = []
+    csvs: list[tuple[str, Path]] = []
     by_isin: dict[str, list[CoeffFile]] = {}
     names: dict[str, str] = {}
     for bp in inv:
@@ -365,11 +374,15 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
             p = raw_path(raw_dir, url)
             if not offline and not p.exists():
                 download(url, p, _csv_values)
+                retrieval.record(raw_dir, manifest_file(p), sha256_file(p), retrieved_on)
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             by_isin.setdefault(cf.isin, []).append(cf)
             names.setdefault(cf.isin, bp.title)
-            manifest.append([ISSUER, f"{p.parent.name}/{p.name}", url, retrieved_on, sha256_file(p), LICENCE])
+            csvs.append((url, p))
+    date = retrieval.dates(raw_dir, out_dir / "manifest.csv")
+    manifest = [[ISSUER, manifest_file(p), url, date(manifest_file(p), h), h, LICENCE]
+                for url, p in csvs for h in [sha256_file(p)]]
     total_values = total_rows = 0
     seen_dates: dict[tuple[str, str], str] = {}
     for isin, files in sorted(by_isin.items()):

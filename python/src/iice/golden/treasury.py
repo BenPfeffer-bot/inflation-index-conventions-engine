@@ -11,7 +11,8 @@ Datasets (Fiscal Data API, no key), as observed on 2026-12-01:
 Each dataset is downloaded page by page (page[size] = 10000, a fixed sort so the page boundaries
 are reproducible), one request at most every second. Pages are stored as received in
 data/raw/treasury/<dataset>/page-NNNN.json. The sha256 in the manifest is the sha256 of the pages
-concatenated in page order. A download is accepted only when the rows received equal the
+concatenated in page order; its retrieved_on is the day a fetch replaced or confirmed the pages
+(iice.golden.retrieval). A download is accepted only when the rows received equal the
 `total-count` announced by the API.
 
 Values are kept as published strings. The ISIN of a TIPS is "US" + CUSIP + ISO 6166 check digit.
@@ -38,6 +39,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from iice.golden import retrieval
 from iice.ingest.common import download, repo_root, today
 
 ISSUER = "US_TREASURY"
@@ -360,9 +362,8 @@ def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -> int:
     return len(data)
 
 
-def _retrieved_on(raw_dir: Path, dataset: str) -> str:
-    stamp = raw_dir / dataset / "retrieved_on.txt"
-    return stamp.read_text().strip() if stamp.exists() else today()
+def manifest_file(dataset: str) -> str:
+    return f"{dataset}/page-*.json (pages concatenated in order)"
 
 
 # ---------------------------------------------------------------- commands
@@ -373,7 +374,7 @@ def cmd_fetch(raw_dir: Path) -> int:
         total, received, missing = fetch_dataset(ds, raw_dir)
         status = "OK" if not missing and total == received else "MISMATCH"
         if status == "OK":
-            (raw_dir / ds / "retrieved_on.txt").write_text(today() + "\n")
+            retrieval.record(raw_dir, manifest_file(ds), raw_sha256(raw_dir, ds), today())
         print(f"{ds}: total-count={total} rows received={received} ({status})"
               + (f" missing pages: {missing}" if missing else ""))
         ok &= status == "OK"
@@ -414,14 +415,15 @@ def cmd_golden(raw_dir: Path, out_dir: Path, instruments_dir: Path | None = None
         return 1
     if unknown:
         print(f"TIPS without an instrument definition, rows left out: {', '.join(unknown)}")
+    date = retrieval.dates(raw_dir, out_dir / "manifest.csv")  # before the stored manifest goes
+    manifest = [[ISSUER, manifest_file(ds), query_url(ds), date(manifest_file(ds), raw_sha256(raw_dir, ds)),
+                 raw_sha256(raw_dir, ds), LICENCE] for ds in DATASETS]
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("*.csv"):
         old.unlink()
     size = 0
     for year, rows in sorted(g.by_year.items()):
         size += _write_csv(out_dir / f"{year}.csv", GOLDEN_HEADER, rows)
-    manifest = [[ISSUER, f"{ds}/page-*.json (pages concatenated in order)", query_url(ds),
-                 _retrieved_on(raw_dir, ds), raw_sha256(raw_dir, ds), LICENCE] for ds in DATASETS]
     size += _write_csv(out_dir / "manifest.csv", MANIFEST_HEADER, manifest)
     excluded = sum(g.excluded_cusips.values())
     ok_ratio = g.ratio_rows + excluded == len(detail)

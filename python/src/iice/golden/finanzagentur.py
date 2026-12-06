@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
+from iice.golden import retrieval
 from iice.ingest.common import download, repo_root, sha256_file, today
 
 ISSUER = "FINANZAGENTUR"
@@ -247,13 +248,16 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
         for fname, (_, key, base) in ARCHIVES.items():
             download(BASE_URL + fname, raw_dir / fname,
                      lambda p, base=base, key=key: _records(parse_archive(p, base, key)))
+            retrieval.record(raw_dir, fname, sha256_file(raw_dir / fname), retrieved_on)
     archives = [parse_archive(raw_dir / fname, base, key) for fname, (_, key, base) in ARCHIVES.items()]
     golden = [golden_rows(a) for a in archives]
+    date = retrieval.dates(raw_dir, out_dir / "manifest.csv")
     manifest = []
     stats: dict[str, int] = {}
     for (fname, (csv_name, _, _)), a, rows in zip(ARCHIVES.items(), archives, golden):
         _write_csv(out_dir / csv_name, GOLDEN_HEADER, rows)
-        manifest.append([ISSUER, fname, BASE_URL + fname, retrieved_on, sha256_file(raw_dir / fname), LICENCE])
+        h = sha256_file(raw_dir / fname)
+        manifest.append([ISSUER, fname, BASE_URL + fname, date(fname, h), h, LICENCE])
         stats[fname] = a.nonempty_cells
         stats[csv_name] = len(rows)
         print(f"{fname}: non-empty data cells={a.nonempty_cells} -> {csv_name}: rows written={len(rows)}"
