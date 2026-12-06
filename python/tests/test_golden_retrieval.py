@@ -71,11 +71,17 @@ def test_mef_cached_csv_keeps_the_day_it_was_retrieved(tmp_path, monkeypatch):
     assert downloads == urls
     assert _manifest(out / "manifest.csv")[f"series_1/{MEF_FILES[1]}"] == "2026-12-06"
 
-    # A cached file whose content no download recorded: no date to give it, the run stops.
+    # A cached file whose content no download recorded (a run stopped between the two): offline there
+    # is no date to give it and the build stops; online it is downloaded again and dated that day.
     cached = mef.raw_path(tmp_path / "raw" / "mef", urls[0])
     cached.write_bytes(cached.read_bytes().replace(b"1,04072", b"1,04073"))
     with pytest.raises(ValueError, match="no retrieval date"):
-        registry.SOURCES["mef"](tmp_path)
+        mef.run(out, tmp_path / "raw" / "mef", offline=True, retrieved_on="2026-12-07", instruments_dir=None)
+    monkeypatch.setattr(registry, "today", lambda: "2026-12-07")
+    registry.SOURCES["mef"](tmp_path)
+    assert downloads == urls + urls[:1]
+    assert _manifest(out / "manifest.csv")[f"series_0/{MEF_FILES[0]}"] == "2026-12-07"
+    assert (out / "IT0005588881.csv").read_bytes() == first
 
 
 def test_mof_period_the_page_no_longer_links_keeps_its_day(tmp_path, monkeypatch):
