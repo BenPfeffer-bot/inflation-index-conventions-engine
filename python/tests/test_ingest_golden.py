@@ -158,6 +158,8 @@ def test_attested_rule_applied_twice_gives_no_gap(tmp_path):
     from iice.ingest import eurostat
     data = _mini_data(tmp_path)
     (data / "fixings" / "HICPXT_EA.csv").unlink()
+    (data / "golden" / "finanzagentur" / "archiv_referenzindex_bj2025.csv").write_text(
+        "issuer,instrument_id,date,quantity,expected,base,source_key\n", encoding="utf-8")
     raw = tmp_path / "raw"
     raw.mkdir()
     hdr = "DATAFLOW,LAST UPDATE,freq,unit,coicop18,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG,CONF_STATUS\n"
@@ -181,6 +183,28 @@ def test_attested_rule_applied_twice_gives_no_gap(tmp_path):
     again = eurostat.update_fixings(data / "fixings", raw, offline=True, retrieved_on="2026-12-01",
                                     golden_dir=data / "golden" / "finanzagentur")
     assert again["new"] == again["revised"] == 0
+
+
+def test_failed_archive_download_leaves_the_previous_golden_set_whole(tmp_path, monkeypatch):
+    """The 2015 archive downloads, the 2025 one is refused: no golden file changes, so eurostat never
+    reads a fresh 2015 file next to a stale or missing 2025 one."""
+    out, raw = tmp_path / "golden", tmp_path / "raw"
+    for d in (out, raw):
+        d.mkdir()
+    for csv_name, _, _ in fa.ARCHIVES.values():
+        (out / csv_name).write_text("previous run\n", encoding="utf-8")
+    (out / "manifest.csv").write_text("previous run\n", encoding="utf-8")
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+
+    def download(url, dest, validate):
+        if "bj2025" in url:
+            raise ValueError(f"{url}: rejected, {dest} kept: HTTP 503")
+        make_archive(dest, ROWS)
+
+    monkeypatch.setattr(fa, "download", download)
+    with pytest.raises(ValueError, match="bj2025"):
+        fa.run(out, raw, False, "2026-12-03", None)
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
 
 
 def test_attested_value_must_be_exact_at_two_decimals(tmp_path):

@@ -121,3 +121,41 @@ def test_check_isins_detects_a_wrong_table(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(T, "ISINS", {("2027-11-30", "0.65"): ("ES0000000000", "ecb-eligible-assets")})
     with pytest.raises(ValueError, match="ECB list"):
         T.check_isins(tmp_path)
+
+
+def test_fetch_stores_the_three_files_and_keeps_them_on_a_bad_response(tmp_path, monkeypatch) -> None:
+    from iice.ingest import common
+
+    served = {T.CURRENT.url: (FIX / "coef_index_extract.xlsx").read_bytes(),
+              T.B2015.url: (FIX / "b2015_extract.xlsx").read_bytes(),
+              T.B2005.url: (FIX / "b2015_extract.xlsx").read_bytes()}
+
+    class Resp:
+        status = 200
+
+        def __init__(self, body: bytes):
+            self.body = body
+
+        def read(self) -> bytes:
+            return self.body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(common.urllib.request, "urlopen",
+                        lambda req, timeout=None, context=None: Resp(served[req.full_url]))
+    monkeypatch.setattr(T.time, "sleep", lambda s: None)
+    raw = tmp_path / "tesoro"
+    files = T.fetch(raw)
+    assert [cf.spec for cf in files] == list(T.FILES)
+    assert (raw / T.CURRENT.name).read_bytes() == served[T.CURRENT.url]
+    assert T._retrieved_on(raw) == common.today()
+
+    before = (raw / T.B2015.name).read_bytes()
+    served[T.B2015.url] = b"<html>maintenance</html>"
+    with pytest.raises(ValueError, match="rejected"):
+        T.fetch(raw)
+    assert (raw / T.B2015.name).read_bytes() == before

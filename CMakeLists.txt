@@ -83,9 +83,10 @@ if(IICE_BUILD_PYTHON)
   target_compile_options(_core PRIVATE ${IICE_WARNINGS})
   if(DEFINED SKBUILD_PROJECT_NAME)
     install(TARGETS _core LIBRARY DESTINATION iice)
-    # Bundled data for Engine.from_data_dir() without a path. Raw downloads stay out.
-    install(DIRECTORY data/ DESTINATION iice/data
-      PATTERN "raw" EXCLUDE
+    # Definitions only: fixings and golden files come from `iice fetch all`.
+    install(DIRECTORY data/indices data/conventions data/instruments data/calendars data/sources
+      DESTINATION iice/data
       PATTERN ".DS_Store" EXCLUDE)
+    install(FILES data/sources.toml DESTINATION iice/data)
   endif()
 endif()

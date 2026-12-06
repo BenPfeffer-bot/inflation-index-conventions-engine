@@ -142,14 +142,9 @@ def load_ons(raw_dir: Path, spec: SeriesSpec = CHAW) -> OnsSeries:
 
 def fetch_ons(raw_dir: Path, spec: SeriesSpec = CHAW) -> OnsSeries:
     dest = Path(raw_dir) / spec.raw_name
-    data = download(spec.csv_url, dest)
-    try:
-        s = parse_ons_csv(data.decode("utf-8"), spec)
-    except (UnicodeDecodeError, ValueError):
-        dest.unlink(missing_ok=True)  # not a CSV (HTML, challenge page): do not keep it
-        raise
+    download(spec.csv_url, dest, lambda p: parse_ons_csv(p.read_text(encoding="utf-8"), spec).values)
     (Path(raw_dir) / (spec.raw_name + ".sha256")).write_text(f"{sha256_file(dest)}  {spec.raw_name}\n", encoding="utf-8")
-    return s
+    return load_ons(raw_dir, spec)
 
 
 def build_snapshot(s: OnsSeries, retrieved_on: str, spec: SeriesSpec = CHAW) -> list[Fixing]:

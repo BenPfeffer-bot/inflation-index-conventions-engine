@@ -1,25 +1,43 @@
-"""Command line interface: ``iice explain | verify-golden | fetch``.
+"""Command line interface: ``iice explain | verify-golden | fetch | status``.
 
 ::
 
     iice explain DE0001030559 2026-03-15 [--quantity ref_index|index_ratio] [--data DIR]
     iice verify-golden [ISSUER] [--data DIR]
-    iice fetch eurostat|insee|bls|ons [--data DIR]
+    iice fetch all|SOURCE [--data DIR]
+    iice status [--data DIR] [--today YYYY-MM-DD] [--json]
+
+Without --data, every command uses the same directory: IICE_DATA_DIR, else the
+data/ of the source checkout (editable install), else the per-user data
+directory that ``iice fetch`` fills.
+
+``iice fetch`` copies the definitions shipped with the package (indices,
+conventions, instruments, sources; calendars only into a directory that has none)
+into that directory, deletes the unchanged definitions an earlier release shipped and
+this one dropped, then runs the sources of ``iice.ingest.registry``: every one
+in registry order, or the one named. A source whose dependency (``registry.NEEDS``)
+failed in the same run is skipped and counted as failed.
 
 Exit codes: 0 success, 1 error (typed engine error, golden mismatch, failed
-update), 2 usage error (unknown issuer or source, bad arguments).
+update, an index late for ``status``), 2 usage error (unknown issuer or source,
+bad arguments).
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
-import importlib
+import datetime as dt
+import hashlib
+import json
+import shutil
 import sys
+from itertools import chain
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Iterable, Optional, Sequence
 
 import iice
+from iice.ingest.common import redact
 
 SHOWN_MISMATCHES = 3
 
@@ -27,12 +45,20 @@ SHOWN_MISMATCHES = 3
 # ---- shared ---------------------------------------------------------------------
 
 
-def _error_line(e: iice.Error) -> str:
-    return f"error: {e}"
+def _error(message: str) -> None:
+    """Print an error to stderr, with any BLS registration key hidden (the workflow copies stderr into an issue)."""
+    print(redact(message), file=sys.stderr, flush=True)
 
 
 def _engine(data: Optional[str]) -> iice.Engine:
     return iice.Engine.from_data_dir(data)
+
+
+def _date(text: str) -> dt.date:
+    try:
+        return dt.date.fromisoformat(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid date {text!r}, expected YYYY-MM-DD") from None
 
 
 def _data_root(data: Optional[str]) -> Path:
@@ -48,7 +74,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
         compute = eng.reference_index if args.quantity == "ref_index" else eng.index_ratio
         result = compute(args.instrument, args.date, trace=True, allow_unverified=args.allow_unverified)
     except iice.Error as e:
-        print(_error_line(e), file=sys.stderr)
+        _error(f"error: {e}")
         return 1
     print(f"{args.quantity} = {result.value}")
     print(result.explain())
@@ -56,6 +82,14 @@ def cmd_explain(args: argparse.Namespace) -> int:
 
 
 # ---- verify-golden --------------------------------------------------------------
+
+
+# Golden directories: those `iice fetch all` writes, and the snapshots of issuers that refuse
+# automated clients, which only the source repository holds.
+GOLDEN_FETCHED = ("finanzagentur", "mef", "tesoro", "mof", "treasury")
+GOLDEN_FROZEN = ("aft", "aft-oati", "dmo")
+GOLDEN_ISSUERS = GOLDEN_FETCHED + GOLDEN_FROZEN
+FROZEN_NOTE = " (frozen snapshot of 2026-12-01, kept in the source repository: the issuer refuses automated downloads)"
 
 
 def _golden_files(golden: Path, issuer: Optional[str]) -> list[Path]:
@@ -76,27 +110,31 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
     """Replay data/golden/**/*.csv; same rules as cpp/tests/golden/test_golden.cpp.
 
     A row is compared as a string. allow_unverified is passed only for rows whose
-    computation reads an UNVERIFIED convention field. Any difference, or an empty
-    selection, is a failure.
+    computation reads an UNVERIFIED convention field. Any difference, or no golden
+    file at all, is a failure, and so is a root that is not a data directory. A known issuer whose
+    directory is absent from a valid data directory (a user data directory holds no AFT or DMO
+    snapshot) is reported on one line, not failed.
     """
     try:
         root = _data_root(args.data)
+        eng = _engine(str(root))  # first: an absent issuer passes only inside a valid data directory
         golden = root / "golden"
-        if args.issuer and not (golden / args.issuer).is_dir():
-            known = sorted(p.name for p in golden.iterdir() if p.is_dir()) if golden.is_dir() else []
-            match = [k for k in known if k.lower() == args.issuer.lower()]
-            if not match:
-                print(f"error: unknown issuer {args.issuer!r} (golden directories: {', '.join(known) or 'none'})",
-                      file=sys.stderr)
-                return 2
-        files = _golden_files(golden, args.issuer)
+        present = {p.name.lower() for p in golden.iterdir() if p.is_dir()} if golden.is_dir() else set()
+        issuer = args.issuer.lower() if args.issuer else None
+        for name in [issuer] if issuer else GOLDEN_ISSUERS:
+            if name in GOLDEN_ISSUERS and name not in present:
+                print(f"{name}: not in this data directory" + (FROZEN_NOTE if name in GOLDEN_FROZEN else ""))
+        if issuer and issuer not in present:
+            if issuer in GOLDEN_ISSUERS:
+                return 0  # a known issuer this directory does not hold: nothing to replay, nothing differs
+            _error(f"error: unknown issuer {args.issuer!r} (golden directories: {', '.join(sorted(present)) or 'none'})")
+            return 2
+        files = _golden_files(golden, issuer)
         if not files:
-            print(f"error: no golden CSV under {golden}" + (f" for issuer {args.issuer}" if args.issuer else ""),
-                  file=sys.stderr)
+            _error(f"error: no golden CSV under {golden}" + (f" for issuer {args.issuer}" if args.issuer else ""))
             return 1
-        eng = _engine(str(root))
     except iice.Error as e:
-        print(_error_line(e), file=sys.stderr)
+        _error(f"error: {e}")
         return 1
 
     total = matched = 0
@@ -135,10 +173,10 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
     print("UNVERIFIED fields used (allow_unverified): " + (", ".join(sorted(unverified)) or "none"))
     print(f"golden total: {matched}/{total} rows match")
     if total == 0:
-        print("error: golden files contain no rows", file=sys.stderr)
+        _error("error: golden files contain no rows")
         return 1
     if matched != total:
-        print(f"error: {total - matched} golden rows differ", file=sys.stderr)
+        _error(f"error: {total - matched} golden rows differ")
         return 1
     return 0
 
@@ -146,77 +184,130 @@ def cmd_verify_golden(args: argparse.Namespace) -> int:
 # ---- fetch ----------------------------------------------------------------------
 
 
-def _run_ingest(module: str, argv: list[str]) -> int:
-    """Run ``python -m iice.ingest.<module>`` in process (the modules' own ``main``)."""
-    mod = importlib.import_module(f"iice.ingest.{module}")
-    return int(mod.main(argv) or 0)
-
-
-def _plan_eurostat(d: Path, _a: argparse.Namespace) -> list[list[str]]:
-    return [["--out", str(d / "fixings"), "--raw", str(d / "raw" / "eurostat"),
-             "--golden", str(d / "golden" / "finanzagentur")]]
-
-
-def _plan_insee(d: Path, _a: argparse.Namespace) -> list[list[str]]:
-    raw = ["--raw", str(d / "raw" / "insee")]
-    return [["fetch", *raw],
-            ["build", *raw, "--aft", str(d / "raw" / "aft-oati" / "2026-11_IPC.xls"),
-             "--out", str(d / "fixings" / "FRCPI_XT.csv")]]
-
-
-def _plan_bls(d: Path, _a: argparse.Namespace) -> list[list[str]]:
-    paths = ["--raw", str(d / "raw" / "bls"), "--attest-raw", str(d / "raw" / "treasury-attest")]
-    return [["fetch", *paths], ["attest", *paths],
-            ["build", *paths, "--out", str(d / "fixings" / "USCPI_U_NSA.csv")]]
-
-
-def _plan_ons(d: Path, a: argparse.Namespace) -> list[list[str]]:
-    from iice.ingest import ons
-
-    keys = [a.series] if a.series else sorted(ons.SERIES)
-    plan: list[list[str]] = []
-    for k in keys:
-        plan += [["fetch", "--series", k, "--data", str(d)], ["build", "--series", k, "--data", str(d)]]
-    return plan
-
-
-# source -> (module, plan builder). Sources without an update function are not listed.
-FETCH_SOURCES: dict[str, tuple[str, Callable[[Path, argparse.Namespace], list[list[str]]]]] = {
-    "eurostat": ("eurostat", _plan_eurostat),
-    "insee": ("insee", _plan_insee),
-    "bls": ("bls", _plan_bls),
-    "ons": ("ons", _plan_ons),
+DEFINITIONS = ("indices", "conventions", "instruments", "calendars", "sources")
+WRITTEN = ("raw", "fixings", "golden", "calendars")  # where the registry sources write (iice.ingest.registry)
+# Definitions an earlier release shipped and this one no longer does: path -> sha256 of every shipped
+# version. A fetch deletes such a file only when unchanged; add an entry whenever a release drops one.
+RETIRED = {
+    "conventions/GILT_8M.toml": {"216b6e85c330007c390398103e877831749efd5ffc2265a99b81699670a20dde"},
 }
 
 
-def cmd_fetch(args: argparse.Namespace) -> int:
-    source = args.source.lower()
-    if source not in FETCH_SOURCES:
-        print(f"error: no update function for source {args.source!r}; available: {', '.join(sorted(FETCH_SOURCES))}. "
-              "Other sources (AFT, DMO, MEF, Finanzagentur, Treasury golden files) are loaded from manually "
-              "downloaded files, see docs/.", file=sys.stderr)
-        return 2
-    module, plan = FETCH_SOURCES[source]
-    if args.data:
-        root = Path(args.data)
-    else:
-        from iice.ingest.common import repo_root
+def _refuse_links(target: Path, paths: Iterable[Path], what: str) -> None:
+    """Raises ValueError at the first path that is a symbolic link or resolves outside the target:
+    a write through it could land anywhere. The target itself may be a link."""
+    root = target.resolve()
+    for p in paths:
+        if p.is_symlink() or not p.resolve().is_relative_to(root):
+            raise ValueError(f"refusing to {what}: {p} is a symbolic link or leaves {target}")
 
-        root = repo_root() / "data"
+
+def _shipped_data() -> Path:
+    """The definitions the package ships: iice/data in a wheel, the checkout data/ in an editable install."""
+    pkg = Path(iice.__file__).resolve().parent
+    return pkg.parents[2] / "data" if iice._is_checkout(pkg) else pkg / "data"
+
+
+def _copy_definitions(target: Path) -> None:
+    """Overwrite the target's definitions with the shipped ones: the package is authoritative.
+
+    calendars/ is the exception: the calendars source fetches newer ones, so the shipped copy only
+    seeds a target that has none; cmd_fetch checks a kept calendars/ with the sources' destinations.
+    A definition iice no longer ships (RETIRED) is deleted when its content is a shipped version,
+    kept with a warning when edited; any other file of the target, the user's own, stays.
+    Raises ValueError, before writing anything, when a destination is a symbolic link or resolves
+    outside the target.
+    """
+    src = _shipped_data()
+    root = target.resolve()
+    if root == src.resolve():
+        return
+    has_calendars = (target / "calendars").is_dir() and any((target / "calendars").iterdir())
+    names = [n for n in DEFINITIONS if not (n == "calendars" and has_calendars)]
+    shipped = [src / "sources.toml"]
+    for name in names:
+        shipped += [src / name, *(src / name).rglob("*")]
+    # Sorted: every directory comes before its content, so checking each path checks every parent.
+    pairs = [(s, target / s.relative_to(src)) for s in sorted(shipped)]
+    retired = [p for p in RETIRED if (target / p).is_file() or (target / p).is_symlink()]
+    _refuse_links(target, chain((dst for _, dst in pairs), (target / p for p in retired)), "copy the definitions")
+    for s, dst in pairs:
+        if s.is_dir():
+            dst.mkdir(exist_ok=True)
+        else:
+            shutil.copy2(s, dst)
+    for p in retired:
+        # LF bytes: a Windows git checkout (autocrlf) holds the shipped version with CRLF endings.
+        if hashlib.sha256((target / p).read_bytes().replace(b"\r\n", b"\n")).hexdigest() in RETIRED[p]:
+            (target / p).unlink()
+        else:
+            _error(f"warning: kept {p}: iice no longer ships it and this copy differs from every shipped"
+                   " version; the engine still loads it, delete it unless it is yours")
+
+
+def cmd_fetch(args: argparse.Namespace) -> int:
+    from iice.ingest import registry
+
+    source = args.source.lower()
+    if source != "all" and source not in registry.SOURCES:
+        _error(f"error: no update function for source {args.source!r}; available: all, {', '.join(registry.SOURCES)}")
+        return 2
+    root = Path(args.data) if args.data else iice._data_dir()
+    if {"site-packages", "dist-packages"} & set(root.resolve().parts):
+        _error(f"error: refusing to write into an installed package ({root}); pass --data DIR or set IICE_DATA_DIR")
+        return 2
+    root.mkdir(parents=True, exist_ok=True)
     try:
-        steps = plan(root, args)
-        for step in steps:
-            print(f"+ iice.ingest.{module} {' '.join(step)}", flush=True)
-            code = _run_ingest(module, step)
-            if code != 0:
-                print(f"error: iice.ingest.{module} {' '.join(step[:1])} exited with {code}", file=sys.stderr)
-                return code
-    except SystemExit as e:  # argparse inside an ingest module
-        return int(e.code) if isinstance(e.code, int) and e.code else 1
-    except (OSError, ValueError, ImportError) as e:
-        print(f"error: {source}: {type(e).__name__}: {e}", file=sys.stderr)
+        # Every source's destinations, before any write; lazy: a link is refused before it is walked.
+        _refuse_links(root, (p for top in WRITTEN for p in chain([root / top], (root / top).rglob("*"))), "fetch")
+        _copy_definitions(root)  # first: the calendars build reads indices/HICPXT_EA.toml in the target
+    except ValueError as e:
+        _error(f"error: {e}")
+        return 2
+    failed: set[str] = set()
+    # Registry order: a source runs after the sources it needs (registry.NEEDS).
+    for name in registry.SOURCES if source == "all" else [source]:
+        broken = [n for n in registry.NEEDS.get(name, ()) if n in failed]
+        if broken:
+            failed.add(name)  # failed too: its own dependents are skipped in turn
+            _error(f"{name}: skipped: needs {', '.join(broken)}, which failed in this run")
+            continue
+        try:
+            stats = registry.SOURCES[name](root)
+        except (Exception, SystemExit) as e:  # CLI boundary: one failing source does not stop the others
+            failed.add(name)
+            _error(f"{name}: error: {type(e).__name__}: {e}")
+            continue
+        line = " ".join(f"{k}={len(v) if isinstance(v, list) else v}" for k, v in stats.items() if not isinstance(v, dict))
+        print(f"{name}: {line}", flush=True)  # a list is counted (eurostat's not_attested months)
+    return 1 if failed else 0
+
+
+# ---- status ---------------------------------------------------------------------
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    """One line per index: last month, next month, its expected release date, state (iice.freshness)."""
+    from iice import freshness
+
+    try:
+        root = _data_root(args.data)
+    except iice.Error as e:
+        _error(f"error: {e}")
         return 1
-    return 0
+    rows = freshness.status(root, args.today or dt.date.today())
+    if not rows:
+        _error(f"error: no index definitions under {root / 'indices'}")
+        return 1
+    if args.json:
+        print(json.dumps([{**vars(r), "due": r.due and r.due.isoformat()} for r in rows], indent=2))
+    else:
+        table = [("index", "last", "next", "due", "state")]
+        table += [(r.index, r.last or "-", r.next or "-", r.due.isoformat() if r.due else "-", r.state) for r in rows]
+        widths = [max(len(row[i]) for row in table) for i in range(4)]
+        for row in table:
+            print("  ".join(c.ljust(w) for c, w in zip(row, widths)) + "  " + row[4])
+    return 1 if any(r.state == "late" for r in rows) else 0
 
 
 # ---- entry point ----------------------------------------------------------------
@@ -229,10 +320,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     e = sub.add_parser("explain", help="print a value and its audit trace")
     e.add_argument("instrument", help="instrument id (ISIN), e.g. DE0001030559")
-    e.add_argument("date", help="date, YYYY-MM-DD")
+    e.add_argument("date", type=_date, help="date, YYYY-MM-DD")
     e.add_argument("--quantity", choices=["ref_index", "index_ratio"], default="index_ratio")
     e.add_argument("--allow-unverified", action="store_true", help="accept UNVERIFIED convention fields")
-    e.add_argument("--data", default=None, help="data directory (default: IICE_DATA_DIR, working copy, bundled)")
+    e.add_argument("--data", default=None,
+                   help="data directory (default: IICE_DATA_DIR, working copy, user data directory)")
     e.set_defaults(func=cmd_explain)
 
     g = sub.add_parser("verify-golden", help="replay the golden rows and count exact matches per file")
@@ -240,12 +332,17 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--data", default=None, help="data directory")
     g.set_defaults(func=cmd_verify_golden)
 
-    f = sub.add_parser("fetch", help="update the fixings of a source with its ingest module")
-    f.add_argument("source", help="eurostat, insee, bls or ons")
-    f.add_argument("--series", default=None, help="ons only: one series (default: all)")
-    f.add_argument("--data", default=None, help="data directory to read raw files from and write fixings to "
-                   "(default: data/ of the working copy)")
+    f = sub.add_parser("fetch", help="download the official sources into the data directory")
+    f.add_argument("source", help="all, or one source of iice.ingest.registry (e.g. eurostat)")
+    f.add_argument("--data", default=None, help="data directory to fill "
+                   "(default: IICE_DATA_DIR, working copy, user data directory)")
     f.set_defaults(func=cmd_fetch)
+
+    s = sub.add_parser("status", help="last published month of each index against its publication calendar")
+    s.add_argument("--data", default=None, help="data directory")
+    s.add_argument("--today", type=_date, default=None, help="date to judge lateness at, YYYY-MM-DD (default: today)")
+    s.add_argument("--json", action="store_true", help="print a JSON list of {index, last, next, due, state}")
+    s.set_defaults(func=cmd_status)
     return p
 
 

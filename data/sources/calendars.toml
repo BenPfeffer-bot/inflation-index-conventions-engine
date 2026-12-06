@@ -42,7 +42,7 @@ document = "INSEE, Informations Rapides n° 271 « En octobre 2026, les prix à 
 url = "https://www.insee.fr/fr/statistiques/9131332"
 section = "« Paru le : Paru le 13/11/2026 » ; « Prochaine publication des résultats provisoires (sur le mois de novembre) : le 27 novembre 2026, à 8h45. Prochaine publication des résultats définitifs (sur le mois de novembre) : le 11 décembre 2026, à 8h45. »"
 retrieved_on = "2026-12-01"
-note = "The agenda de diffusion (https://www.insee.fr/fr/information/1405540) is a script-driven search whose results come from a POST request to an internal endpoint; it was not queried, so FRCPI_XT has only the three dates of this page (2026-10 final, 2026-11 provisional and final). Raw file data/raw/calendars/insee_ir_ipc.html."
+note = "The agenda de diffusion (https://www.insee.fr/fr/information/1405540) is a script-driven search whose results come from a POST request to an internal endpoint; it was not queried, so FRCPI_XT has only the three dates of this page (2026-10 final, 2026-11 provisional and final). Raw file data/raw/calendars/insee_ir_ipc.html. `iice fetch calendars` finds the latest definitive IPC bulletin through the INSEE « Publications conjoncturelles » RSS feed (https://www.insee.fr/fr/flux/3), so this page is replaced at each new bulletin."
 
 [ons-calendar-cpi]
 document = "Office for National Statistics, release calendar (iCal), events « Consumer price inflation, UK: <month> <year> »"

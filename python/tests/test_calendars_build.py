@@ -2,6 +2,7 @@
 
 import csv
 import datetime as dt
+import shutil
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ from iice.calendars.common import Holiday, Release, write_business, write_public
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 RAW = Path(__file__).resolve().parent / "fixtures" / "calendars"
+CALENDARS_SNAPSHOT = Path(__file__).resolve().parent / "fixtures" / "calendars_snapshot"  # RAW built as of 2026-12-01
 needs_raw = pytest.mark.skipif(not RAW.exists(), reason="fixtures/calendars not present")
 
 
@@ -111,6 +113,71 @@ def test_insee_next_release_statements():
     ]
 
 
+INSEE = "https://www.insee.fr/fr/statistiques/"
+
+
+def test_insee_feed_lists_the_ipc_bulletins_newest_first():
+    from iice.calendars.publication import insee_ipc_bulletins
+
+    assert insee_ipc_bulletins(raw("insee_conjoncture_rss.xml")) == [
+        INSEE + "9161375", INSEE + "9131332", INSEE + "9107965", INSEE + "9080209"]
+
+
+@pytest.fixture
+def offline(monkeypatch):
+    """serve({url: body}): the bodies the next downloads receive; returns the list of requested URLs."""
+    from iice.calendars import __main__ as cal
+    from iice.ingest import common
+
+    asked: list[str] = []
+
+    def install(bodies: dict[str, bytes]) -> list[str]:
+        monkeypatch.setattr(common, "_fetch", lambda url, timeout: asked.append(url) or bodies[url])
+        return asked
+
+    monkeypatch.setattr(common, "MIN_INTERVAL_S", 0.0)
+    monkeypatch.setattr(cal.time, "sleep", lambda s: None)
+    return install
+
+
+def test_fetch_takes_the_latest_definitive_ipc_bulletin_from_the_feed(tmp_path, offline):
+    """The newest IPC bulletin of the feed is the November provisional one: it is refused, and the
+    October definitive one, which states the November release dates, is saved and built."""
+    from iice.calendars import __main__ as cal
+
+    bodies = {url: (RAW / name).read_bytes() for name, (url, _) in cal.RAW_FILES.items() if url}
+    bodies[INSEE + "9161375"] = (RAW / "insee_ir_ipc_provisoire.html").read_bytes()
+    bodies[INSEE + "9131332"] = (RAW / "insee_ir_ipc.html").read_bytes()
+    asked = offline(bodies)
+    shutil.copytree(DATA / "indices", tmp_path / "indices")
+    assert cal.fetch(tmp_path) == 0
+    assert [u for u in asked if u.startswith(INSEE)] == [INSEE + "9161375", INSEE + "9131332"]
+    saved = tmp_path / "raw" / "calendars"
+    assert (saved / "insee_ir_ipc.html").read_bytes() == bodies[INSEE + "9131332"]
+    assert "insee_conjoncture_rss.xml" in (saved / "SHA256SUMS").read_text()
+    cal.build(tmp_path, dt.date(2026, 12, 4))
+    text = (tmp_path / "calendars" / "publication" / "FRCPI_XT.csv").read_text()
+    assert "FRCPI_XT,2026-11,final,2026-12-11,08:45,Europe/Paris,scheduled" in text
+
+
+def test_fetch_refuses_an_older_definitive_bulletin(tmp_path, offline):
+    """When neither of the two newest IPC bulletins is a definitive one, an older one would leave the
+    calendar behind: the fetch stops and the saved bulletin stays."""
+    from iice.calendars import __main__ as cal
+
+    feed = tmp_path / "insee_conjoncture_rss.xml"
+    feed.write_bytes((RAW / "insee_conjoncture_rss.xml").read_bytes())
+    dest = tmp_path / "insee_ir_ipc.html"
+    dest.write_bytes(b"stored")
+    provisional = (RAW / "insee_ir_ipc_provisoire.html").read_bytes()
+    asked = offline({INSEE + "9161375": provisional, INSEE + "9131332": provisional,
+                     INSEE + "9107965": (RAW / "insee_ir_ipc.html").read_bytes()})
+    with pytest.raises(ValueError, match="no definitive IPC bulletin among the two newest"):
+        cal.fetch_insee_bulletin(feed, dest)
+    assert asked == [INSEE + "9161375", INSEE + "9131332"]
+    assert dest.read_bytes() == b"stored"
+
+
 @needs_raw
 def test_statjp_infers_years_and_checks_explicit_ones():
     rows = parse_statjp_schedule(raw("statjp_cpi_schedule.html"))
@@ -139,8 +206,8 @@ def test_status_is_a_clean_split_at_as_of(tmp_path):
 
 
 @needs_raw
-def test_shipped_files_match_the_generators():
-    """Rebuilding from the stored fixtures reproduces the committed CSV exactly."""
+def test_build_reproduces_the_frozen_snapshot():
+    """Building from the stored fixtures reproduces the frozen snapshot exactly (conftest)."""
     from iice.calendars.__main__ import build
 
     import shutil
@@ -152,7 +219,7 @@ def test_shipped_files_match_the_generators():
         shutil.copytree(DATA / "indices", data / "indices")
         build(data, dt.date(2026, 12, 1))
         for kind in ("business", "publication"):
-            for p in sorted((DATA / "calendars" / kind).glob("*.csv")):
+            for p in sorted((CALENDARS_SNAPSHOT / kind).glob("*.csv")):
                 assert (data / "calendars" / kind / p.name).read_text() == p.read_text(), p.name
 
 

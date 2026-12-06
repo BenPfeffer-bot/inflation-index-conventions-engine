@@ -1,9 +1,9 @@
 # Consumer price index excluding tobacco, all households, France (INSEE). Schema: SPEC §4.2.
 # jo-oati-2039 art. 3: « l'IPC est l'indice définitif des prix à la consommation, hors tabac, pour
 # l'ensemble des ménages, France entière (métropole et DOM), calculé et publié mensuellement par
-# l'INSEE ». Sources: insee-bdm-<idbank> (series, titles and values as served by the INSEE BDM); aft-oati-ipc
-# (first publications and the France series: in every base the France series equals the AFT
-# figures and the metropolitan France series does not, ADR-0011; see data/sources/frcpi.toml).
+# l'INSEE ». Source: insee-bdm-<idbank> (series, titles and values as served by the INSEE BDM,
+# ADR-0017). The France series of each base was chosen over the metropolitan one on 2026-12-01 by
+# comparison with the AFT figures (ADR-0011; see data/sources/frcpi.toml).
 # Values are published with 2 decimals (1 decimal for base 1998 up to 2005-12); the BDM serves a
 # value without its trailing zero (« 100.2 »). in_flash is left out: no flash estimate of this
 # series is ingested.
@@ -29,8 +29,8 @@ series_key = "011814056"
 valid_from_ref_month = "2026-01"
 
 # jo-oati-2039 art. 5: the key is the CPI of December in the new base divided by the CPI of
-# December in the old base. aft-oati-ipc publishes December 2015 in both bases (INSEE publications:
-# base 1998 126.03, base 2015 100.04). The switch date (base-1998 coefficients up to 2016-03-01,
+# December in the old base. The INSEE BDM serves December 2015 in both bases (insee-bdm-000641194
+# 126.03, insee-bdm-001763852 100.04). The switch date (base-1998 coefficients up to 2016-03-01,
 # base 2015 from 2016-03-02) comes from the AFT files (aft-oati-histo); the AFT text of the 2016
 # rebasing is no longer online and has not been read.
 [[rebasings]]

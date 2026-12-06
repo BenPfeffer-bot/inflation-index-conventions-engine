@@ -1,0 +1,3 @@
+# coverage: 2026-10..2026-10
+index_id,ref_month,release,release_date,release_time,tz,status,source_key
+UNCOVERED,2026-10,final,2026-11-13,,Europe/Paris,published,test

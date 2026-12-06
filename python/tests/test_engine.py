@@ -8,6 +8,7 @@ cpp/tests/edge_cases/test_edge_cases.cpp.
 from __future__ import annotations
 
 import datetime as dt
+import gc
 import json
 import shutil
 from decimal import Decimal
@@ -29,7 +30,7 @@ def mini() -> iice.Engine:
 
 @pytest.fixture(scope="module")
 def shipped() -> iice.Engine:
-    return iice.Engine.from_data_dir()
+    return iice.Engine.from_data_dir(str(REPO / "data"))
 
 
 # ---- values ---------------------------------------------------------------------
@@ -61,7 +62,17 @@ def test_published_precision_is_kept(mini: iice.Engine) -> None:
 
 def test_dates_as_iso_strings(mini: iice.Engine) -> None:
     assert mini.index_ratio(BOND, "2026-03-02").value == mini.index_ratio(BOND, dt.date(2026, 3, 2)).value
-    assert mini.index_ratio(BOND, dt.datetime(2026, 3, 2, 12, 0)).value == Decimal("1.09073")
+
+
+def test_datetime_is_refused(mini: iice.Engine) -> None:
+    with pytest.raises(iice.InvalidArgument):
+        mini.index_ratio(BOND, dt.datetime(2026, 3, 2, 12, 0))
+    with pytest.raises(iice.InvalidArgument):
+        mini.fixings.get("TESTIDX", dt.datetime(2026, 1, 1))
+
+
+def test_from_data_dir_accepts_a_path() -> None:
+    assert len(iice.Engine.from_data_dir(MINI).fixings) == 8
 
 
 def test_redemption_ratio_is_decimal(shipped: iice.Engine) -> None:
@@ -95,13 +106,26 @@ def test_fixing_store_policies(mini: iice.Engine) -> None:
     assert first.vintage == "final"
     assert first.revision == 0
     assert first.published_on == dt.date(2026, 1, 16)
-    latest = mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest_as_of")
+    latest = mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest_including_flash")
     assert latest.published == "120.05"
     assert latest.vintage == "revised"
-    before = mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest_as_of", as_of=dt.date(2026, 7, 1))
-    assert before.published == "120.00"
     assert len(mini.fixings.rows("TESTIDX", "2025-12", base="B1")) == 2
     assert len(mini.fixings) == 8
+
+
+def test_fixing_without_base_uses_the_current_base(mini: iice.Engine) -> None:
+    # TESTIDX current_base = B2; 2026-01 is 119.40 in B1 and 99.50 in B2.
+    assert mini.fixings.get("TESTIDX", "2026-01").published == "99.50"
+    assert mini.fixings.get("TESTIDX", "2026-01", policy="final").base == "B2"
+    with pytest.raises(iice.UnknownIndex):
+        mini.fixings.get("NOPE", "2026-01")
+
+
+def test_fixings_view_outlives_its_engine() -> None:
+    view = iice.Engine.from_data_dir(str(REPO / "data")).fixings
+    gc.collect()
+    _ = [bytearray(1 << 16) for _ in range(2000)]  # reuse the freed memory if the engine died
+    assert view.get("HICPXT_EA", "2026-03", base="2025=100").value == Decimal("101.96")
 
 
 # ---- exceptions ---------------------------------------------------------------------
@@ -110,11 +134,11 @@ def test_fixing_store_policies(mini: iice.Engine) -> None:
 def test_exception_hierarchy() -> None:
     for name in (
         "MissingFixing",
-        "FixingNotYetPublished",
         "UnverifiedConvention",
         "RebasingRuleMissing",
         "CalendarCoverageError",
         "UnknownInstrument",
+        "OutsideInstrumentLife",
         "DataFormat",
         "IoError",
         "Overflow",
@@ -132,6 +156,16 @@ def test_unknown_instrument_payload(mini: iice.Engine) -> None:
     assert e.value.payload == {"instrument": "XX0000000000"}
 
 
+def test_date_outside_instrument_life(shipped: iice.Engine) -> None:
+    # US91282CDC29 (TIPS 2026) accrues from 2021-10-15.
+    with pytest.raises(iice.OutsideInstrumentLife) as e:
+        shipped.index_ratio("US91282CDC29", dt.date(2000, 1, 3))
+    assert e.value.instrument == "US91282CDC29"
+    assert e.value.dated_date == "2021-10-15"
+    with pytest.raises(iice.OutsideInstrumentLife):
+        shipped.reference_index("US91282CDC29", dt.date(2000, 1, 3))
+
+
 def test_missing_fixing_names_the_month(mini: iice.Engine) -> None:
     with pytest.raises(iice.MissingFixing) as e:
         mini.reference_index(BOND, dt.date(2026, 6, 10))
@@ -141,17 +175,13 @@ def test_missing_fixing_names_the_month(mini: iice.Engine) -> None:
     assert isinstance(e.value, iice.Error)
 
 
-def test_not_yet_published(mini: iice.Engine) -> None:
-    with pytest.raises(iice.FixingNotYetPublished) as e:
+def test_removed_vintage_cut_api(mini: iice.Engine) -> None:
+    assert not hasattr(iice, "FixingNotYetPublished")
+    assert not hasattr(mini, "fixing_for_swap")
+    with pytest.raises(TypeError):
         mini.reference_index(BOND, dt.date(2026, 3, 2), as_of=dt.date(2026, 2, 20))
-    assert e.value.month == "2025-12"
-    assert e.value.published_on == "2026-02-25"
-
-
-def test_empty_published_on_with_as_of(mini: iice.Engine) -> None:
-    with pytest.raises(iice.MissingFixing) as e:
-        mini.fixings.get("TESTIDX", "2026-02", base="B2", policy="latest_as_of", as_of="2026-12-31")
-    assert e.value.reason == "published_on_unknown"
+    with pytest.raises(iice.InvalidArgument):
+        mini.fixings.get("TESTIDX", "2025-12", base="B1", policy="latest_as_of")
 
 
 def test_rebasing_rule_missing(tmp_path: Path) -> None:
@@ -201,6 +231,11 @@ def test_data_format_on_unknown_convention_key(tmp_path: Path) -> None:
 def test_io_error_on_missing_directory(tmp_path: Path) -> None:
     with pytest.raises(iice.IoError):
         iice.Engine.from_data_dir(str(tmp_path / "nope"))
+
+
+def test_io_error_on_a_directory_that_is_not_data() -> None:
+    with pytest.raises(iice.IoError):
+        iice.Engine.from_data_dir("/usr")
 
 
 def test_invalid_date_argument(mini: iice.Engine) -> None:

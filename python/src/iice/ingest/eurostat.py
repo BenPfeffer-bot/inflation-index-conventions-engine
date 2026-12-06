@@ -35,8 +35,10 @@ import datetime as dt
 import io
 import re
 import sys
+from decimal import Decimal
 from pathlib import Path
 
+from iice.golden.finanzagentur import ARCHIVES
 from iice.ingest.common import (
     Fixing,
     download,
@@ -157,7 +159,7 @@ def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixi
         a = att.get(k)
         if a is None:
             not_attested.append(k)
-        elif a.value != f.value:
+        elif Decimal(a.value) != Decimal(f.value):
             snap.append(a)
             att_keys.add((k[0], k[1], a.source_key))
         snap.append(f)
@@ -171,18 +173,26 @@ def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixi
 def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offline: bool = False,
                    retrieved_on: str | None = None, golden_dir: str | Path | None = None) -> dict:
     """Fetch both bases (unless `offline`), add attested first publications from `golden_dir`
-    (default data/golden/finanzagentur, skipped if absent), merge into `<out_dir>/HICPXT_EA.csv`."""
+    (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv`.
+
+    Every golden file of the Finanzagentur archives must be there, otherwise nothing is fetched or
+    written: a month whose archive is missing would be stored with the current API value as its
+    first publication."""
     out_dir = Path(out_dir)
     raw_dir = Path(raw_dir) if raw_dir else repo_root() / "data" / "raw" / "eurostat"
+    golden_dir = Path(golden_dir) if golden_dir else repo_root() / "data" / "golden" / "finanzagentur"
+    missing = [csv_name for csv_name, _, _ in ARCHIVES.values() if not (golden_dir / csv_name).is_file()]
+    if missing:
+        raise FileNotFoundError(f"{golden_dir} lacks {missing}: run finanzagentur first (first publications)")
     retrieved_on = retrieved_on or today()
     snapshot: list[Fixing] = []
     for key in SERIES:
         raw = raw_dir / raw_filename(key)
         if not offline:
-            download(API.format(dataset=DATASET, key=key), raw)
+            download(API.format(dataset=DATASET, key=key), raw,
+                     lambda p, key=key: parse_sdmx_csv(p.read_text(encoding="utf-8"), key, retrieved_on))
         snapshot += parse_sdmx_csv(raw.read_text(encoding="utf-8"), key, retrieved_on)
-    golden_dir = Path(golden_dir) if golden_dir else repo_root() / "data" / "golden" / "finanzagentur"
-    attested = attested_first_publications(golden_dir, retrieved_on) if golden_dir.exists() else []
+    attested = attested_first_publications(golden_dir, retrieved_on)
     api_count = len(snapshot)
     snapshot, att_keys, not_attested = build_snapshot(snapshot, attested)
     path = out_dir / f"{INDEX_ID}.csv"

@@ -1,6 +1,7 @@
 """Type stubs for the C++ extension iice._core."""
 
 import datetime
+import os
 from decimal import Decimal
 from typing import Any, Literal, Optional, Sequence, Union
 
@@ -14,11 +15,11 @@ class Error(Exception):
     def __getattr__(self, name: str) -> str: ...
 
 class MissingFixing(Error): ...
-class FixingNotYetPublished(Error): ...
 class UnverifiedConvention(Error): ...
 class RebasingRuleMissing(Error): ...
 class CalendarCoverageError(Error): ...
 class UnknownInstrument(Error): ...
+class OutsideInstrumentLife(Error): ...
 class UnknownIndex(Error): ...
 class UnknownConvention(Error): ...
 class UnknownCalendar(Error): ...
@@ -78,12 +79,11 @@ class FixingStore:
         index: str,
         month: MonthLike,
         *,
-        base: str,
+        base: Optional[str] = None,
         policy: str = "first_publication",
-        as_of: Optional[DateLike] = None,
         accepted_substitutes: Sequence[str] = (),
     ) -> Fixing: ...
-    def rows(self, index: str, month: MonthLike, *, base: str) -> list[Fixing]: ...
+    def rows(self, index: str, month: MonthLike, *, base: Optional[str] = None) -> list[Fixing]: ...
     def __len__(self) -> int: ...
 
 class Release:
@@ -122,13 +122,12 @@ class PublicationCalendar:
 
 class Engine:
     @staticmethod
-    def from_data_dir(path: Optional[str] = None) -> Engine: ...
+    def from_data_dir(path: Optional[Union[str, os.PathLike[str]]] = None) -> Engine: ...
     def reference_index(
         self,
         instrument_id: str,
         date: DateLike,
         *,
-        as_of: Optional[DateLike] = None,
         allow_unverified: bool = False,
         trace: bool = False,
         base: Optional[str] = None,
@@ -138,7 +137,6 @@ class Engine:
         instrument_id: str,
         settlement: DateLike,
         *,
-        as_of: Optional[DateLike] = None,
         allow_unverified: bool = False,
         trace: bool = False,
         base: Optional[str] = None,
@@ -147,18 +145,6 @@ class Engine:
         self,
         instrument_id: str,
         *,
-        as_of: Optional[DateLike] = None,
-        allow_unverified: bool = False,
-        trace: bool = False,
-        base: Optional[str] = None,
-    ) -> Result: ...
-    def fixing_for_swap(
-        self,
-        index: str,
-        convention: str,
-        date: DateLike,
-        *,
-        as_of: Optional[DateLike] = None,
         allow_unverified: bool = False,
         trace: bool = False,
         base: Optional[str] = None,
@@ -168,7 +154,6 @@ class Engine:
         convention: str,
         date: DateLike,
         *,
-        as_of: Optional[DateLike] = None,
         allow_unverified: bool = False,
         trace: bool = False,
         base: Optional[str] = None,

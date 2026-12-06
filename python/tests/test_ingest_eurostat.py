@@ -20,6 +20,29 @@ def _text(key):
     return (FIXTURES / eurostat.raw_filename(key)).read_text(encoding="utf-8")
 
 
+GOLDEN_HEADER = "issuer,instrument_id,date,quantity,expected,base,source_key\n"
+
+
+def _no_attestation(tmp_path: Path) -> Path:
+    """Every Finanzagentur golden file, none with a row: no month is attested."""
+    g = tmp_path / "golden"
+    g.mkdir(exist_ok=True)
+    for csv_name, _, _ in eurostat.ARCHIVES.values():
+        (g / csv_name).write_text(GOLDEN_HEADER, encoding="utf-8")
+    return g
+
+
+def test_refuses_to_fetch_or_write_without_every_archive(tmp_path, monkeypatch):
+    """2015 archive refreshed, 2025 archive missing: the API value of 2026-01 (base 2025) would be
+    stored as its first publication. Nothing is fetched or written."""
+    g = _no_attestation(tmp_path)
+    (g / "archiv_referenzindex_bj2025.csv").unlink()
+    monkeypatch.setattr(eurostat, "download", lambda *a, **k: pytest.fail("fetched without the archives"))
+    with pytest.raises(FileNotFoundError, match=r"archiv_referenzindex_bj2025\.csv.*run finanzagentur first"):
+        eurostat.update_fixings(tmp_path / "fixings", tmp_path / "raw", golden_dir=g)
+    assert not (tmp_path / "fixings").exists() and not (tmp_path / "raw").exists()
+
+
 def test_parse_keeps_published_strings_and_bases():
     i15 = eurostat.parse_sdmx_csv(_text("M.I15.TOT_X_TBC.EA"), "M.I15.TOT_X_TBC.EA", "2026-11-30")
     i25 = eurostat.parse_sdmx_csv(_text("M.I25.TOT_X_TBC.EA"), "M.I25.TOT_X_TBC.EA", "2026-11-30")
@@ -43,22 +66,22 @@ def test_parse_rejects_wrong_series_and_bad_values():
 
 
 def test_update_offline_writes_contract_and_is_idempotent(tmp_path):
-    s1 = eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=tmp_path / "no-golden")
+    s1 = eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=_no_attestation(tmp_path))
     assert s1["new"] == 9 and s1["rows"] == 9
     text = (tmp_path / "HICPXT_EA.csv").read_text(encoding="utf-8")
     assert text.splitlines()[0] == ",".join(FIXINGS_HEADER)
-    s2 = eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-12-01", golden_dir=tmp_path / "no-golden")
+    s2 = eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-12-01", golden_dir=_no_attestation(tmp_path))
     assert s2["new"] == 0 and s2["unchanged"] == 9 and s2["revised"] == 0
     assert (tmp_path / "HICPXT_EA.csv").read_text(encoding="utf-8") == text
 
 
 def test_changed_value_appends_revision_and_never_overwrites(tmp_path):
-    eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=tmp_path / "no-golden")
+    eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=_no_attestation(tmp_path))
     raw = tmp_path / "raw"
     raw.mkdir()
     for key in eurostat.SERIES:
         (raw / eurostat.raw_filename(key)).write_text(_text(key).replace("128.91", "128.92"), encoding="utf-8")
-    s = eurostat.update_fixings(tmp_path, raw, offline=True, retrieved_on="2026-12-15", golden_dir=tmp_path / "no-golden")
+    s = eurostat.update_fixings(tmp_path, raw, offline=True, retrieved_on="2026-12-15", golden_dir=_no_attestation(tmp_path))
     assert s["revised"] == 1
     rows = [f for f in read_fixings(tmp_path / "HICPXT_EA.csv") if f.ref_month == "2025-12" and f.base == "2015=100"]
     assert [(f.value, f.vintage, f.revision, f.retrieved_on) for f in rows] == [

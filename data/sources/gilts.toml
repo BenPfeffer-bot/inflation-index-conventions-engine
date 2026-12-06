@@ -1,4 +1,4 @@
-# Bibliography of the UK index-linked gilt families (GILT_3M, GILT_8M; UK Debt Management Office):
+# Bibliography of the UK index-linked gilt families (GILT_3M; UK Debt Management Office):
 # source key -> document, URL, section, retrieved_on. dmo.gov.uk refuses automated clients: every DMO
 # file was saved by hand in a regular browser into data/raw/dmo/ (sha256 in data/raw/dmo/SHA256SUMS
 # and in data/golden/dmo/manifest.csv) and is read offline. The key dmo-d4o is defined in
@@ -7,14 +7,14 @@
 [dmo-formulae]
 document = "UK Debt Management Office, Formulae for Calculating Gilt Prices from Yields, 4th edition, 18 December 2024 (yldeqns_v4.pdf)"
 url = "https://www.dmo.gov.uk/media/334d05fo/yldeqns_v4.pdf"
-section = "p.3 (definition of « nearest rounding »); Annex B pp.24-27, method of indexation with a 3-month lag (worked example of 20 July 2001 = 173.77419); endnote 3 p.28 (first publication of a revised RPI); Section 1 Base RPI of the 8-month lag gilts"
+section = "p.3 (definition of « nearest rounding »); Annex B pp.24-27, method of indexation with a 3-month lag (worked example of 20 July 2001 = 173.77419); endnote 3 p.28 (first publication of a revised RPI)"
 retrieved_on = "2026-12-01"
 note = "File data/raw/dmo/yldeqns_v4.pdf, sha256 bd752ac495ec340c0d34e7d6d1e6fe0af2e1d25819364935312f53a9f5037745, text read with pypdf. The equations are typeset as images or math glyphs that the text layer garbles: they are rebuilt from the definitions and the worked example, which is recomputed exactly (173.1 + 19/31 x (174.2 - 173.1) = 173.77419)."
 
 [dmo-im-2026]
 document = "UK Debt Management Office, Information Memorandum: Issue, Stripping and Reconstitution of British Government Stock, 10 March 2026 (infmemadd100326.pdf)"
 url = "https://www.dmo.gov.uk/media/zj2p0lab/infmemadd100326.pdf"
-section = "§13-19 (4 1/8 % IL 2030) and §20-25 (2 % IL 2035), 8-month lag; §26-36 (gilts first issued from September 2005), 3-month lag; Annex A « Index-linked Stocks - showing Base RPI » (maturity date, date of first issue, Base RPI)"
+section = "§26-36 (gilts first issued from September 2005), 3-month lag; Annex A « Index-linked Stocks - showing Base RPI » (maturity date, date of first issue, Base RPI)"
 retrieved_on = "2026-12-01"
 note = "File data/raw/dmo/infmemadd100326.pdf, sha256 af33adfe0b71dcede16e8bd2419d2b07462ab0b05a81ff3e7af05a417c60bae2, text read with pypdf. Annex A is « Correct at date of publication » (10 March 2026): it lists the 35 index-linked gilts alive on that date, 33 with a 3-month lag and the 2030 and 2035 stocks with an 8-month lag. Its footnote marker « * Base RPI: January 1974 = 100 (all others use January 1987 = 100) » is not attached to any row in the text layer; every Base RPI of the table is in the January 1987 = 100 range (the largest, 397.60000, is the 2038 gilt first issued in June 2025)."
 

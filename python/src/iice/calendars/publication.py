@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import datetime as dt
+import email.utils
 import json
 import re
+import xml.etree.ElementTree as ET
 
 from .common import FR_MONTHS, MONTHS, Release
 from .htmlutil import strip_tags, tables
@@ -93,6 +95,9 @@ def parse_ons_ics(text: str, index_id: str) -> list[Release]:
 # ---- INSEE (FRCPI_XT) --------------------------------------------------------------------
 
 INSEE_KEY = "insee-agenda-ipc"
+INSEE_FEED = "https://www.insee.fr/fr/flux/3"  # RSS « Publications conjoncturelles », /fr/information/2381941
+_INSEE_IPC_ITEM = re.compile(r"^En \w+ \d{4}, les prix à la consommation ")
+_INSEE_BULLETIN = re.compile(r"^https://www\.insee\.fr/fr/statistiques/\d+$")
 _INSEE_NEXT = re.compile(
     r"Prochaine publication des résultats (provisoires|définitifs) \(sur le mois de (\w+)\) : "
     r"le (\d{1,2}) (\w+) (\d{4}), à (\d{1,2})h(\d{2})"
@@ -101,10 +106,26 @@ _INSEE_TITLE = re.compile(r"Indice des prix à la consommation - résultats déf
 _INSEE_PARU = re.compile(r"Paru le : Paru le (\d{2})/(\d{2})/(\d{4})")
 
 
+def insee_ipc_bulletins(feed_xml: str) -> list[str]:
+    """Links of the IPC Informations Rapides in the RSS feed, newest first. Provisional and definitive
+    bulletins share the headline form (« En octobre 2026, les prix à la consommation augmentent de 3,4 %
+    sur un an »), so only the page says which one it is."""
+    items = []
+    for item in ET.fromstring(feed_xml).iter("item"):
+        if not _INSEE_IPC_ITEM.match(item.findtext("title", "")):
+            continue
+        link = item.findtext("link", "").strip()
+        if not _INSEE_BULLETIN.match(link):
+            raise ValueError(f"INSEE feed: unexpected IPC bulletin link {link!r}")
+        items.append((email.utils.parsedate_to_datetime(item.findtext("pubDate", "")), link))
+    return [link for _, link in sorted(items, key=lambda x: x[0], reverse=True)]
+
+
 def parse_insee_ipc(page_html: str, index_id: str = "FRCPI_XT") -> list[Release]:
-    """The Informations Rapides page of the latest IPC release: its own date and the two
-    next-release statements. The full agenda (agenda de diffusion) is a script-driven search that
-    a plain GET does not return, so only these dates are sourced."""
+    """The Informations Rapides page of the latest definitive IPC release (found through
+    `insee_ipc_bulletins`): its own date and the two next-release statements. The full agenda (agenda
+    de diffusion) is a script-driven search that a plain GET does not return, so only these dates are
+    sourced."""
     text = strip_tags(page_html)
     out: list[Release] = []
     t = _INSEE_TITLE.search(text)

@@ -27,12 +27,25 @@ Error dup(const std::string& what, const std::string& id, const fs::path& file) 
     return Error(ErrorCode::DataFormat, "duplicate " + what + " id").with("id", id).with("file", file.string());
 }
 
+Error unknown_base(const std::string& what, const IndexDefinition& def, const BaseId& base, const fs::path& file) {
+    return Error(ErrorCode::DataFormat, what + " names base " + base.str() + ", which index " + def.id.str() + " does not have")
+        .with("index", def.id.str())
+        .with("base", base.str())
+        .with("file", file.string());
+}
+
 }  // namespace
 
 Expected<DataSet> load_data_dir(const fs::path& dir) {
     std::error_code ec;
     if (!fs::is_directory(dir, ec)) {
         return make_error(Error(ErrorCode::IoError, "data directory not found").with("path", dir.string()));
+    }
+    for (const char* sub : {"indices", "conventions", "instruments"}) {
+        if (!fs::is_directory(dir / sub, ec)) {
+            return make_error(Error(ErrorCode::IoError, std::string("not an iice data directory: no ") + sub + "/")
+                                  .with("path", dir.string()));
+        }
     }
     DataSet data;
 
@@ -46,11 +59,17 @@ Expected<DataSet> load_data_dir(const fs::path& dir) {
         IICE_TRY(const std::string text, read_file(p));
         IICE_TRY(Convention c, parse_convention_toml(text, p.string()));
         if (data.conventions.find(c.id)) return make_error(dup("convention", c.id.str(), p));
-        if (!data.indices.find(c.index.value)) {
+        const IndexDefinition* def = data.indices.find(c.index.value);
+        if (!def) {
             return make_error(Error(ErrorCode::DataFormat, "convention names an unknown index")
                                   .with("convention", c.id.str())
                                   .with("index", c.index.value.str())
                                   .with("file", p.string()));
+        }
+        for (const auto& s : c.rebasing_rule.value.switches) {
+            for (const BaseId& b : {s.from_base, s.to_base}) {
+                if (!def->has_base(b)) return make_error(unknown_base("convention switch", *def, b, p));
+            }
         }
         data.conventions.add(std::move(c));
     }
@@ -58,11 +77,16 @@ Expected<DataSet> load_data_dir(const fs::path& dir) {
         IICE_TRY(const std::string text, read_file(p));
         IICE_TRY(Instrument ins, parse_instrument_toml(text, p.string()));
         if (data.instruments.find(ins.id)) return make_error(dup("instrument", ins.id.str(), p));
-        if (!data.conventions.find(ins.family)) {
+        const Convention* c = data.conventions.find(ins.family);
+        if (!c) {
             return make_error(Error(ErrorCode::DataFormat, "instrument names an unknown convention")
                                   .with("instrument", ins.id.str())
                                   .with("family", ins.family.str())
                                   .with("file", p.string()));
+        }
+        const IndexDefinition& def = *data.indices.find(c->index.value);
+        for (const auto& b : ins.base_reference_index) {
+            if (!def.has_base(b.base)) return make_error(unknown_base("base_reference_index", def, b.base, p));
         }
         data.instruments.add(std::move(ins));
     }
@@ -70,11 +94,13 @@ Expected<DataSet> load_data_dir(const fs::path& dir) {
         IICE_TRY(const std::string text, read_file(p));
         IICE_TRY(std::vector<Fixing> rows, parse_fixings_csv(text, p.string()));
         for (auto& f : rows) {
-            if (!data.indices.find(f.index)) {
+            const IndexDefinition* def = data.indices.find(f.index);
+            if (!def) {
                 return make_error(Error(ErrorCode::DataFormat, "fixing for an unknown index")
                                       .with("index", f.index.str())
                                       .with("file", p.string()));
             }
+            if (!def->has_base(f.base)) return make_error(unknown_base("fixing", *def, f.base, p));
             IICE_TRY_VOID(data.fixings.add(std::move(f)));
         }
     }

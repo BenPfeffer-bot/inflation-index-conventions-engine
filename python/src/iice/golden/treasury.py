@@ -9,7 +9,7 @@ Datasets (Fiscal Data API, no key), as observed on 2026-12-01:
                          pdf_link / xml_link of the TreasuryDirect file that published them
 
 Each dataset is downloaded page by page (page[size] = 10000, a fixed sort so the page boundaries
-are reproducible), one request at most every 0.3 s. Pages are stored as received in
+are reproducible), one request at most every second. Pages are stored as received in
 data/raw/treasury/<dataset>/page-NNNN.json. The sha256 in the manifest is the sha256 of the pages
 concatenated in page order. A download is accepted only when the rows received equal the
 `total-count` announced by the API.
@@ -29,8 +29,11 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
+import shutil
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,9 +45,9 @@ FAMILY = "TIPS"
 BASE = "1982-84=100"
 API = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/"
 PAGE_SIZE = 10000
-MIN_INTERVAL = 0.3  # seconds between two requests
+MIN_INTERVAL = 1.0  # seconds between two requests
 RETRY_INTERVAL = 1.0
-LICENCE = "UNVERIFIED"
+LICENCE = "FiscalData-open"  # docs/DATA_LICENCES.md
 
 # dataset -> (sort, source key)
 DATASETS = {
@@ -101,28 +104,50 @@ def page_path(raw_dir: Path, dataset: str, number: int) -> Path:
     return raw_dir / dataset / f"page-{number:04d}.json"
 
 
+def _page_rows(path: Path) -> list:
+    return json.loads(path.read_bytes())["data"]
+
+
 def _get(url: str, dest: Path, last: list[float]) -> bytes:
     wait = MIN_INTERVAL - (time.monotonic() - last[0])
     if wait > 0:
         time.sleep(wait)
     try:
-        return download(url, dest)
+        return download(url, dest, _page_rows)
     finally:
         last[0] = time.monotonic()
 
 
 def fetch_dataset(dataset: str, raw_dir: Path, retries: int = 3) -> tuple[int, int, list[int]]:
-    """Download every page of `dataset`. Returns (total-count announced, rows received, missing pages)."""
+    """Download every page of `dataset`. Returns (total-count announced, rows received, missing pages).
+
+    Pages go first to a staging directory of this run only, <raw_dir>/.part-<unique>/<dataset>/. The
+    stored pages are replaced, as a whole, only when every page arrived, the rows add up to
+    total-count, every row holds what the golden build reads (CHECKS) and they are not fewer than the
+    stored rows; otherwise the stored pages stay and ValueError says why (missing pages are returned).
+    The stored pages are moved into the staging directory before the new ones go in, and moved back if
+    that fails; the run removes its staging directory and nothing else."""
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix=".part-", dir=raw_dir))
+    try:
+        return _fetch_staged(dataset, raw_dir, stage, retries)
+    finally:
+        if (stage / ".old").exists() and not (raw_dir / dataset).exists():
+            # Install and restore both failed: the backup is the only copy, so the stage stays.
+            print(f"{dataset}: stored pages could not be put back; they are in {stage / '.old'}", file=sys.stderr)
+        else:
+            shutil.rmtree(stage, ignore_errors=True)
+
+
+def _fetch_staged(dataset: str, raw_dir: Path, stage: Path, retries: int) -> tuple[int, int, list[int]]:
     base = query_url(dataset)
     last = [0.0]
-    for old in (raw_dir / dataset).glob("page-*.json"):
-        old.unlink()
-    first = json.loads(_get(base + "&page%5Bnumber%5D=1", page_path(raw_dir, dataset, 1), last))
+    first = json.loads(_get(base + "&page%5Bnumber%5D=1", page_path(stage, dataset, 1), last))
     total, pages = int(first["meta"]["total-count"]), int(first["meta"]["total-pages"])
     missing = []
     for n in range(2, pages + 1):
         try:
-            _get(f"{base}&page%5Bnumber%5D={n}", page_path(raw_dir, dataset, n), last)
+            _get(f"{base}&page%5Bnumber%5D={n}", page_path(stage, dataset, n), last)
         except Exception as e:  # noqa: BLE001 - retried below, page by page
             print(f"{dataset}: page {n} failed ({e}); will retry", file=sys.stderr)
             missing.append(n)
@@ -133,12 +158,34 @@ def fetch_dataset(dataset: str, raw_dir: Path, retries: int = 3) -> tuple[int, i
         for n in missing:
             time.sleep(RETRY_INTERVAL)
             try:
-                _get(f"{base}&page%5Bnumber%5D={n}", page_path(raw_dir, dataset, n), last)
+                _get(f"{base}&page%5Bnumber%5D={n}", page_path(stage, dataset, n), last)
             except Exception as e:  # noqa: BLE001
                 print(f"{dataset}: page {n} failed again ({e})", file=sys.stderr)
                 still.append(n)
         missing = still
-    received = 0 if missing else len(load_rows(raw_dir, dataset))
+    if missing:
+        return total, 0, missing
+    rows = load_rows(stage, dataset)
+    try:
+        CHECKS[dataset](rows)  # what the golden build reads, checked before the stored pages go
+    except (KeyError, TypeError, ValueError) as e:
+        raise ValueError(f"{dataset}: content rejected ({type(e).__name__}: {e}); stored pages kept") from e
+    received = len(rows)
+    try:
+        stored = len(load_rows(raw_dir, dataset))
+    except (OSError, ValueError, KeyError):  # no stored pages, or pages that no longer add up
+        stored = 0
+    if received < stored:
+        raise ValueError(f"{dataset}: {received} rows received, fewer than the {stored} stored; stored pages kept")
+    dest, backup = raw_dir / dataset, stage / ".old"
+    if dest.exists():
+        os.replace(dest, backup)
+    try:
+        os.replace(stage / dataset, dest)
+    except BaseException:
+        if backup.exists():
+            os.replace(backup, dest)
+        raise
     return total, received, missing
 
 
@@ -251,24 +298,35 @@ class GoldenSet:
     excluded_cusips: dict[str, int]  # CUSIP absent from the summary -> detail rows excluded
 
 
-def golden_rows(detail: list[dict[str, str]], instruments: dict[str, Tips]) -> GoldenSet:
-    """index_ratio: every detail row (CUSIP in the summary). ref_index: one row per index_date,
-    attached to the first CUSIP (sorted) alive that date. The Ref CPI must be the same for every
-    CUSIP on a date."""
-    src = DATASETS[DETAIL][1]
-    excluded: dict[str, int] = {}
-    per_date: dict[str, list[dict[str, str]]] = {}
+def check_detail(detail: list[dict[str, str]]) -> None:
+    """Every detail row has a CUSIP, an index_date, a ref_cpi and an index_ratio as published, and
+    appears once. The Ref CPI of a date is the same for every CUSIP."""
     seen: set[tuple[str, str]] = set()
+    ref_of: dict[str, str] = {}
     for r in detail:
-        cusip, d = r["cusip"].strip(), r["index_date"]
-        if not _DATE.match(d):
-            raise ValueError(f"{cusip}: index_date {d!r}")
+        cusip, d = r.get("cusip"), r.get("index_date")
+        if not isinstance(cusip, str) or not cusip.strip() or not isinstance(d, str) or not _DATE.match(d):
+            raise ValueError(f"detail row with CUSIP {cusip!r}, index_date {d!r}")
+        cusip = cusip.strip()
         for k in ("ref_cpi", "index_ratio"):
-            if not _DEC.match(r[k]):
-                raise ValueError(f"{cusip} {d}: {k} = {r[k]!r}")
+            if not isinstance(r.get(k), str) or not _DEC.match(r[k]):
+                raise ValueError(f"{cusip} {d}: {k} = {r.get(k)!r}")
         if (cusip, d) in seen:
             raise ValueError(f"duplicate detail row {cusip} {d}")
         seen.add((cusip, d))
+        if ref_of.setdefault(d, r["ref_cpi"]) != r["ref_cpi"]:
+            raise ValueError(f"{d}: Ref CPI differs between CUSIPs: {sorted({ref_of[d], r['ref_cpi']})}")
+
+
+def golden_rows(detail: list[dict[str, str]], instruments: dict[str, Tips]) -> GoldenSet:
+    """index_ratio: every detail row (CUSIP in the summary). ref_index: one row per index_date,
+    attached to the first CUSIP (sorted) alive that date."""
+    src = DATASETS[DETAIL][1]
+    check_detail(detail)
+    excluded: dict[str, int] = {}
+    per_date: dict[str, list[dict[str, str]]] = {}
+    for r in detail:
+        cusip, d = r["cusip"].strip(), r["index_date"]
         if cusip not in instruments:
             excluded[cusip] = excluded.get(cusip, 0) + 1
             continue
@@ -277,9 +335,6 @@ def golden_rows(detail: list[dict[str, str]], instruments: dict[str, Tips]) -> G
     ratio_rows = ref_rows = 0
     for d in sorted(per_date):
         rows = sorted(per_date[d], key=lambda r: r["cusip"].strip())
-        refs = {r["ref_cpi"] for r in rows}
-        if len(refs) != 1:
-            raise ValueError(f"{d}: Ref CPI differs between CUSIPs: {sorted(refs)}")
         out = by_year.setdefault(d[:4], [])
         first = instruments[rows[0]["cusip"].strip()].isin
         out.append([ISSUER, first, d, "ref_index", rows[0]["ref_cpi"], BASE, src])
@@ -288,6 +343,10 @@ def golden_rows(detail: list[dict[str, str]], instruments: dict[str, Tips]) -> G
             out.append([ISSUER, instruments[r["cusip"].strip()].isin, d, "index_ratio", r["index_ratio"], BASE, src])
             ratio_rows += 1
     return GoldenSet(by_year, ratio_rows, ref_rows, len(per_date), excluded)
+
+
+# dataset -> check of its rows, run on a download before it replaces the stored pages
+CHECKS = {SUMMARY: summary_instruments, DETAIL: check_detail}
 
 
 def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -> int:
@@ -312,8 +371,9 @@ def cmd_fetch(raw_dir: Path) -> int:
     ok = True
     for ds in DATASETS:
         total, received, missing = fetch_dataset(ds, raw_dir)
-        (raw_dir / ds / "retrieved_on.txt").write_text(today() + "\n")
         status = "OK" if not missing and total == received else "MISMATCH"
+        if status == "OK":
+            (raw_dir / ds / "retrieved_on.txt").write_text(today() + "\n")
         print(f"{ds}: total-count={total} rows received={received} ({status})"
               + (f" missing pages: {missing}" if missing else ""))
         ok &= status == "OK"
@@ -335,10 +395,25 @@ def cmd_instruments(raw_dir: Path, out_dir: Path) -> int:
     return 0 if n == len(distinct) else 1
 
 
-def cmd_golden(raw_dir: Path, out_dir: Path) -> int:
+def unknown_instruments(tips: dict[str, Tips], instruments_dir: Path) -> list[str]:
+    """CUSIPs of the summary with no <instruments_dir>/<ISIN>.toml (a TIPS issued since the
+    instrument definitions were generated), sorted."""
+    return sorted(c for c, t in tips.items() if not (instruments_dir / f"{t.isin}.toml").is_file())
+
+
+def cmd_golden(raw_dir: Path, out_dir: Path, instruments_dir: Path | None = None) -> int:
+    """Write the golden files. With `instruments_dir`, the rows of a TIPS that has no instrument
+    definition there are left out (listed, not an error): the engine could not price them."""
     tips = summary_instruments(load_rows(raw_dir, SUMMARY))
+    unknown = unknown_instruments(tips, instruments_dir) if instruments_dir is not None else []
+    tips = {c: t for c, t in tips.items() if c not in unknown}
     detail = load_rows(raw_dir, DETAIL)
     g = golden_rows(detail, tips)
+    if not g.by_year:
+        print("no golden row left (no TIPS with an instrument definition); golden files kept")
+        return 1
+    if unknown:
+        print(f"TIPS without an instrument definition, rows left out: {', '.join(unknown)}")
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("*.csv"):
         old.unlink()
@@ -351,7 +426,7 @@ def cmd_golden(raw_dir: Path, out_dir: Path) -> int:
     excluded = sum(g.excluded_cusips.values())
     ok_ratio = g.ratio_rows + excluded == len(detail)
     print(f"detail rows={len(detail)} index_ratio rows={g.ratio_rows} excluded rows={excluded}"
-          f" (CUSIPs absent from the summary: {sorted(g.excluded_cusips) or 'none'})"
+          f" (CUSIPs absent from the summary or without a definition: {sorted(g.excluded_cusips) or 'none'})"
           f" ({'OK' if ok_ratio else 'MISMATCH'})")
     print(f"distinct dates={g.dates} ref_index rows={g.ref_rows} ({'OK' if g.dates == g.ref_rows else 'MISMATCH'})")
     print(f"files={len(g.by_year)} years {min(g.by_year)}..{max(g.by_year)}; total size {size} bytes"
@@ -371,7 +446,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_fetch(raw)
     if a.command == "instruments":
         return cmd_instruments(raw, Path(a.out or root / "data" / "instruments"))
-    return cmd_golden(raw, Path(a.out or root / "data" / "golden" / "treasury"))
+    return cmd_golden(raw, Path(a.out or root / "data" / "golden" / "treasury"), root / "data" / "instruments")
 
 
 if __name__ == "__main__":

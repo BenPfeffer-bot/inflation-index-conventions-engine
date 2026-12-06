@@ -1,0 +1,110 @@
+# coverage: 2023-01-01..2040-12-31
+date,name,source_key
+2023-01-01,New Year's Day,ecb-t2-hours
+2023-04-07,Good Friday,ecb-t2-hours
+2023-04-10,Easter Monday,ecb-t2-hours
+2023-05-01,Labour Day,ecb-t2-hours
+2023-12-25,Christmas Day,ecb-t2-hours
+2023-12-26,Boxing Day,ecb-t2-hours
+2024-01-01,New Year's Day,ecb-t2-hours
+2024-03-29,Good Friday,ecb-t2-hours
+2024-04-01,Easter Monday,ecb-t2-hours
+2024-05-01,Labour Day,ecb-t2-hours
+2024-12-25,Christmas Day,ecb-t2-hours
+2024-12-26,Boxing Day,ecb-t2-hours
+2025-01-01,New Year's Day,ecb-t2-hours
+2025-04-18,Good Friday,ecb-t2-hours
+2025-04-21,Easter Monday,ecb-t2-hours
+2025-05-01,Labour Day,ecb-t2-hours
+2025-12-25,Christmas Day,ecb-t2-hours
+2025-12-26,Boxing Day,ecb-t2-hours
+2026-01-01,New Year's Day,ecb-t2-hours
+2026-04-03,Good Friday,ecb-t2-hours
+2026-04-06,Easter Monday,ecb-t2-hours
+2026-05-01,Labour Day,ecb-t2-hours
+2026-12-25,Christmas Day,ecb-t2-hours
+2026-12-26,Boxing Day,ecb-t2-hours
+2027-01-01,New Year's Day,ecb-t2-hours
+2027-03-26,Good Friday,ecb-t2-hours
+2027-03-29,Easter Monday,ecb-t2-hours
+2027-05-01,Labour Day,ecb-t2-hours
+2027-12-25,Christmas Day,ecb-t2-hours
+2027-12-26,Boxing Day,ecb-t2-hours
+2028-01-01,New Year's Day,ecb-t2-hours
+2028-04-14,Good Friday,ecb-t2-hours
+2028-04-17,Easter Monday,ecb-t2-hours
+2028-05-01,Labour Day,ecb-t2-hours
+2028-12-25,Christmas Day,ecb-t2-hours
+2028-12-26,Boxing Day,ecb-t2-hours
+2029-01-01,New Year's Day,ecb-t2-hours
+2029-03-30,Good Friday,ecb-t2-hours
+2029-04-02,Easter Monday,ecb-t2-hours
+2029-05-01,Labour Day,ecb-t2-hours
+2029-12-25,Christmas Day,ecb-t2-hours
+2029-12-26,Boxing Day,ecb-t2-hours
+2030-01-01,New Year's Day,ecb-t2-hours
+2030-04-19,Good Friday,ecb-t2-hours
+2030-04-22,Easter Monday,ecb-t2-hours
+2030-05-01,Labour Day,ecb-t2-hours
+2030-12-25,Christmas Day,ecb-t2-hours
+2030-12-26,Boxing Day,ecb-t2-hours
+2031-01-01,New Year's Day,ecb-t2-hours
+2031-04-11,Good Friday,ecb-t2-hours
+2031-04-14,Easter Monday,ecb-t2-hours
+2031-05-01,Labour Day,ecb-t2-hours
+2031-12-25,Christmas Day,ecb-t2-hours
+2031-12-26,Boxing Day,ecb-t2-hours
+2032-01-01,New Year's Day,ecb-t2-hours
+2032-03-26,Good Friday,ecb-t2-hours
+2032-03-29,Easter Monday,ecb-t2-hours
+2032-05-01,Labour Day,ecb-t2-hours
+2032-12-25,Christmas Day,ecb-t2-hours
+2032-12-26,Boxing Day,ecb-t2-hours
+2033-01-01,New Year's Day,ecb-t2-hours
+2033-04-15,Good Friday,ecb-t2-hours
+2033-04-18,Easter Monday,ecb-t2-hours
+2033-05-01,Labour Day,ecb-t2-hours
+2033-12-25,Christmas Day,ecb-t2-hours
+2033-12-26,Boxing Day,ecb-t2-hours
+2034-01-01,New Year's Day,ecb-t2-hours
+2034-04-07,Good Friday,ecb-t2-hours
+2034-04-10,Easter Monday,ecb-t2-hours
+2034-05-01,Labour Day,ecb-t2-hours
+2034-12-25,Christmas Day,ecb-t2-hours
+2034-12-26,Boxing Day,ecb-t2-hours
+2035-01-01,New Year's Day,ecb-t2-hours
+2035-03-23,Good Friday,ecb-t2-hours
+2035-03-26,Easter Monday,ecb-t2-hours
+2035-05-01,Labour Day,ecb-t2-hours
+2035-12-25,Christmas Day,ecb-t2-hours
+2035-12-26,Boxing Day,ecb-t2-hours
+2036-01-01,New Year's Day,ecb-t2-hours
+2036-04-11,Good Friday,ecb-t2-hours
+2036-04-14,Easter Monday,ecb-t2-hours
+2036-05-01,Labour Day,ecb-t2-hours
+2036-12-25,Christmas Day,ecb-t2-hours
+2036-12-26,Boxing Day,ecb-t2-hours
+2037-01-01,New Year's Day,ecb-t2-hours
+2037-04-03,Good Friday,ecb-t2-hours
+2037-04-06,Easter Monday,ecb-t2-hours
+2037-05-01,Labour Day,ecb-t2-hours
+2037-12-25,Christmas Day,ecb-t2-hours
+2037-12-26,Boxing Day,ecb-t2-hours
+2038-01-01,New Year's Day,ecb-t2-hours
+2038-04-23,Good Friday,ecb-t2-hours
+2038-04-26,Easter Monday,ecb-t2-hours
+2038-05-01,Labour Day,ecb-t2-hours
+2038-12-25,Christmas Day,ecb-t2-hours
+2038-12-26,Boxing Day,ecb-t2-hours
+2039-01-01,New Year's Day,ecb-t2-hours
+2039-04-08,Good Friday,ecb-t2-hours
+2039-04-11,Easter Monday,ecb-t2-hours
+2039-05-01,Labour Day,ecb-t2-hours
+2039-12-25,Christmas Day,ecb-t2-hours
+2039-12-26,Boxing Day,ecb-t2-hours
+2040-01-01,New Year's Day,ecb-t2-hours
+2040-03-30,Good Friday,ecb-t2-hours
+2040-04-02,Easter Monday,ecb-t2-hours
+2040-05-01,Labour Day,ecb-t2-hours
+2040-12-25,Christmas Day,ecb-t2-hours
+2040-12-26,Boxing Day,ecb-t2-hours
