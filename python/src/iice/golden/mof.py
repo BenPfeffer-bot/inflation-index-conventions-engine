@@ -193,7 +193,9 @@ def _complete_page(path: Path) -> list[str]:
     return [text] if "</html>" in text.lower() else []
 
 
-def fetch(out: Path) -> list[str]:
+def fetch(out: Path, manifest: Path | None = None) -> list[str]:
+    """Download the pages and periods into `out`; `manifest` (the golden manifest) gives the day of a
+    kept file (iice.golden.retrieval)."""
     out.mkdir(parents=True, exist_ok=True)
     # The page lists the periods still offered: its link count may fall, so it is not compared.
     page = download(PAGE_URL, out / "coefficient.htm", lambda p: sorted(set(_LINK.findall(_text(p)))),
@@ -204,7 +206,7 @@ def fetch(out: Path) -> list[str]:
     for n in names:
         time.sleep(1.2)
         data = download(BASE_URL + n, out / n, _period_records)
-        retrieval.record_download(out, n, out / n, data, today())
+        retrieval.record_download(out, n, out / n, data, today(), manifest)
     time.sleep(1.2)
     download(NOTICE_URL, out / NOTICE_FILE, lambda p: [p.read_bytes()] if p.read_bytes().startswith(b"%PDF") else [])
     return [f"files: {len(names)}  ({names[0]} .. {names[-1]})"] + report_lines(load_periods(out))

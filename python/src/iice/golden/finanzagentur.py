@@ -248,7 +248,8 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
         for fname, (_, key, base) in ARCHIVES.items():
             data = download(BASE_URL + fname, raw_dir / fname,
                             lambda p, base=base, key=key: _records(parse_archive(p, base, key)))
-            retrieval.record_download(raw_dir, fname, raw_dir / fname, data, retrieved_on)
+            retrieval.record_download(raw_dir, fname, raw_dir / fname, data, retrieved_on,
+                                      out_dir / "manifest.csv")
     archives = [parse_archive(raw_dir / fname, base, key) for fname, (_, key, base) in ARCHIVES.items()]
     golden = [golden_rows(a) for a in archives]
     date = retrieval.dates(raw_dir, out_dir / "manifest.csv")

@@ -682,3 +682,31 @@ def test_finanzagentur_dates_the_bytes_it_keeps_not_the_values_it_confirms(tmp_p
     serve(stored)
     finanzagentur.run(out, raw, offline=False, retrieved_on="2026-12-06", instruments_dir=None)
     assert set(dates().values()) == {"2026-12-06"}
+
+
+def test_finanzagentur_replaces_undated_bytes_with_the_response_it_dates(tmp_path, serve):
+    """A cached archive with no retrieval date anywhere (no record, no manifest row), and a response
+    with equal records in other bytes: the response replaces it and is dated, so the fetch succeeds
+    instead of failing the same way on every retry."""
+    pytest.importorskip("openpyxl")
+    import csv
+    import zipfile
+    from test_ingest_golden import ROWS, make_archive
+
+    from iice.ingest.common import sha256_file
+
+    raw, out = tmp_path / "raw", tmp_path / "golden"
+    raw.mkdir()
+    for fname in finanzagentur.ARCHIVES:
+        make_archive(raw / fname, ROWS)
+    other = tmp_path / "other.xlsx"
+    with zipfile.ZipFile(raw / FA_FILE) as src, zipfile.ZipFile(other, "w") as dst:
+        for info in src.infolist():
+            info.date_time = (2026, 12, 6, 9, 0, 0)
+            dst.writestr(info, src.read(info))
+    serve(other.read_bytes())
+    finanzagentur.run(out, raw, offline=False, retrieved_on="2026-12-06", instruments_dir=None)
+    assert (raw / FA_FILE).read_bytes() == other.read_bytes()
+    with open(out / "manifest.csv", newline="", encoding="utf-8") as fh:
+        rows = {r["file"]: (r["retrieved_on"], r["sha256"]) for r in csv.DictReader(fh)}
+    assert rows[FA_FILE] == ("2026-12-06", sha256_file(other))
