@@ -252,12 +252,12 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
     archives = [parse_archive(raw_dir / fname, base, key) for fname, (_, key, base) in ARCHIVES.items()]
     golden = [golden_rows(a) for a in archives]
     date = retrieval.dates(raw_dir, out_dir / "manifest.csv")
-    manifest = []
+    hashes = {fname: sha256_file(raw_dir / fname) for fname in ARCHIVES}
+    # Every date is resolved before the first write: a lookup that fails leaves the stored set whole.
+    manifest = [[ISSUER, fname, BASE_URL + fname, date(fname, h), h, LICENCE] for fname, h in hashes.items()]
     stats: dict[str, int] = {}
     for (fname, (csv_name, _, _)), a, rows in zip(ARCHIVES.items(), archives, golden):
         _write_csv(out_dir / csv_name, GOLDEN_HEADER, rows)
-        h = sha256_file(raw_dir / fname)
-        manifest.append([ISSUER, fname, BASE_URL + fname, date(fname, h), h, LICENCE])
         stats[fname] = a.nonempty_cells
         stats[csv_name] = len(rows)
         print(f"{fname}: non-empty data cells={a.nonempty_cells} -> {csv_name}: rows written={len(rows)}"

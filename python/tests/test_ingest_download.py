@@ -624,3 +624,22 @@ def test_mef_inventory_that_loses_a_csv_file_is_not_saved(tmp_path, mef_site):
     with pytest.raises(ValueError, match="kept"):
         mef._save_inventory(raw, lost)
     assert (raw / "inventory.json").read_bytes() == before
+
+
+def test_finanzagentur_unknown_retrieval_leaves_every_golden_file_unchanged(tmp_path):
+    """Offline build of archives no fetch recorded: the retrieval date lookup fails before any golden
+    file is written, so the stored set stays whole."""
+    pytest.importorskip("openpyxl")
+    from test_ingest_golden import ROWS, make_archive
+
+    raw, out = tmp_path / "raw", tmp_path / "golden"
+    raw.mkdir()
+    out.mkdir()
+    for fname in finanzagentur.ARCHIVES:
+        make_archive(raw / fname, ROWS)
+    stored = {csv_name: f"stored {csv_name}\n" for csv_name, _, _ in finanzagentur.ARCHIVES.values()}
+    for name, text in stored.items():
+        (out / name).write_text(text)
+    with pytest.raises(Exception, match="fetch it again"):
+        finanzagentur.run(out, raw, offline=True, retrieved_on="2026-12-06", instruments_dir=None)
+    assert {p.name: p.read_text() for p in out.iterdir()} == stored
