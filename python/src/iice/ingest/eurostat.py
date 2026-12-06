@@ -21,8 +21,8 @@ such value must be exact at Eurostat precision (2 decimals: the published 5-deci
 publisher=EUROSTAT, source_key=<archive key>`; a differing current API value follows as
 `vintage=revised, revision=1`. When both agree, a single API row is kept. Each archive must attest
 its own base on the 1st of every month of its fixed range (ARCHIVE_FIXINGS), otherwise the run stops
-before any download or write. Months no archive
-covers keep the API value alone (revision 0, first publication not attested) and are listed.
+before any download or write. Months no archive covers keep the API value alone (revision 0, first
+publication not attested) and are listed.
 
 Usage:
     python -m iice.ingest.eurostat --out data/fixings [--raw data/raw/eurostat] [--offline]
@@ -217,8 +217,8 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
     (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv`.
 
     Every golden file of the Finanzagentur archives must be there and cover its base (see
-    `attested_first_publications`), otherwise nothing is fetched or written: a month its archive should attest would be
-    stored with the current API value as its first publication."""
+    `attested_first_publications`), otherwise nothing is fetched or written: a month its archive
+    should attest would be stored with the current API value as its first publication."""
     out_dir = Path(out_dir)
     raw_dir = Path(raw_dir) if raw_dir else repo_root() / "data" / "raw" / "eurostat"
     golden_dir = Path(golden_dir) if golden_dir else repo_root() / "data" / "golden" / "finanzagentur"
