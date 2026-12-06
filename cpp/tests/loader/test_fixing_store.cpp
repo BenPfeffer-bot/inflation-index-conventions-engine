@@ -174,3 +174,15 @@ TEST(FixingStorePolicy, PolicyNames) {
     EXPECT_FALSE(parse_fixing_policy("LatestAsOf").has_value());
     EXPECT_FALSE(parse_fixing_policy("latest").has_value());
 }
+
+// A final and its revisions are one publication chain (Python common._chain, which validate
+// applies): final/1 and revised/1 of one month would be two values for one revision.
+TEST(FixingStoreAdd, RefusesARevisionRepeatedWithinTheFinalChain) {
+    FixingStore s;
+    ASSERT_TRUE(s.add(row("2025-12", "128.89", Vintage::Final, 1)).has_value());
+    const auto again = s.add(row("2025-12", "128.91", Vintage::Revised, 1));
+    ASSERT_FALSE(again.has_value());
+    EXPECT_NE(again.error().what().find("duplicate fixing row"), std::string::npos);
+    EXPECT_TRUE(s.add(row("2025-12", "128.91", Vintage::Revised, 2)).has_value());
+    EXPECT_TRUE(s.add(row("2025-12", "128.90", Vintage::Flash, 1)).has_value());  // another chain
+}

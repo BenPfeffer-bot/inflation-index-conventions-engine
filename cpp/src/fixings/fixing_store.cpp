@@ -78,6 +78,9 @@ bool first_published(const Fixing* a, const Fixing* b) {
            std::tie(b->revision, sb, b->published_on, b->publisher);
 }
 
+// A final and its revisions are one publication chain (python/src/iice/ingest/common.py _chain).
+Vintage chain(Vintage v) { return v == Vintage::Revised ? Vintage::Final : v; }
+
 std::vector<std::pair<std::string, std::string>> query_payload(const FixingQuery& q) {
     return {{"index", q.index.str()},
             {"base", q.base.str()},
@@ -96,7 +99,7 @@ Error missing(const FixingQuery& q, const std::string& why) {
 Expected<void> FixingStore::add(Fixing f) {
     auto& bucket = rows_[Key{f.index.str(), f.base.str(), month_key(f.ref_month)}];
     for (const auto& r : bucket) {
-        if (r.vintage == f.vintage && r.revision == f.revision && r.publisher == f.publisher) {
+        if (chain(r.vintage) == chain(f.vintage) && r.revision == f.revision && r.publisher == f.publisher) {
             return make_error(Error(ErrorCode::DataFormat, "duplicate fixing row")
                                   .with("index", f.index.str())
                                   .with("base", f.base.str())
