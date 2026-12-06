@@ -416,8 +416,9 @@ def cmd_golden(raw_dir: Path, out_dir: Path, instruments_dir: Path | None = None
     if unknown:
         print(f"TIPS without an instrument definition, rows left out: {', '.join(unknown)}")
     date = retrieval.dates(raw_dir, out_dir / "manifest.csv")  # before the stored manifest goes
-    manifest = [[ISSUER, manifest_file(ds), query_url(ds), date(manifest_file(ds), raw_sha256(raw_dir, ds)),
-                 raw_sha256(raw_dir, ds), LICENCE] for ds in DATASETS]
+    # One hash per dataset, for both fields: a fetch replacing the pages in between cannot split them.
+    manifest = [[ISSUER, manifest_file(ds), query_url(ds), date(manifest_file(ds), h), h, LICENCE]
+                for ds in DATASETS for h in [raw_sha256(raw_dir, ds)]]
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("*.csv"):
         old.unlink()
