@@ -153,9 +153,10 @@ def test_crosscheck_reports_gaps_without_correcting(tmp_path):
     assert (bad["fixing_month"], bad["finanzagentur"], bad["first_publication"]) == ("2025-11", "128.70000", "128.68")
 
 
-def test_attested_rule_applied_twice_gives_no_gap(tmp_path):
+def test_attested_rule_applied_twice_gives_no_gap(tmp_path, monkeypatch):
     """ADR-0010: fixings derived from the golden files, then cross-checked against them: 0 gaps."""
     from iice.ingest import eurostat
+    monkeypatch.setitem(eurostat.ARCHIVE_FIXINGS, "2015=100", ("2025-11", "2025-12"))  # the mini archive's range
     data = _mini_data(tmp_path)
     (data / "fixings" / "HICPXT_EA.csv").unlink()
     (data / "golden" / "finanzagentur" / "archiv_referenzindex_bj2025.csv").write_text(
@@ -172,7 +173,7 @@ def test_attested_rule_applied_twice_gives_no_gap(tmp_path):
     (raw / eurostat.raw_filename("M.I25.TOT_X_TBC.EA")).write_text(
         hdr + pre + "I25,TOT_X_TBC,EA,2025-12,100.61,,\n", encoding="utf-8")
     stats = eurostat.update_fixings(data / "fixings", raw, offline=True, retrieved_on="2026-11-30",
-                                    golden_dir=data / "golden" / "finanzagentur", indices_dir=data / "indices")
+                                    golden_dir=data / "golden" / "finanzagentur")
     assert stats["attested"] == 3 and stats["attested_differs"] == 1
     assert sorted(stats["not_attested"]) == [("2025-10", "2015=100")]
     rows = read_fixings(data / "fixings" / "HICPXT_EA.csv")
@@ -183,7 +184,7 @@ def test_attested_rule_applied_twice_gives_no_gap(tmp_path):
     _, counts = crosscheck.crosscheck(data)
     assert counts["first_gap"] == 0 and counts["missing"] == 0 and counts["current_differs"] == 1
     again = eurostat.update_fixings(data / "fixings", raw, offline=True, retrieved_on="2026-12-01",
-                                    golden_dir=data / "golden" / "finanzagentur", indices_dir=data / "indices")
+                                    golden_dir=data / "golden" / "finanzagentur")
     assert again["new"] == again["revised"] == 0
 
 
@@ -219,7 +220,7 @@ def test_attested_value_must_be_exact_at_two_decimals(tmp_path):
             "issuer,instrument_id,date,quantity,expected,base,source_key\n"
             f"FINANZAGENTUR,DE0001030559,2026-03-01,ref_index,128.89100,{base},k\n", encoding="utf-8")
     with pytest.raises(ValueError, match="not exact at 2 decimals"):
-        eurostat.attested_first_publications(g, "2026-11-30", [])
+        eurostat.attested_first_publications(g, "2026-11-30")
 
 
 def test_validate_repo_data_and_detects_errors(tmp_path):
