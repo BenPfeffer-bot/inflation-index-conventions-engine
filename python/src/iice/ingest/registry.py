@@ -92,7 +92,7 @@ def statjp(d: Path) -> dict:
 def mef(d: Path) -> dict:
     from iice.golden import mef as m
 
-    values, rows = m.run(d / "golden" / "mef", d / "raw" / "mef", False, today(), None)
+    values, rows = m.run(d / "golden" / "mef", d / "raw" / "mef", False, None, None)
     if values != rows:
         raise RuntimeError(f"mef: {values} published values, {rows} golden rows")
     return {"rows": rows}

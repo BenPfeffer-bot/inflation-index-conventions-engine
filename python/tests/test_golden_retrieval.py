@@ -56,11 +56,11 @@ def test_mef_cached_csv_keeps_the_day_it_was_retrieved(tmp_path, monkeypatch):
     out = tmp_path / "golden" / "mef"
 
     listed.append(urls[0])
-    monkeypatch.setattr(registry, "today", lambda: "2026-12-01")
+    monkeypatch.setattr(mef, "today", lambda: "2026-12-01")
     registry.SOURCES["mef"](tmp_path)
     first = (out / "IT0005588881.csv").read_bytes()
     listed.append(urls[1])
-    monkeypatch.setattr(registry, "today", lambda: "2026-12-06")
+    monkeypatch.setattr(mef, "today", lambda: "2026-12-06")
     registry.SOURCES["mef"](tmp_path)
     assert downloads == urls
     assert _manifest(out / "manifest.csv") == {f"series_0/{MEF_FILES[0]}": "2026-12-01",
@@ -77,7 +77,7 @@ def test_mef_cached_csv_keeps_the_day_it_was_retrieved(tmp_path, monkeypatch):
     cached.write_bytes(cached.read_bytes().replace(b"1,04072", b"1,04073"))
     with pytest.raises(ValueError, match="no retrieval date"):
         mef.run(out, tmp_path / "raw" / "mef", offline=True, retrieved_on="2026-12-07", instruments_dir=None)
-    monkeypatch.setattr(registry, "today", lambda: "2026-12-07")
+    monkeypatch.setattr(mef, "today", lambda: "2026-12-07")
     registry.SOURCES["mef"](tmp_path)
     assert downloads == urls + urls[:1]
     assert _manifest(out / "manifest.csv")[f"series_0/{MEF_FILES[0]}"] == "2026-12-07"
@@ -135,3 +135,26 @@ def test_concurrent_records_lose_no_date(tmp_path):
         list(pool.map(lambda e: retrieval.record(raw, e[0], e[1], "2026-12-06"), entries))
     date = retrieval.dates(raw, tmp_path / "no-manifest.csv")
     assert all(date(f, s) == "2026-12-06" for f, s in entries)
+
+
+def test_mef_dates_each_csv_the_day_it_is_received(tmp_path, monkeypatch):
+    """A fetch that runs past midnight: each CSV gets the day of its own download, not the day the run
+    started."""
+    from iice.golden import mef
+
+    urls = [f"{mef.SITE}/export/sites/sitodt/series_{i}/{name}" for i, name in enumerate(MEF_FILES)]
+    days = iter(["2026-12-06", "2026-12-07"])
+
+    def download(url, dest, validate, **kw):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(FIX / "mef" / url.rsplit("/", 1)[-1], dest)
+        return dest.read_bytes()
+
+    monkeypatch.setattr(mef, "inventory", lambda raw: [
+        mef.BondPage("https://example.invalid/", "BTP€i", "outstanding", [2020, 2026], urls)])
+    monkeypatch.setattr(mef, "download", download)
+    monkeypatch.setattr(mef, "today", lambda: next(days))
+    monkeypatch.setattr(mef.time, "sleep", lambda s: None)
+    registry.SOURCES["mef"](tmp_path)
+    assert _manifest(tmp_path / "golden" / "mef" / "manifest.csv") == {
+        f"series_0/{MEF_FILES[0]}": "2026-12-06", f"series_1/{MEF_FILES[1]}": "2026-12-07"}

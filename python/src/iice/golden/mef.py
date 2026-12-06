@@ -357,12 +357,12 @@ def manifest_file(p: Path) -> str:
     return f"{p.parent.name}/{p.name}"
 
 
-def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
+def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str | None,
         instruments_dir: Path | None) -> tuple[int, int]:
     """Build the golden files from the inventory. A CSV file already in `raw_dir` with a known
-    retrieval date is not downloaded again (slow site, files of past months); `retrieved_on` is the
-    day of the downloads of this run, and a cached file keeps the day it was retrieved
-    (iice.golden.retrieval)."""
+    retrieval date is not downloaded again (slow site, files of past months). Each download is dated
+    `retrieved_on`, or else the day it is received (a run may pass midnight), and a cached file keeps
+    the day it was retrieved (iice.golden.retrieval)."""
     inv = _load_inventory(raw_dir) if offline else inventory(raw_dir)
     if not offline:
         _save_inventory(raw_dir, inv)
@@ -384,7 +384,7 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
             # A cached file with no date for its content (a run stopped before recording it) comes again.
             if not offline and not (p.exists() and dated(p)):
                 retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values),
-                                          retrieved_on, out_dir / "manifest.csv")
+                                          retrieved_on or today(), out_dir / "manifest.csv")
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             by_isin.setdefault(cf.isin, []).append(cf)
@@ -441,7 +441,7 @@ def main(argv: list[str] | None = None) -> int:
             _save_inventory(raw, inv)
         print_inventory(inv, raw, a.offline)
         return 0
-    values, rows = run(Path(a.out), raw, a.offline, a.retrieved_on or today(),
+    values, rows = run(Path(a.out), raw, a.offline, a.retrieved_on,
                        Path(a.instruments) if a.instruments else None)
     return 0 if values == rows else 1
 
