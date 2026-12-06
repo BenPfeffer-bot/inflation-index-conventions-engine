@@ -202,6 +202,7 @@ def test_failed_archive_download_leaves_the_previous_golden_set_whole(tmp_path, 
         if "bj2025" in url:
             raise ValueError(f"{url}: rejected, {dest} kept: HTTP 503")
         make_archive(dest, ROWS)
+        return dest.read_bytes()
 
     monkeypatch.setattr(fa, "download", download)
     with pytest.raises(ValueError, match="bj2025"):

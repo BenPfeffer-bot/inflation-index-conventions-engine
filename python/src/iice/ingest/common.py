@@ -74,7 +74,7 @@ def _ssl_context() -> ssl.SSLContext:
 
 def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_ok: bool = False,
              timeout: float = 60.0) -> bytes:
-    """Download `url` and replace `dest` only once the new content is checked; return the bytes.
+    """Download `url` and replace `dest` only once the new content is checked; return the bytes received.
 
     The body goes to a file of its own in `<dest dir>/.part/` (unique, so two downloads never share
     it; same extension as `dest`, so parsers that look at it work; no glob over the raw directory
@@ -85,7 +85,7 @@ def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_
     than the file already at `dest`. Refused: the temporary file is removed, `dest` is left untouched,
     and ValueError names the URL and the reason. When the records equal those of the stored file, the
     stored file is kept byte for byte (responses that differ only in a timestamp or a request id do not
-    rewrite it) and its bytes are returned. A stored file that no longer parses is replaced. HTTP
+    rewrite it), so the bytes returned may differ from those at `dest`. A stored file that no longer parses is replaced. HTTP
     errors and any status other than 200 raise before anything is written.
     """
     _pace(url)
@@ -117,7 +117,7 @@ def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_
             raise ValueError(f"{len(new)} records, fewer than the {len(old)} of the stored file")
         if old == new:
             tmp.unlink()
-            return dest.read_bytes()
+            return data
         os.replace(tmp, dest)
     except ValueError as e:
         tmp.unlink(missing_ok=True)

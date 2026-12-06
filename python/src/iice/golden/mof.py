@@ -203,8 +203,8 @@ def fetch(out: Path) -> list[str]:
     names = sorted(set(_LINK.findall(page)))
     for n in names:
         time.sleep(1.2)
-        download(BASE_URL + n, out / n, _period_records)
-        retrieval.record(out, n, sha256_file(out / n), today())
+        data = download(BASE_URL + n, out / n, _period_records)
+        retrieval.record_download(out, n, out / n, data, today())
     time.sleep(1.2)
     download(NOTICE_URL, out / NOTICE_FILE, lambda p: [p.read_bytes()] if p.read_bytes().startswith(b"%PDF") else [])
     return [f"files: {len(names)}  ({names[0]} .. {names[-1]})"] + report_lines(load_periods(out))

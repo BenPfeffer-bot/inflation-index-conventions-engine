@@ -38,6 +38,14 @@ def record(raw_dir: Path, file: str, sha256: str, day: str) -> None:
     os.replace(tmp, d / name)
 
 
+def record_download(raw_dir: Path, file: str, dest: Path, received: bytes, day: str) -> None:
+    """Note `day` for `file` when `dest` holds the bytes received that day. A stored file that a
+    download kept for its equal records (other bytes) keeps the day it was itself retrieved."""
+    sha = hashlib.sha256(dest.read_bytes()).hexdigest()
+    if hashlib.sha256(received).hexdigest() == sha:
+        record(raw_dir, file, sha, day)
+
+
 def dates(raw_dir: Path, manifest: Path) -> Callable[[str, str], str]:
     """`date(file, sha256)`: when that content of `file` was retrieved, from the record of `raw_dir`,
     else from the stored `manifest`."""
