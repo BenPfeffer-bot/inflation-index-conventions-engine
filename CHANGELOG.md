@@ -1,0 +1,95 @@
+# Changelog
+
+All notable changes to this project are listed here. Versions follow
+[Semantic Versioning](https://semver.org/). While the version is 0.x, a minor
+release may change the API.
+
+## [0.1.0] - unreleased
+
+First public release.
+
+### Engine
+
+- The C++20 core is pure and deterministic. It uses no network and no market data.
+  Values are exact decimals, `decimal.Decimal` in Python and never `float`.
+- Reference index and index ratio for each supported family. An optional audit trace,
+  `Result.explain()`, shows every fixing, interpolation weight and rounding step.
+- Typed errors carry the names of the core error codes, such as `MissingFixing`,
+  `UnverifiedConvention`, `RebasingRuleMissing` and `OutsideInstrumentLife`. All are subclasses
+  of `iice.Error`.
+- The engine refuses to compute with a convention field marked `UNVERIFIED` unless the
+  caller passes `allow_unverified=True`.
+- Business calendars and publication calendars.
+- Python bindings (pybind11) and the `iice` command line with four commands:
+  - `explain`;
+  - `verify-golden`;
+  - `fetch`, which updates one official source, and `fetch all`, which updates every
+    source that can be downloaded automatically;
+  - `status`, which gives the last published month and the expected next publication
+    of each index.
+- Wheels ship the definitions only: indices, conventions, instruments, calendars and
+  sources. They ship no fixings and no golden files. `iice fetch all` fills the user
+  data directory with the definitions, the fixings and the golden files that the
+  official sources serve to scripts, and `iice.Engine.from_data_dir()` reads it. The
+  AFT and DMO golden files stay in the repository and the sdist only.
+
+### Families
+
+Each family is checked against the issuer's own published figures (golden tests):
+
+| Family | Issuer | Index | Golden rows |
+|---|---|---|---|
+| DBR€i / OBL€i | Finanzagentur | HICPxT euro area | 22,662 |
+| OAT€i | AFT | HICPxT euro area | 4,286 |
+| OATi | AFT | French CPI ex tobacco | 17,841 |
+| BTP€i | MEF | HICPxT euro area | 31,697 |
+| SPGB€i | Tesoro Público | HICPxT euro area | 25,985 |
+| US TIPS | TreasuryDirect | CPI-U NSA | 145,904 |
+| UK index-linked gilts, 3-month lag | DMO | RPI | 158,901 |
+| JGBi | MoF Japan | Japan CPI ex fresh food | 12,535 |
+
+In the repository, `iice verify-golden` reproduces 419,811 of 419,811 golden rows exactly.
+The AFT and DMO rows are frozen snapshots of 2026-12-01, kept in the repository only,
+because those sites refuse automated clients.
+
+Every convention value is cited to an official document. A value without a source is
+marked `UNVERIFIED` with the reason. [docs/CONVENTIONS.md](docs/CONVENTIONS.md) lists
+them, and [docs/DECISIONS.md](docs/DECISIONS.md) records the design decisions.
+[docs/DATA_LICENCES.md](docs/DATA_LICENCES.md) lists the source and reuse terms of every
+data file.
+
+### Not in this release
+
+ADR-0017 sets the scope of this release. Every item below is left out on purpose.
+
+- `as_of` queries, the `LatestAsOf` fixing policy and the `FixingNotYetPublished` error.
+  No automatic source gives the date on which a fixing was published.
+- `fixing_for_swap` and zero-coupon inflation swap conventions. The 2008 ISDA Inflation
+  Derivatives Definitions are paywalled, so lag and interpolation are `UNVERIFIED`
+  (ADR-0014).
+- UK index-linked gilts with an 8-month lag, the 4⅛% IL 2030 and the 2% IL 2035. No
+  automatic source gives their ISINs, and no golden data covers them.
+- The AFT file as a source of `FRCPI_XT` fixings. INSEE BDM alone feeds `FRCPI_XT`, with
+  the same values on the 336 months the AFT file used to attest.
+
+### Known limitations
+
+- Only the UK DMO defines the tie-breaking mode of "round" explicitly, as half-up. The
+  other families also use half-up, marked `UNVERIFIED` until a text or the golden data
+  settle it.
+- Coupon floors are `UNVERIFIED` for OAT€i, OATi and BTP€i. The engine does not use them.
+- JGBi: the revised-fixing policy is `UNVERIFIED`. The rebasing chain does not reproduce
+  issues 17 to 21, so the golden data leaves them out.
+- SPGB€i: the engine does not compute the base-2005 period. Two bonds have no ISIN in the
+  available ECB lists, so the golden data leaves them out.
+- UK gilts: the golden data leaves out 43 index ratios of matured gilts, dated between
+  the ex-dividend date and redemption.
+- The AFT and DMO golden files are never refreshed. A change in those issuers' figures
+  after 2026-12-01 would go unnoticed.
+- The BLS API without a key allows a small number of requests per day and per IP address.
+  When `iice fetch bls` is refused, set `BLS_API_KEY` to a free BLS registration key.
+- US CPI first publications are attested by Fiscal Data for CPI months from February 2008
+  only (reference CPI dates from May 2008).
+- Out of scope: pricing, curve building, market quotes.
+
+[0.1.0]: https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/releases/tag/v0.1.0

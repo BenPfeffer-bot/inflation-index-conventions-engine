@@ -1,4 +1,4 @@
 issuer,file,url,retrieved_on,sha256,licence
-TESORO,Serie_historica_B2005_coef_index.xlsx,https://www.tesoro.es/documents/d/tesoro/serie_historica_b2005_coef_index-xlsx,2026-12-01,5d95298a47da843ed0b66fbe88d63613b4ed25bc2aa76b161516a0b4b39ff1e7,UNVERIFIED
-TESORO,Serie_historica_B2015_coef_index.xlsx,https://www.tesoro.es/documents/d/tesoro/serie_historica_b2015_coef_index-xlsx,2026-12-01,9852c4795879ef8bd04903f2c1307e7f99c4dfd9ff790e054044f0c6986c269c,UNVERIFIED
-TESORO,coef_index.xlsx,https://www.tesoro.es/documents/d/tesoro/coef_index-xlsx,2026-12-01,b1ce014eeddfab2cdd4b71b0069280a969db37a5da204732416eb94744a541b4,UNVERIFIED
+TESORO,Serie_historica_B2005_coef_index.xlsx,https://www.tesoro.es/documents/d/tesoro/serie_historica_b2005_coef_index-xlsx,2026-12-01,5d95298a47da843ed0b66fbe88d63613b4ed25bc2aa76b161516a0b4b39ff1e7,Tesoro-AvisoLegal
+TESORO,Serie_historica_B2015_coef_index.xlsx,https://www.tesoro.es/documents/d/tesoro/serie_historica_b2015_coef_index-xlsx,2026-12-01,9852c4795879ef8bd04903f2c1307e7f99c4dfd9ff790e054044f0c6986c269c,Tesoro-AvisoLegal
+TESORO,coef_index.xlsx,https://www.tesoro.es/documents/d/tesoro/coef_index-xlsx,2026-12-01,b1ce014eeddfab2cdd4b71b0069280a969db37a5da204732416eb94744a541b4,Tesoro-AvisoLegal

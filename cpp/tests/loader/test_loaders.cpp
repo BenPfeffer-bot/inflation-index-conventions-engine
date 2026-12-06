@@ -126,6 +126,36 @@ TEST(LoaderDataDir, SourceKeyDefinedTwiceIsDataFormat) {
     std::filesystem::remove_all(dir);
 }
 
+TEST(LoaderDataDir, DirectoryWithoutDataStructureIsIoError) {
+    auto data = load_data_dir("/usr");
+    ASSERT_FALSE(data.has_value());
+    EXPECT_EQ(data.error().code, ErrorCode::IoError) << data.error().what();
+}
+
+// Every base a data file names must be a base of its index.
+TEST(LoaderDataDir, UnknownBaseIsDataFormat) {
+    const struct {
+        const char* file;
+        const char* from;
+        const char* to;
+    } cases[] = {
+        {"fixings/TESTIDX.csv", "TESTIDX,2026-02,B2,", "TESTIDX,2026-02,B9,"},
+        {"instruments/TEST00000001.toml", "{ base = \"B2\"", "{ base = \"B9\""},
+        {"conventions/TEST_EI.toml", "to_base = \"B2\"", "to_base = \"B9\""},
+    };
+    for (const auto& c : cases) {
+        const auto dir = copy_mini("unknown-base");
+        auto text = read_file(dir / c.file);
+        ASSERT_TRUE(text.has_value());
+        write_file(dir / c.file, replace(*text, c.from, c.to));
+        auto data = load_data_dir(dir.string());
+        ASSERT_FALSE(data.has_value()) << c.file;
+        EXPECT_EQ(data.error().code, ErrorCode::DataFormat) << data.error().what();
+        EXPECT_EQ(data.error().get("base"), "B9") << data.error().what();
+        std::filesystem::remove_all(dir);
+    }
+}
+
 // ---- conventions --------------------------------------------------------------
 
 TEST(LoaderConvention, ParsesAllFields) {
@@ -222,6 +252,20 @@ TEST(LoaderConvention, RebasingNoneWithSwitchesIsDataFormat) {
     spec.rebasing = "none";
     spec.switches = R"([{ from_base = "B1", to_base = "B2", effective_from = "2026-03-02" }])";
     expect_data_error(parse_convention_toml(spec.to_toml(), "inline"), "rebasing_rule.switches", "not allowed");
+}
+
+TEST(LoaderConvention, TwoSwitchesOnOneDateIsDataFormat) {
+    ConvSpec spec;
+    spec.rebasing = "published_base_index";
+    spec.switches = R"([{ from_base = "B1", to_base = "B2", effective_from = "2026-03-02" },
+                        { from_base = "B2", to_base = "B3", effective_from = "2026-03-02" }])";
+    expect_data_error(parse_convention_toml(spec.to_toml(), "inline"), "rebasing_rule.switches[1].effective_from");
+}
+
+TEST(LoaderConvention, EmptyRoundingChainIsDataFormat) {
+    ConvSpec spec;
+    spec.ref_rounding = "[]";
+    expect_data_error(parse_convention_toml(spec.to_toml(), "inline"), "ref_index_rounding.value", "empty");
 }
 
 TEST(LoaderConvention, RebasingNoneWithoutSwitchesLoads) {
@@ -438,9 +482,35 @@ TEST(LoaderIndex, UnknownKeyIsDataFormat) {
     expect_data_error(parse_index_toml("id = \"X\"\ncurrent_base = \"B\"\nfrequency = \"M\"\n", "inline"), "frequency");
 }
 
+TEST(LoaderIndex, CurrentBaseMustBeABaseOfTheIndex) {
+    const char* text = R"(id = "X"
+current_base = "B3"
+[[bases]]
+id = "B1"
+[[bases]]
+id = "B2"
+[[rebasings]]
+from_base = "B1"
+to_base = "B2"
+link_month = "2025-12"
+old_value = "128.89"
+new_value = "100.61"
+source = "s"
+)";
+    expect_data_error(parse_index_toml(text, "inline"), "current_base", "B3");
+}
+
+TEST(LoaderIndex, IndexWithoutBasesIsDataFormat) {
+    expect_data_error(parse_index_toml("id = \"X\"\ncurrent_base = \"B\"\n", "inline"), "bases");
+}
+
 TEST(LoaderIndex, RebasingValuesMustBeStrings) {
     const char* text = R"(id = "X"
 current_base = "B2"
+[[bases]]
+id = "B1"
+[[bases]]
+id = "B2"
 [[rebasings]]
 from_base = "B1"
 to_base = "B2"
@@ -450,6 +520,48 @@ new_value = "100.61"
 source = "s"
 )";
     expect_data_error(parse_index_toml(text, "inline"), "rebasings[0].old_value");
+}
+
+TEST(LoaderIndex, RebasingBaseMustBeABaseOfTheIndex) {
+    const char* text = R"(id = "X"
+current_base = "B2"
+[[bases]]
+id = "B2"
+[[rebasings]]
+from_base = "B1"
+to_base = "B2"
+link_month = "2025-12"
+old_value = "128.89"
+new_value = "100.61"
+source = "s"
+)";
+    expect_data_error(parse_index_toml(text, "inline"), "rebasings[0]", "B1");
+}
+
+TEST(LoaderIndex, TwoRebasingsFromOneBaseIsDataFormat) {
+    const char* text = R"(id = "X"
+[[bases]]
+id = "B1"
+[[bases]]
+id = "B2"
+[[bases]]
+id = "B3"
+[[rebasings]]
+from_base = "B1"
+to_base = "B2"
+link_month = "2015-12"
+old_value = "120.00"
+new_value = "100.00"
+source = "s"
+[[rebasings]]
+from_base = "B1"
+to_base = "B3"
+link_month = "2025-12"
+old_value = "130.00"
+new_value = "100.00"
+source = "s"
+)";
+    expect_data_error(parse_index_toml(text, "inline"), "rebasings[1].from_base");
 }
 
 // ---- fixings CSV --------------------------------------------------------------------
@@ -568,6 +680,17 @@ TEST(LoaderCalendar, CoverageIsEnforced) {
     auto out = cal->is_business_day(iice::testing::D("2027-01-04"));
     ASSERT_FALSE(out.has_value());
     EXPECT_EQ(out.error().code, ErrorCode::CalendarCoverageError);
+}
+
+TEST(LoaderCalendar, WeekendHeader) {
+    const std::string body = "date,name,source_key\n";
+    auto ok = parse_business_calendar_csv("# coverage: 2026-01-01..2026-12-31\n# weekend: 5, 6\n" + body, CalendarId("X"), "x.csv");
+    ASSERT_TRUE(ok.has_value()) << ok.error().what();
+    EXPECT_EQ(ok->weekend(), (std::vector<unsigned>{5, 6}));
+    for (const char* bad : {" ", "6,", "1 2", "8", "0", "x", "67", "6,,7"}) {
+        const std::string text = "# coverage: 2026-01-01..2026-12-31\n# weekend: " + std::string(bad) + "\n" + body;
+        expect_data_error(parse_business_calendar_csv(text, CalendarId("X"), "x.csv"), "weekend");
+    }
 }
 
 TEST(LoaderCalendar, MissingCoverageHeader) {

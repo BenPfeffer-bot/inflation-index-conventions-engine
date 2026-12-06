@@ -230,7 +230,7 @@ TEST(ShippedBusiness, DataDirectoryLoadsAllCalendars) {
     // state of the other data files.
     const auto dir = std::filesystem::temp_directory_path() / "iice_calendar_test_data";
     std::filesystem::remove_all(dir);
-    std::filesystem::create_directories(dir);
+    for (const char* sub : {"indices", "conventions", "instruments"}) std::filesystem::create_directories(dir / sub);
     std::filesystem::copy(kData / "calendars", dir / "calendars", std::filesystem::copy_options::recursive);
     auto data = io::load_data_dir(dir);
     ASSERT_TRUE(data.has_value()) << data.error().what();

@@ -1,0 +1,81 @@
+# Bibliography of the reuse conditions of the publishers whose data is in data/ (fixings and golden).
+# Pages read on 2026-12-02 with a plain HTTP client (no browser, generic User-Agent). Quotes are
+# word for word, copied from the page text. Verdicts and attribution wording: docs/DATA_LICENCES.md.
+# Not read yet (manual download needed): BLS, DMO, AFT; MEF page "Note legali" has no reuse text.
+
+[licence-eurostat]
+document = "Eurostat, Copyright notice and free re-use of data"
+url = "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+section = "« Reuse of statistical data, metadata, publications, and other dissemination tools published on this website for commercial or non-commercial purposes is authorised provided the source is acknowledged. »"
+retrieved_on = "2026-12-02"
+note = "Attribution: « Source: [digital object identifier (DOI) number of the Eurostat dataset], [access date] »; modifications must be stated. Exceptions include data of non-Eurostat origin (not for commercial reuse). The page says the Commission reuse policy is implemented by the Decision of 12 December 2011; EUR-Lex text not read."
+
+[licence-insee]
+document = "Insee, Legal notice (Intellectual property and links)"
+url = "https://www.insee.fr/en/information/2409130"
+section = "« This license allows free reuse, including for commercial purposes, provided that the source is mentioned in the form \"Source: Insee,\" the date of the last update of the data is mentioned when known »"
+retrieved_on = "2026-12-02"
+note = "Same page: public information on the site is made available under the Open License version 2.0 (Etalab) « Unless otherwise stated »; the meaning of the information must not be altered or misinterpreted. The Etalab licence text itself was not read (etalab.gouv.fr redirects to data.gouv.fr)."
+
+[licence-ons]
+document = "Office for National Statistics, Terms and conditions (Copyright exemptions)"
+url = "https://www.ons.gov.uk/help/termsandconditions"
+section = "« Most content on this website is available under the Open Government Licence (OGL). »; footer: « All content is available under the Open Government Licence v3.0 , except where otherwise stated »"
+retrieved_on = "2026-12-02"
+note = "Redirects to https://www.ons.gov.uk/help/terms-conditions. Exceptions listed: some photographs, illustrations and videos (third-party copyright)."
+
+[licence-ogl]
+document = "The National Archives, Open Government Licence v3.0"
+url = "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+section = "« You are free to: copy , publish, distribute and transmit the Information ; adapt the Information ; exploit the Information commercially and non-commercially »; attribution: « Contains public sector information licensed under the Open Government Licence v3.0. »"
+retrieved_on = "2026-12-02"
+note = "Applies to ONS data via licence-ons. DMO not covered: its own page has not been read."
+
+[licence-fiscaldata]
+document = "U.S. Department of the Treasury, Fiscal Data, API Documentation, section License and Authorization"
+url = "https://fiscaldata.treasury.gov/api-documentation/"
+section = "« The data is offered free, without restriction, and available to copy, adapt, redistribute, or otherwise use for non-commercial or commercial purposes. »"
+retrieved_on = "2026-12-02"
+note = "Same sentence on https://fiscaldata.treasury.gov/about-us/ (« The data on this site is available to copy, adapt, redistribute, or otherwise use for non-commercial and commercial purposes. »). No attribution requirement stated; the words « public domain » do not appear. The dataset page tips-cpi-data names no licence. TreasuryDirect PDF td-cpi-2601 has no page read."
+
+[licence-finanzagentur]
+document = "Bundesrepublik Deutschland - Finanzagentur GmbH, Impressum, section « Hinweis zum Urheber-/Nutzungsrecht »"
+url = "https://www.deutsche-finanzagentur.de/de/impressum"
+section = "« Sie können unsere Informationen speichern, weitergeben und vervielfältigen »; « Die Informationen dürfen nicht verändert oder verfälscht werden. »; « Bei Weitergabe und Vervielfältigung von urheberrechtlich geschützen Inhalten bitten wir um Quellenangabe »"
+retrieved_on = "2026-12-02"
+note = "Redirects to https://www.deutsche-finanzagentur.de/impressum. Also « Alle Rechte vorbehalten. » The page speaks of « Informationen » of the site; it does not name the downloadable XLSX files. Bildnachweis: some images are third-party."
+
+[licence-tesoro]
+document = "Tesoro Público (D.G. del Tesoro y Política Financiera), Legal Notice, section website copyright"
+url = "https://www.tesoro.es/en/aviso-legal"
+section = "« shall be carried out faithfully, without any manipulation or alteration of the content, and the D.G.del Tesoro y Política Financiera shall always be cited as the source. »"
+retrieved_on = "2026-12-02"
+note = "Context: « Any other use of the information, other than merely for personal consultation, is authorised only if the following terms and conditions are observed and complied with: » (distribution or reproduction faithful and cited; sold material must tell buyers the information is free on the site; calculations allowed if cited). Also « does not grant any general licence »."
+
+[licence-statjp]
+document = "Statistics Bureau of Japan, Information for use of this Website (Terms of Use, Copyright Policy)"
+url = "https://www.stat.go.jp/english/info/riyou.html"
+section = "« Commercial use of Content is also permitted. »; « The user must cite the source when using the Content. »; « Source: Statistics Bureau, Ministry of Internal Affairs and Communications website (URL of the relevant page) »"
+retrieved_on = "2026-12-02"
+note = "Same page: content may be used under the Public Data License (Version 1.0) (PDL1.0); edited content needs a statement that it was edited. « numerical data and data in Simple tables, graphs, and so forth are not subject to copyright »."
+
+[licence-mof]
+document = "Ministry of Finance Japan, Notice on Copyright and Other Related Matters Regarding this Website"
+url = "https://www.mof.go.jp/english/about_mof/notice/index.html"
+section = "« Public Data License (Version 1.0; PDL 1.0) [Digital Agency website] applies unless any rights are indicated. »"
+retrieved_on = "2026-12-02"
+note = "Maps of the Geospatial Information Authority of Japan need separate approval (not in our data). MOF-specific source citation examples are in a section the page links but that was not read separately."
+
+[licence-pdl]
+document = "Digital Agency of Japan, Public Data License (Version 1.0)"
+url = "https://www.digital.go.jp/en/resources/open_data/public_data_license_v1.0"
+section = "« permits the user to use “This Content” to which “This Terms of Use” apply in accordance with CC BY. »"
+retrieved_on = "2026-12-02"
+note = "Text also says the terms are « compatible with the Creative Commons Attribution License 4.0 ». Applies to MOF and the Statistics Bureau via licence-mof and licence-statjp."
+
+[licence-mef]
+document = "Ministero dell'Economia e delle Finanze, Dipartimento del Tesoro, Note legali"
+url = "https://www.dt.mef.gov.it/it/note_legali.html"
+section = "page loads (HTTP 200) with the heading « Note legali » but no text on reuse, copying or attribution could be extracted"
+retrieved_on = "2026-12-02"
+note = "No reuse condition found: verdict UNVERIFIED. A reader should open the page in a browser to see whether text is rendered by script."

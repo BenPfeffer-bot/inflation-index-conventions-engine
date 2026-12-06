@@ -6,6 +6,7 @@ import argparse
 import datetime as dt
 import sys
 import time
+from typing import Callable
 
 try:
     import tomllib
@@ -18,21 +19,36 @@ from . import business as biz
 from . import publication as pub
 from .common import write_business, write_publication
 
-# Saved file -> (URL, source key, note). Eurostat's calendar page draws its events from a JSON feed
-# that the page itself requests; the feed is read with a plain GET.
+def _ok(check: Callable[[str], object]) -> Callable[[Path], list]:
+    """Validator for `download`: the records the build reads from the page. Calendar pages roll
+    forward, so only a page with none of the expected content is refused, never a shorter one."""
+    def records(path: Path) -> list:
+        text = path.read_text(encoding="utf-8")
+        out = check(text)
+        if out is None:
+            return [text]
+        return [out[0], *out[1]] if isinstance(out, tuple) else list(out)
+    return records
+
+
+# Saved file -> (URL, validator). Eurostat's calendar page draws its events from a JSON feed that
+# the page itself requests; the feed is read with a plain GET.
 RAW_FILES = {
-    "ecb_t2.html": "https://www.ecb.europa.eu/paym/target/t2/html/index.en.html",
-    "fed_k8.html": "https://www.federalreserve.gov/aboutthefed/k8.htm",
-    "sifma_holidays.html": "https://www.sifma.org/resources/general/holiday-schedule/",
-    "govuk_bank_holidays.json": "https://www.gov.uk/bank-holidays.json",
-    "ons_release_calendar.ics": "https://www.ons.gov.uk/calendar/releasecalendar",
+    "ecb_t2.html": ("https://www.ecb.europa.eu/paym/target/t2/html/index.en.html", _ok(biz.check_ecb_rule)),
+    "fed_k8.html": ("https://www.federalreserve.gov/aboutthefed/k8.htm", _ok(biz.parse_fed_k8)),
+    "sifma_holidays.html": ("https://www.sifma.org/resources/general/holiday-schedule/", _ok(biz.parse_sifma_us)),
+    "govuk_bank_holidays.json": ("https://www.gov.uk/bank-holidays.json", _ok(biz.parse_govuk_bank_holidays)),
+    "ons_release_calendar.ics": ("https://www.ons.gov.uk/calendar/releasecalendar",
+                                 _ok(lambda t: pub.parse_ons_ics(t, "UKRPI"))),
     "eurostat_events.json": (
         "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z"
         "&end=2027-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator="
-        "&authorInclude=&authorExclude="
+        "&authorInclude=&authorExclude=",
+        _ok(lambda t: pub.parse_eurostat_events(t) + pub.parse_eurostat_events(t, flash=True)),
     ),
-    "insee_ir_ipc.html": "https://www.insee.fr/fr/statistiques/9131332",
-    "statjp_cpi_schedule.html": "https://www.stat.go.jp/english/data/cpi/1582.html",
+    "insee_conjoncture_rss.xml": (pub.INSEE_FEED, _ok(pub.insee_ipc_bulletins)),
+    "insee_ir_ipc.html": (None, _ok(pub.parse_insee_ipc)),  # URL read from the feed, see fetch_insee_bulletin
+    "statjp_cpi_schedule.html": ("https://www.stat.go.jp/english/data/cpi/1582.html", _ok(pub.parse_statjp_schedule)),
 }
 
 TARGET2_COVERAGE = (2023, 2040)
@@ -41,14 +57,32 @@ PUBLICATION_INDICES_BLOCKED = {
 }
 
 
+def fetch_insee_bulletin(feed: Path, dest: Path) -> str:
+    """Save the latest definitive IPC Informations Rapides listed in the saved feed; return its URL.
+    INSEE publishes a provisional then a definitive bulletin each month, so the latest definitive one
+    is one of the two newest IPC bulletins; a provisional page fails the parser and is not saved."""
+    check = RAW_FILES[dest.name][1]
+    refused = []
+    for url in pub.insee_ipc_bulletins(feed.read_text(encoding="utf-8"))[:2]:
+        try:
+            download(url, dest, check, shrink_ok=True)
+            return url
+        except ValueError as e:
+            refused.append(str(e))
+    raise ValueError(f"INSEE: no definitive IPC bulletin among the two newest of {feed}: {refused}")
+
+
 def fetch(data: Path) -> int:
     raw = data / "raw" / "calendars"
     sums = []
-    for name, url in RAW_FILES.items():
+    for name, (url, check) in RAW_FILES.items():
         dest = raw / name
-        download(url, dest)
+        if url is None:
+            url = fetch_insee_bulletin(raw / "insee_conjoncture_rss.xml", dest)
+        else:
+            download(url, dest, check, shrink_ok=True)
         sums.append(f"{sha256_file(dest)}  {name}")
-        print(f"fetched {name} ({dest.stat().st_size} bytes)")
+        print(f"fetched {name} ({dest.stat().st_size} bytes) from {url}")
         time.sleep(1.0)
     (raw / "SHA256SUMS").write_text("\n".join(sorted(sums, key=lambda s: s.split("  ")[1])) + "\n", encoding="utf-8")
     return 0
