@@ -1,14 +1,15 @@
 """What a fetch changed in the fixings store, and what the weekly freshness workflow does about it.
 
-A row is identified by (index_id, ref_month, base, publisher, vintage, revision), as in
-`FixingStore::add`: a flash and a final of one month are both revision 0. The store is append-only
-(`iice.ingest.common.merge_fixings`), so a publisher's revision of a stored month is a new row with
-the next revision number.
+Rows are grouped by publication chain as `iice.ingest.common.merge_fixings` numbers them (`_chain`:
+index_id, ref_month, base, publisher, vintage, with `revised` in the chain of `final`), and a row is
+identified by its chain and revision: a flash and a final of one month are two chains, both at
+revision 0. The store is append-only, so a publisher's revision of a stored chain is a new row with
+the chain's next revision number.
 
-- new: a row of a (index_id, ref_month, base, publisher) series the old store did not have;
-- revised: a row of a series the old store had, either at a revision the old store did not have, or
-  at the same revision with another value (compared as decimals: "100.2" is "100.20") or another
-  field;
+- new: a row of a chain the old store did not have;
+- revised: a row of a chain the old store had, either at a revision the old store did not have
+  (shown against the chain's previous revision), or at the same revision with another value
+  (compared as decimals: "100.2" is "100.20") or another field;
 - removed: a row of the old store missing from the new one.
 
 `decide` turns the diff and the results of fetch, validate, status, the golden replay and the tests
@@ -37,7 +38,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Optional
 
-from iice.ingest.common import Fixing, read_fixings, redact
+from iice.ingest.common import Fixing, _chain, read_fixings, redact
 
 SHOWN_ROWS = 50
 LOG_LINES = 40
@@ -52,18 +53,8 @@ class FixingsDiff:
     removed: list[Fixing] = field(default_factory=list)
 
 
-VINTAGE_ORDER = ["flash", "provisional", "final", "revised", "substitute"]  # FixingStore's stage()
-
-
 def _rows(fixings_dir: Path) -> dict[tuple, Fixing]:
-    return {(f.index_id, f.ref_month, f.base, f.publisher, f.vintage, f.revision): f
-            for p in sorted(Path(fixings_dir).glob("*.csv")) for f in read_fixings(p)}
-
-
-def _previous(old: dict[tuple, Fixing], series: tuple, revision: int) -> Optional[Fixing]:
-    """The stored row a new revision revises: the latest vintage of the series at revision - 1."""
-    rows = [f for k, f in old.items() if k[:4] == series and f.revision == revision - 1]
-    return max(rows, key=lambda f: VINTAGE_ORDER.index(f.vintage), default=None)
+    return {(*_chain(f), f.revision): f for p in sorted(Path(fixings_dir).glob("*.csv")) for f in read_fixings(p)}
 
 
 def _same(a: Fixing, b: Fixing) -> bool:
@@ -72,14 +63,14 @@ def _same(a: Fixing, b: Fixing) -> bool:
 
 def diff_fixings(old_dir: Path, new_dir: Path) -> FixingsDiff:
     old, new = _rows(old_dir), _rows(new_dir)
-    series = {k[:4] for k in old}
+    chains = {k[:-1] for k in old}
     d = FixingsDiff(removed=[f for k, f in old.items() if k not in new])
     for k, f in new.items():
         if k in old:
             if not _same(old[k], f):
                 d.revised.append((old[k], f))
-        elif k[:4] in series:
-            d.revised.append((_previous(old, k[:4], f.revision), f))
+        elif k[:-1] in chains:
+            d.revised.append((old.get((*k[:-1], f.revision - 1)), f))
         else:
             d.new.append(f)
     return d
