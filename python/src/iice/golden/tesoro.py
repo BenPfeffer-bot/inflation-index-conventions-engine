@@ -27,8 +27,8 @@ base-2015 file up to 2016-03-01 (the same coefficients, computed on 2005=100: th
 values for ES00000126A4 and ES00000127C8 on 2014-05-01..2016-02-29), are left out: the index has no
 2005=100 series (data/fixings/HICPXT_EA.csv). Bonds without ISIN are left out and counted.
 
-`fetch` downloads the three XLSX files (plain GET, 1 s apart) and stamps the day in
-retrieved_on.txt, which `golden` writes into the manifest. The ECB lists that `instruments` checks the
+`fetch` downloads the three XLSX files (plain GET, 1 s apart) and records the day of each
+(iice.golden.retrieval), which `golden` writes into the manifest. The ECB lists that `instruments` checks the
 ISINs against are not fetched.
 
 Usage:
@@ -50,11 +50,11 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
+from iice.golden import retrieval
 from iice.ingest.common import download, repo_root, sha256_file, today
 
 ISSUER = "TESORO"
 PAGE_URL = "https://www.tesoro.es/deuda-publica/valores-del-tesoro/emisiones-indexadas"
-RETRIEVED_ON = "2026-12-01"  # files saved before `fetch` existed carry no retrieved_on.txt
 LICENCE = "Tesoro-AvisoLegal"  # docs/DATA_LICENCES.md
 GOLDEN_HEADER = ["issuer", "instrument_id", "date", "quantity", "expected", "base", "source_key"]
 MANIFEST_HEADER = ["issuer", "file", "url", "retrieved_on", "sha256", "licence"]
@@ -352,13 +352,8 @@ def fetch(raw_dir: Path) -> list[CoefFile]:
         if i:
             time.sleep(1.0)
         download(spec.url, raw_dir / spec.name, lambda p, spec=spec: _records(parse_coef(p, spec)))
-    (raw_dir / "retrieved_on.txt").write_text(today() + "\n", encoding="utf-8")
+        retrieval.record(raw_dir, spec.name, sha256_file(raw_dir / spec.name), today())
     return load_files(raw_dir)
-
-
-def _retrieved_on(raw_dir: Path) -> str:
-    stamp = raw_dir / "retrieved_on.txt"
-    return stamp.read_text(encoding="utf-8").strip() if stamp.exists() else RETRIEVED_ON
 
 
 def load_files(raw_dir: Path) -> list[CoefFile]:
@@ -385,8 +380,10 @@ def run_golden(out_dir: Path, raw_dir: Path) -> int:
     files = load_files(raw_dir)
     rows, left = golden_rows(files)
     total = sum(cf.ci_cells for cf in files)
+    date = retrieval.dates(raw_dir, out_dir / "manifest.csv")
+    shas = [sha256_file(raw_dir / s.name) for s in FILES]
+    manifest = [[ISSUER, s.name, s.url, date(s.name, h), h, LICENCE] for s, h in zip(FILES, shas)]
     _write_csv(out_dir / f"{ISSUER.lower()}_spgbei.csv", GOLDEN_HEADER, rows)
-    manifest = [[ISSUER, s.name, s.url, _retrieved_on(raw_dir), sha256_file(raw_dir / s.name), LICENCE] for s in FILES]
     manifest.sort(key=lambda r: r[1])
     _write_csv(out_dir / "manifest.csv", MANIFEST_HEADER, manifest)
     ok = len(rows) + sum(left.values()) == total

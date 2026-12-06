@@ -51,6 +51,7 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
+from iice.golden import retrieval
 from iice.ingest.common import download, repo_root, sha256_file, today
 
 ISSUER = "MOF"
@@ -59,7 +60,6 @@ PAGE_URL = BASE_URL + "coefficient.htm"
 INDEX_URL = BASE_URL + "index.htm"
 NOTICE_URL = "https://www.mof.go.jp/jgbs/reference/laws/KO-20040218-0077-14.pdf"
 NOTICE_FILE = "KO-20040218-0077-14.pdf"
-RETRIEVED_ON = "2026-12-01"  # files saved before `fetch` stamped retrieved_on.txt
 LICENCE = "PDL-1.0"  # docs/DATA_LICENCES.md
 SOURCE_KEY = "mof-coef"
 SWITCH_2025 = dt.date(2026, 9, 11)  # first day in base 2025 (mof-notice-77 art. 2)
@@ -204,9 +204,9 @@ def fetch(out: Path) -> list[str]:
     for n in names:
         time.sleep(1.2)
         download(BASE_URL + n, out / n, _period_records)
+        retrieval.record(out, n, sha256_file(out / n), today())
     time.sleep(1.2)
     download(NOTICE_URL, out / NOTICE_FILE, lambda p: [p.read_bytes()] if p.read_bytes().startswith(b"%PDF") else [])
-    (out / "retrieved_on.txt").write_text(today() + "\n", encoding="utf-8")
     return [f"files: {len(names)}  ({names[0]} .. {names[-1]})"] + report_lines(load_periods(out))
 
 
@@ -411,10 +411,11 @@ def run_golden(out_dir: Path, raw_dir: Path, ids: Path | None = None) -> int:
     if isins is None:
         return 2
     rows, skipped = golden_rows(periods, isins)
+    # A period the page no longer links stays in raw_dir: it keeps the day it was last retrieved.
+    date = retrieval.dates(raw_dir, out_dir / "manifest.csv")
+    shas = [sha256_file(raw_dir / p.name) for p in periods]
+    manifest = [[ISSUER, p.name, BASE_URL + p.name, date(p.name, h), h, LICENCE] for p, h in zip(periods, shas)]
     _write_csv(out_dir / "ekeisuu_2023_2027.csv", GOLDEN_HEADER, rows)
-    stamp = raw_dir / "retrieved_on.txt"
-    retrieved_on = stamp.read_text(encoding="utf-8").strip() if stamp.exists() else RETRIEVED_ON
-    manifest = [[ISSUER, p.name, BASE_URL + p.name, retrieved_on, sha256_file(raw_dir / p.name), LICENCE] for p in periods]
     _write_csv(out_dir / "manifest.csv", MANIFEST_HEADER, manifest)
     print(f"golden rows written: {len(rows)}; left out: {skipped}")
     return 0
