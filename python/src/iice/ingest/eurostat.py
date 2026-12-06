@@ -130,7 +130,8 @@ def attested_first_publications(golden_dir: Path, retrieved_on: str, rebasings: 
     """Fixings implied by issuer reference indices on the 1st of each month (ADR-0010).
 
     Each archive of `finanzagentur.ARCHIVES` must attest its own base on the 1st of every month from
-    its first to its last, and the link month of every rebasing (`rebasings`, from the index
+    its first to its last, including every fixing month one of its daily reference indices is
+    interpolated from (so an archive that lost the 1st at either end is refused), and the link month of every rebasing (`rebasings`, from the index
     definition) that starts or ends at its base. Otherwise a month the archive should cover would be
     stored with the current API value as its first publication, which no later run can repair."""
     out: dict[tuple[str, str], Fixing] = {}
@@ -138,16 +139,20 @@ def attested_first_publications(golden_dir: Path, retrieved_on: str, rebasings: 
     for csv_name, _, archive_base in ARCHIVES.values():
         path = Path(golden_dir) / csv_name
         months: list[str] = []
+        needed: set[int] = set()  # fixing months the archive's reference indices are computed from
         with open(path, newline="", encoding="utf-8") as fh:
             for row in csv.DictReader(fh):
                 if row["quantity"] != "ref_index":
                     continue
                 d = dt.date.fromisoformat(row["date"])
-                if d.day != 1:
-                    continue
                 exp, base = row["expected"], row["base"]
                 if base != archive_base:
                     errors.append(f"{csv_name} {row['date']}: base {base!r}, the archive is {archive_base!r}")
+                    continue
+                # HVPI(M-3) + (d-1)/D_M (HVPI(M-2) - HVPI(M-3)), data/conventions/DBR_EI.toml interpolation
+                m = _month_index(row["date"][:7]) - LAG_MONTHS
+                needed.update((m, m + 1) if d.day != 1 else (m,))
+                if d.day != 1:
                     continue
                 whole, _, frac = exp.partition(".")
                 extra = frac[EUROSTAT_DECIMALS:]
@@ -166,7 +171,8 @@ def attested_first_publications(golden_dir: Path, retrieved_on: str, rebasings: 
             errors.append(f"{csv_name}: no reference index on the 1st of a month in base {archive_base}")
             continue
         have = {_month_index(m) for m in months}
-        gaps = [_month_str(i) for i in range(min(have), max(have) + 1) if i not in have]
+        span = have | needed
+        gaps = [_month_str(i) for i in range(min(span), max(span) + 1) if i not in have]
         if gaps:
             errors.append(f"{csv_name}: no reference index on the 1st of the month for {', '.join(_ranges(gaps))}"
                           f" ({archive_base}, fixing months)")
