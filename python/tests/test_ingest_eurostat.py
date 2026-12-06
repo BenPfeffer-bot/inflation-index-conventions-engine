@@ -63,8 +63,11 @@ def test_refuses_to_fetch_or_write_without_every_archive(tmp_path, monkeypatch):
     # The archive ends on 2026-04-15, interpolated from 2026-01 and 2026-02: the 1sts that attest them are lost.
     ({"bj2025": LINK_2025 + LINK_2025.replace("2026-03-01", "2026-04-15")},
      r"archiv_referenzindex_bj2025\.csv: no reference index on the 1st of the month for 2026-01\.\.2026-02 \(2025=100"),
+    # The ref_index rows of 2016-03 are lost, its index ratios remain: they need fixing month 2015-12 too.
+    ({"bj2015": LINK_2015.replace("2026-03-01,ref_index,128.89000", "2016-03-01,index_ratio,1.00000") + LINK_2015},
+     r"archiv_referenzindex_bj2015\.csv: no reference index on the 1st of the month for 2015-12\.\.2025-11 \(2015=100"),
 ], ids=["2015-header-only", "2025-header-only", "2025-wrong-base", "2015-misses-link-month", "2015-gap",
-        "2015-loses-its-first-1st", "2025-loses-its-last-1sts"])
+        "2015-loses-its-first-1st", "2025-loses-its-last-1sts", "2015-keeps-only-ratios-of-its-first-month"])
 def test_an_archive_that_does_not_cover_its_base_stops_the_ingest(tmp_path, monkeypatch, archives, message):
     """An archive that does not attest its own base (header only, other base, link month or a month of
     its range missing): the current API value of a revised month would be stored as its first
