@@ -14,6 +14,7 @@ from iice.ingest import eurostat
 from iice.ingest.common import FIXINGS_HEADER, Fixing, merge_fixings, read_fixings
 
 FIXTURES = Path(__file__).parent / "fixtures" / "eurostat"
+INDICES = Path(__file__).resolve().parents[2] / "data" / "indices"  # the checkout, also when iice is installed
 
 
 def _text(key):
@@ -43,7 +44,7 @@ def test_refuses_to_fetch_or_write_without_every_archive(tmp_path, monkeypatch):
     (g / "archiv_referenzindex_bj2025.csv").unlink()
     monkeypatch.setattr(eurostat, "download", lambda *a, **k: pytest.fail("fetched without the archives"))
     with pytest.raises(FileNotFoundError, match=r"archiv_referenzindex_bj2025\.csv.*run finanzagentur first"):
-        eurostat.update_fixings(tmp_path / "fixings", tmp_path / "raw", golden_dir=g)
+        eurostat.update_fixings(tmp_path / "fixings", tmp_path / "raw", golden_dir=g, indices_dir=INDICES)
     assert not (tmp_path / "fixings").exists() and not (tmp_path / "raw").exists()
 
 
@@ -63,12 +64,12 @@ def test_an_archive_that_does_not_cover_its_base_stops_the_ingest(tmp_path, monk
     publication, and merge_fixings would then refuse the true one at revision 0. Nothing is fetched
     and the fixings stay as they were."""
     fixings = tmp_path / "fixings"
-    eurostat.update_fixings(fixings, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=_archives(tmp_path))
+    eurostat.update_fixings(fixings, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=_archives(tmp_path), indices_dir=INDICES)
     before = (fixings / "HICPXT_EA.csv").read_bytes()
     g = _archives(tmp_path, **archives)
     monkeypatch.setattr(eurostat, "download", lambda *a, **k: pytest.fail("fetched without a covering archive"))
     with pytest.raises(ValueError, match=message):
-        eurostat.update_fixings(fixings, tmp_path / "raw", golden_dir=g)
+        eurostat.update_fixings(fixings, tmp_path / "raw", golden_dir=g, indices_dir=INDICES)
     assert (fixings / "HICPXT_EA.csv").read_bytes() == before
     assert not (tmp_path / "raw").exists()
 
@@ -96,22 +97,22 @@ def test_parse_rejects_wrong_series_and_bad_values():
 
 
 def test_update_offline_writes_contract_and_is_idempotent(tmp_path):
-    s1 = eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=_archives(tmp_path))
+    s1 = eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=_archives(tmp_path), indices_dir=INDICES)
     assert s1["new"] == 9 and s1["rows"] == 10  # 2025-12 (2015=100): first publication 128.89, then 128.91
     text = (tmp_path / "HICPXT_EA.csv").read_text(encoding="utf-8")
     assert text.splitlines()[0] == ",".join(FIXINGS_HEADER)
-    s2 = eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-12-01", golden_dir=_archives(tmp_path))
+    s2 = eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-12-01", golden_dir=_archives(tmp_path), indices_dir=INDICES)
     assert s2["new"] == 0 and s2["revised"] == 0
     assert (tmp_path / "HICPXT_EA.csv").read_text(encoding="utf-8") == text
 
 
 def test_changed_value_appends_revision_and_never_overwrites(tmp_path):
-    eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=_archives(tmp_path))
+    eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=_archives(tmp_path), indices_dir=INDICES)
     raw = tmp_path / "raw"
     raw.mkdir()
     for key in eurostat.SERIES:
         (raw / eurostat.raw_filename(key)).write_text(_text(key).replace("128.68", "128.69"), encoding="utf-8")
-    s = eurostat.update_fixings(tmp_path, raw, offline=True, retrieved_on="2026-12-15", golden_dir=_archives(tmp_path))
+    s = eurostat.update_fixings(tmp_path, raw, offline=True, retrieved_on="2026-12-15", golden_dir=_archives(tmp_path), indices_dir=INDICES)
     assert s["revised"] == 1
     rows = [f for f in read_fixings(tmp_path / "HICPXT_EA.csv") if f.ref_month == "2025-11" and f.base == "2015=100"]
     assert [(f.value, f.vintage, f.revision, f.retrieved_on) for f in rows] == [
