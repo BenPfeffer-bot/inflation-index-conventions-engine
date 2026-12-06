@@ -129,29 +129,30 @@ def _month_str(i: int) -> str:
 def attested_first_publications(golden_dir: Path, retrieved_on: str, rebasings: list[dict]) -> list[Fixing]:
     """Fixings implied by issuer reference indices on the 1st of each month (ADR-0010).
 
-    Each archive of `finanzagentur.ARCHIVES` must attest its own base on the 1st of every month from
-    its first to its last, including every fixing month one of its daily reference indices is
-    interpolated from (so an archive that lost the 1st at either end is refused), and the link month of every rebasing (`rebasings`, from the index
-    definition) that starts or ends at its base. Otherwise a month the archive should cover would be
+    Each archive of `finanzagentur.ARCHIVES` must attest its own base on the 1st of every fixing month
+    one of its rows (reference index or index ratio, any day) is interpolated from, with no gap, so an
+    archive that lost the 1st at either end is refused. It must also attest the link month of every
+    rebasing (`rebasings`, from the index definition) that starts or ends at its base. Otherwise a month the archive should cover would be
     stored with the current API value as its first publication, which no later run can repair."""
     out: dict[tuple[str, str], Fixing] = {}
     errors = []
     for csv_name, _, archive_base in ARCHIVES.values():
         path = Path(golden_dir) / csv_name
         months: list[str] = []
-        needed: set[int] = set()  # fixing months the archive's reference indices are computed from
+        needed: set[int] = set()  # fixing months the archive's rows are computed from
         with open(path, newline="", encoding="utf-8") as fh:
             for row in csv.DictReader(fh):
+                d = dt.date.fromisoformat(row["date"])
+                # Every row of the archive (reference index or index ratio) is computed from
+                # HVPI(M-3) + (d-1)/D_M (HVPI(M-2) - HVPI(M-3)), data/conventions/DBR_EI.toml interpolation
+                m = _month_index(row["date"][:7]) - LAG_MONTHS
+                needed.update((m, m + 1) if d.day != 1 else (m,))
                 if row["quantity"] != "ref_index":
                     continue
-                d = dt.date.fromisoformat(row["date"])
                 exp, base = row["expected"], row["base"]
                 if base != archive_base:
                     errors.append(f"{csv_name} {row['date']}: base {base!r}, the archive is {archive_base!r}")
                     continue
-                # HVPI(M-3) + (d-1)/D_M (HVPI(M-2) - HVPI(M-3)), data/conventions/DBR_EI.toml interpolation
-                m = _month_index(row["date"][:7]) - LAG_MONTHS
-                needed.update((m, m + 1) if d.day != 1 else (m,))
                 if d.day != 1:
                     continue
                 whole, _, frac = exp.partition(".")
