@@ -399,13 +399,15 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch", help="download the coefficient files into the raw directory")
     f.add_argument("--raw", default=str(root / "data" / "raw" / "tesoro"))
+    f.add_argument("--manifest", default=str(root / "data" / "golden" / "tesoro" / "manifest.csv"),
+                   help="golden manifest that dates the stored files")
     for name, default_out in (("instruments", "instruments"), ("golden", "golden/tesoro")):
         s = sub.add_parser(name)
         s.add_argument("--raw", default=str(root / "data" / "raw" / "tesoro"))
         s.add_argument("--out", default=str(root / "data" / default_out))
     a = p.parse_args(argv)
     if a.cmd == "fetch":
-        files = fetch(Path(a.raw))
+        files = fetch(Path(a.raw), Path(a.manifest))
         print("\n".join(f"{cf.spec.name}: {len(cf.bonds)} bonds, {len(cf.rows)} days, {cf.ci_cells} coefficients"
                         for cf in files))
         return 0
