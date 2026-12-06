@@ -30,11 +30,13 @@ import csv
 import datetime as dt
 import hashlib
 import json
+import os
 import shutil
 import sys
+from contextlib import contextmanager
 from itertools import chain
 from pathlib import Path
-from typing import Iterable, Optional, Sequence
+from typing import Iterable, Iterator, Optional, Sequence
 
 import iice
 from iice.ingest.common import redact
@@ -245,6 +247,39 @@ def _copy_definitions(target: Path) -> None:
                    " version; the engine still loads it, delete it unless it is yours")
 
 
+class FetchRunning(RuntimeError):
+    pass
+
+
+@contextmanager
+def fetch_lock(root: Path) -> Iterator[None]:
+    """Hold `<root>/.fetch.lock` for one fetch, or raise FetchRunning if another fetch holds it.
+
+    The sources write raw files, retrieval records and golden sets that two fetches would race on;
+    one writer per data directory removes the race. The OS releases the lock when the process ends,
+    so a fetch that was killed leaves no stale lock."""
+    root.mkdir(parents=True, exist_ok=True)
+    fh = open(root / ".fetch.lock", "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        raise FetchRunning(f"another iice fetch is writing into {root}; wait for it to finish") from None
+    try:
+        yield
+    finally:
+        if os.name == "nt":
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+        fh.close()
+
+
 def cmd_fetch(args: argparse.Namespace) -> int:
     from iice.ingest import registry
 
@@ -256,7 +291,17 @@ def cmd_fetch(args: argparse.Namespace) -> int:
     if {"site-packages", "dist-packages"} & set(root.resolve().parts):
         _error(f"error: refusing to write into an installed package ({root}); pass --data DIR or set IICE_DATA_DIR")
         return 2
-    root.mkdir(parents=True, exist_ok=True)
+    try:
+        with fetch_lock(root):
+            return _fetch(root, source)
+    except FetchRunning as e:
+        _error(f"error: {e}")
+        return 2
+
+
+def _fetch(root: Path, source: str) -> int:
+    from iice.ingest import registry
+
     try:
         # Every source's destinations, before any write; lazy: a link is refused before it is walked.
         _refuse_links(root, (p for top in WRITTEN for p in chain([root / top], (root / top).rglob("*"))), "fetch")
