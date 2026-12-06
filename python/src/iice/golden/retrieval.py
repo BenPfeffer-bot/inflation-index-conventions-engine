@@ -1,20 +1,22 @@
 """When each raw file of a fetched golden source was actually retrieved.
 
-A fetch records `<raw dir>/retrieved_on.csv` (file, retrieved_on, sha256) right after each download,
-under the name the golden manifest gives the file. The manifest takes each file's date from there, or
-else from the previous manifest row of the same file and content: a file read from the cache keeps its
-stored date. A file neither knows raises, so a manifest never claims a retrieval that did not happen.
+A fetch records each download right after it, under the name the golden manifest gives the file, as
+one file of `<raw dir>/retrieved_on/` (file, retrieved_on, sha256): two fetches writing at once never
+rewrite each other's dates. The manifest takes each file's date from there, or else from the previous
+manifest row of the same file and content: a file read from the cache keeps its stored date. A file
+neither knows raises, so a manifest never claims a retrieval that did not happen.
 """
 
 from __future__ import annotations
 
 import csv
-import io
+import hashlib
 import os
+import tempfile
 from pathlib import Path
 from typing import Callable
 
-RECORD = "retrieved_on.csv"
+RECORDS = "retrieved_on"
 HEADER = ["file", "retrieved_on", "sha256"]
 
 
@@ -26,30 +28,28 @@ def _read(path: Path) -> dict[tuple[str, str], str]:
 
 
 def record(raw_dir: Path, file: str, sha256: str, day: str) -> None:
-    """Note that `file` was downloaded on `day` with content `sha256` (kept: the latest per file)."""
-    path = raw_dir / RECORD
-    rows = {f: (d, s) for (f, s), d in _read(path).items()}
-    rows[file] = (day, sha256)
-    buf = io.StringIO()
-    w = csv.writer(buf, lineterminator="\n")
-    w.writerow(HEADER)
-    w.writerows([f, d, s] for f, (d, s) in sorted(rows.items()))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(buf.getvalue(), encoding="utf-8")
-    os.replace(tmp, path)
+    """Note that `file` was downloaded on `day` with content `sha256`."""
+    d = raw_dir / RECORDS
+    d.mkdir(parents=True, exist_ok=True)
+    name = hashlib.sha256(f"{file}\n{sha256}".encode()).hexdigest() + ".csv"
+    fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
+    with os.fdopen(fd, "w", newline="", encoding="utf-8") as fh:
+        csv.writer(fh, lineterminator="\n").writerows([HEADER, [file, day, sha256]])
+    os.replace(tmp, d / name)
 
 
 def dates(raw_dir: Path, manifest: Path) -> Callable[[str, str], str]:
     """`date(file, sha256)`: when that content of `file` was retrieved, from the record of `raw_dir`,
     else from the stored `manifest`."""
-    known = _read(manifest) | _read(raw_dir / RECORD)
+    known = _read(manifest)
+    for p in sorted((raw_dir / RECORDS).glob("*.csv")):
+        known |= _read(p)
 
     def date(file: str, sha256: str) -> str:
         d = known.get((file, sha256))
         if d is None:
             raise ValueError(f"{file}: no retrieval date for this content (sha256 {sha256[:12]}): not in"
-                             f" {raw_dir / RECORD}, nor in {manifest}; fetch it again")
+                             f" {raw_dir / RECORDS}/, nor in {manifest}; fetch it again")
         return d
 
     return date

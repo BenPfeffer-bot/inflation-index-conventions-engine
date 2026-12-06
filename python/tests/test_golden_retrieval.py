@@ -24,11 +24,12 @@ def test_dates_come_from_the_record_then_the_stored_manifest_else_raise(tmp_path
     manifest.write_text("issuer,file,url,retrieved_on,sha256,licence\n"
                         f"X,a.csv,u,2026-12-01,{'a' * 64},L\nX,b.csv,u,2026-12-01,{'b' * 64},L\n", encoding="utf-8")
     retrieval.record(raw, "b.csv", "c" * 64, "2026-12-05")
-    retrieval.record(raw, "b.csv", "d" * 64, "2026-12-06")  # downloaded again, new content: latest kept
+    retrieval.record(raw, "b.csv", "d" * 64, "2026-12-06")  # downloaded again, new content
     date = retrieval.dates(raw, manifest)
     assert date("a.csv", "a" * 64) == "2026-12-01"  # cached, as the stored manifest has it
+    assert date("b.csv", "c" * 64) == "2026-12-05"  # each content keeps the day it was received
     assert date("b.csv", "d" * 64) == "2026-12-06"
-    for file, sha in (("b.csv", "c" * 64), ("a.csv", "e" * 64), ("new.csv", "a" * 64)):
+    for file, sha in (("a.csv", "e" * 64), ("new.csv", "a" * 64)):
         with pytest.raises(ValueError, match="no retrieval date"):
             date(file, sha)
 
@@ -116,3 +117,15 @@ def test_mof_period_the_page_no_longer_links_keeps_its_day(tmp_path, monkeypatch
                                                "Ekeisuu20260810.xls": "2026-12-06",
                                                "Ekeisuu20260910.xls": "2026-12-06"}
     assert (out / "ekeisuu_2023_2027.csv").read_bytes() == golden
+
+
+def test_concurrent_records_lose_no_date(tmp_path):
+    """Two fetches writing to one raw directory at once: every recorded download keeps its date."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    raw = tmp_path / "raw"
+    entries = [(f"f{i:03d}.csv", f"{i:064x}") for i in range(200)]
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda e: retrieval.record(raw, e[0], e[1], "2026-12-06"), entries))
+    date = retrieval.dates(raw, tmp_path / "no-manifest.csv")
+    assert all(date(f, s) == "2026-12-06" for f, s in entries)
