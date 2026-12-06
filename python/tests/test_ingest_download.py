@@ -710,3 +710,22 @@ def test_finanzagentur_replaces_undated_bytes_with_the_response_it_dates(tmp_pat
     with open(out / "manifest.csv", newline="", encoding="utf-8") as fh:
         rows = {r["file"]: (r["retrieved_on"], r["sha256"]) for r in csv.DictReader(fh)}
     assert rows[FA_FILE] == ("2026-12-06", sha256_file(other))
+
+
+def test_finanzagentur_dates_each_archive_the_day_it_is_received(tmp_path, serve, monkeypatch):
+    """A fetch that passes midnight between the two archives: each gets the day of its own download."""
+    pytest.importorskip("openpyxl")
+    import csv
+    from test_ingest_golden import ROWS, make_archive
+
+    from iice.ingest import registry
+
+    make_archive(tmp_path / "a.xlsx", ROWS)
+    serve((tmp_path / "a.xlsx").read_bytes())
+    days = iter(["2026-12-06", "2026-12-07"])
+    monkeypatch.setattr(finanzagentur, "today", lambda: next(days))
+    monkeypatch.setattr(registry, "today", lambda: "2026-12-06")  # the day the run started
+    registry.SOURCES["finanzagentur"](tmp_path)
+    with open(tmp_path / "golden" / "finanzagentur" / "manifest.csv", newline="", encoding="utf-8") as fh:
+        got = [r["retrieved_on"] for r in csv.DictReader(fh)]
+    assert got == ["2026-12-06", "2026-12-07"]
