@@ -259,6 +259,13 @@ TEST(LoaderConvention, SwitchSourceThatIsNotAStringIsDataFormat) {
     expect_data_error(parse_convention_toml(spec.to_toml(), "inline"), "rebasing_rule.switches[0].source");
 }
 
+TEST(LoaderConvention, EmptySwitchSourceIsDataFormat) {
+    ConvSpec spec;
+    spec.rebasing = "published_base_index";
+    spec.switches = R"([{ from_base = "B1", to_base = "B2", effective_from = "2026-03-02", source = "" }])";
+    expect_data_error(parse_convention_toml(spec.to_toml(), "inline"), "rebasing_rule.switches[0].source");
+}
+
 TEST(LoaderConvention, UnknownKeyInsideSwitchIsDataFormat) {
     ConvSpec spec;
     spec.rebasing = "published_base_index";
