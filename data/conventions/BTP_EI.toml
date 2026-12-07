@@ -79,7 +79,7 @@ extract = "Qualora l’indice dei prezzi dovesse subire revisioni successivament
 
 [rebasing_rule]
 value = "published_base_index"
-switches = [{ from_base = "2005=100", to_base = "2015=100", effective_from = "2016-03-01" }, { from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-01" }]
+switches = [{ from_base = "2005=100", to_base = "2015=100", effective_from = "2016-03-01", source = "mef-rebase-2015" }, { from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-01" }]
 source = "mef-rebase-2025"
 status = "VERIFIED"
 extract = "I Coefficienti di Indicizzazione (CI) giornalieri (giorno d del mese m), dal 1° marzo 2026 in poi, sono ottenuti troncando alla sesta cifra decimale e arrotondando alla quinta il risultato del seguente rapporto"

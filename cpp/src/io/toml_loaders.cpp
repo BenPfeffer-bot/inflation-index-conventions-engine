@@ -232,7 +232,7 @@ Expected<RebasingRule> field_rebasing(const RawField& r, std::string_view origin
             const std::string p = key + ".switches[" + std::to_string(i) + "]";
             const toml::table* t = a->get(i)->as_table();
             if (!t) return make_error(data_error(origin, p, "switch must be a table {from_base, to_base, effective_from}"));
-            IICE_TRY_VOID(check_keys(*t, {"from_base", "to_base", "effective_from"}, origin, p));
+            IICE_TRY_VOID(check_keys(*t, {"from_base", "to_base", "effective_from", "source"}, origin, p));
             IICE_TRY(const std::string from, req_string(*t, "from_base", origin, p + ".from_base"));
             IICE_TRY(const std::string to, req_string(*t, "to_base", origin, p + ".to_base"));
             const toml::node* eff = t->get("effective_from");
@@ -243,7 +243,9 @@ Expected<RebasingRule> field_rebasing(const RawField& r, std::string_view origin
                     return make_error(data_error(origin, p + ".effective_from", "two switches on " + d.to_string()));
                 }
             }
-            rule.switches.push_back(BaseSwitch{BaseId(from), BaseId(to), d});
+            std::optional<SourceKey> source;
+            if (auto s = opt_string(*t, "source")) source = SourceKey(*s);
+            rule.switches.push_back(BaseSwitch{BaseId(from), BaseId(to), d, std::move(source)});
         }
     }
     if (method == "none" && !rule.switches.empty()) {

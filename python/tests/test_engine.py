@@ -181,6 +181,20 @@ def test_the_base_2005_era_is_refused_not_computed_in_base_2015(shipped: iice.En
     shipped.index_ratio(isin, first)
 
 
+@pytest.mark.parametrize(("isin", "date", "source"), [
+    ("DE0001030500", dt.date(2016, 3, 15), "finanzagentur-archiv-bj2015"),
+    ("DE0001030559", dt.date(2026, 6, 15), "bund-ilb-page"),
+    ("IT0003745541", dt.date(2016, 3, 15), "mef-rebase-2015"),
+    ("ES00000126A4", dt.date(2016, 3, 15), "tesoro-coef-b2005"),
+    ("FR0010585901", dt.date(2010, 6, 15), None),  # OATi before its 1998->2015 switch: no rebase step
+])
+def test_the_rebase_step_cites_the_source_of_its_own_switch(shipped: iice.Engine, isin, date, source) -> None:
+    """The 2016 switch is not documented by the note on the 2026 rebasing: each switch cites its own."""
+    r = shipped.index_ratio(isin, date, trace=True)
+    steps = [s for s in r.trace.steps if s["kind"] == "rebase"]
+    assert [s["fields"]["source"] for s in steps] == ([source] if source else [])
+
+
 def test_missing_fixing_names_the_month(mini: iice.Engine) -> None:
     with pytest.raises(iice.MissingFixing) as e:
         mini.reference_index(BOND, dt.date(2026, 6, 10))

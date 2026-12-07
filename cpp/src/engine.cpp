@@ -152,7 +152,7 @@ Expected<BaseId> Engine::resolve_base(const Convention& c, const Instrument* ins
                                       {"to_base", active->to_base.str()},
                                       {"rule", c.rebasing_rule.value.method},
                                       {"effective_from", active->effective_from.to_string()},
-                                      {"source", c.rebasing_rule.meta.source.str()}});
+                                      {"source", (active->source ? *active->source : c.rebasing_rule.meta.source).str()}});
             } else {
                 trace->add("base", {{"base", b->str()}, {"reason", "date before the first base switch"}});
             }
