@@ -102,6 +102,14 @@ def test_attestation_errors_on_inconsistent_treasury_data():
     assert any(e.startswith("2026-03: not published by the BLS and no Treasury substitute") for e in bls.attest(s, fiscal).errors)
 
 
+def test_a_substitute_month_missing_from_the_bls_range_is_an_error():
+    """A BLS answer that skips 2025-10 (no "-" either) would silently lose the substitute row."""
+    around = bls.BlsSeries(values={"2025-09": "324.800", "2025-11": "325.031"}, missing={})
+    assert any("2025-10" in e for e in bls.attest(around, {}).errors)
+    before = bls.BlsSeries(values={"2025-08": "323.976", "2025-09": "324.800"}, missing={})
+    assert not any("2025-10" in e for e in bls.attest(before, {}).errors)  # a cache that ends earlier
+
+
 def test_a_substitute_not_checked_against_fiscal_data_is_not_written():
     """The substitute row cites Fiscal Data, so it needs the Fiscal Data Ref CPI that confirms it."""
     series = bls.BlsSeries(values={"2025-09": "324.800"}, missing={})

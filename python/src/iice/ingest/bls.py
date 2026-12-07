@@ -277,9 +277,12 @@ def attest(bls: BlsSeries, fiscal: dict[str, set[str]]) -> Attestation:
             continue
         a.attested[month] = t
         (a.equal.append(month) if t == b else a.differs.append((month, t, b)))
+    seen = set(bls.values) | set(bls.missing)
     for month in SUBSTITUTES:
         if month in bls.values:
             a.errors.append(f"{month}: the BLS now publishes {bls.values[month]}; review the substitute")
+        elif month not in seen and any(m > month for m in seen):
+            a.errors.append(f"{month}: absent from the BLS series, which covers later months; the substitute cannot be checked")
     return a
 
 
