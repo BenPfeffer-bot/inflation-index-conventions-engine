@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import errno
 import hashlib
 import http.client
 import io
@@ -22,15 +23,16 @@ import shutil
 import ssl
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from contextlib import contextmanager
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from decimal import Decimal
-from typing import IO, Callable, Iterable, Iterator, Sized
+from typing import IO, Callable, Iterable, Iterator, Optional, Sized
 
 FIXINGS_HEADER = [
     "index_id",
@@ -88,7 +90,14 @@ def lock(fh: IO[bytes], *, wait: bool) -> None:
     if os.name == "nt":
         import msvcrt
         fh.seek(0)
-        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
+        while True:
+            try:
+                msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
+                return
+            except OSError as e:
+                # LK_LOCK gives up with EDEADLOCK (= EDEADLK) after ten one-second tries: keep waiting
+                if not (wait and e.errno == errno.EDEADLK):
+                    raise
     else:
         import fcntl
         fcntl.flock(fh, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
@@ -102,38 +111,53 @@ def unlock(fh: IO[bytes]) -> None:
     # POSIX: closing the file releases the flock
 
 
-_writing: dict[Path, int] = {}  # directories this process holds the writer lock of -> depth
+WRITER_LOCK = ".writer.lock"  # in each raw directory written; dot-named, so no glob of it sees it
+
+
+@dataclass
+class _Writer:
+    thread_lock: threading.RLock = field(default_factory=threading.RLock)
+    depth: int = 0  # changed only by the thread holding thread_lock
+    fh: Optional[IO[bytes]] = None
+
+
+_writers: dict[Path, _Writer] = {}
+_writers_guard = threading.Lock()
 
 
 @contextmanager
 def writer_lock(directory: Path) -> Iterator[None]:
-    """One writer at a time in `directory`, across processes, waiting for the other one.
+    """One writer at a time in `directory`, across processes and threads, waiting for the other one.
 
     Every command that replaces a file there holds it from its check of the stored file to its last
-    write: `download`, and `iice.golden.retrieval.download_and_record` through the retrieval record.
-    The module commands (python -m iice.golden.tesoro fetch, ...) do not take iice fetch's lock, so
-    without it one could replace content another had just installed. Re-entrant within a process.
-    The lock file is `.<name>.lock` beside the directory."""
+    write: `download`, and the golden sources through the retrieval record. The module commands
+    (python -m iice.golden.tesoro fetch, ...) do not take iice fetch's lock, so without it one could
+    replace content another had just installed. Re-entrant for the thread holding it. The lock file
+    is `WRITER_LOCK` inside the directory: writing there needs no right on its parent."""
     key = Path(directory).resolve()
-    if key in _writing:
-        _writing[key] += 1
+    with _writers_guard:
+        w = _writers.setdefault(key, _Writer())
+    with w.thread_lock:
+        if w.depth == 0:
+            key.mkdir(parents=True, exist_ok=True)
+            fh = open_lock(key / WRITER_LOCK)
+            try:
+                lock(fh, wait=True)
+            except BaseException:
+                fh.close()
+                raise
+            w.fh = fh
+        w.depth += 1
         try:
             yield
         finally:
-            _writing[key] -= 1
-        return
-    key.mkdir(parents=True, exist_ok=True)
-    fh = open_lock(key.parent / f".{key.name}.lock")  # beside the directory: listings of it never see it
-    try:
-        lock(fh, wait=True)
-        _writing[key] = 1
-        try:
-            yield
-        finally:
-            del _writing[key]
-            unlock(fh)
-    finally:
-        fh.close()
+            w.depth -= 1
+            if w.depth == 0:
+                fh, w.fh = w.fh, None
+                try:
+                    unlock(fh)
+                finally:
+                    fh.close()
 
 
 def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_ok: bool = False,
