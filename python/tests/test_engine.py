@@ -181,6 +181,15 @@ def test_the_base_2005_era_is_refused_not_computed_in_base_2015(shipped: iice.En
     shipped.index_ratio(isin, first)
 
 
+def test_the_oat_ei_base_2005_era_is_refused_too(shipped: iice.Engine) -> None:
+    """The AFT computed OAT€i in base 2005 until 1 March 2016 (aft-oatei-coef-2005). OAT€i ratios
+    need 2025=100 base references, so the reference index is what reaches that era."""
+    with pytest.raises(iice.MissingFixing) as e:
+        shipped.reference_index("FR0011008705", dt.date(2016, 3, 1))
+    assert e.value.base == "2005=100"
+    shipped.reference_index("FR0011008705", dt.date(2016, 3, 2))
+
+
 @pytest.mark.parametrize(("isin", "date", "source"), [
     ("DE0001030500", dt.date(2016, 3, 15), "finanzagentur-archiv-bj2015"),
     ("DE0001030559", dt.date(2026, 6, 15), "bund-ilb-page"),
