@@ -166,6 +166,21 @@ def test_date_outside_instrument_life(shipped: iice.Engine) -> None:
         shipped.reference_index("US91282CDC29", dt.date(2000, 1, 3))
 
 
+@pytest.mark.parametrize(("isin", "before", "first"), [
+    ("ES00000126A4", dt.date(2016, 3, 1), dt.date(2016, 3, 2)),  # spgbei.toml: base-2005 series until 2016-03-01
+    ("DE0001030500", dt.date(2016, 2, 29), dt.date(2016, 3, 1)),  # finanzagentur-archiv-bj2015 from 2016-03-01
+    ("IT0003745541", dt.date(2016, 2, 29), dt.date(2016, 3, 1)),  # mef-rebase-2015: « dal 1° Marzo 2016 in poi »
+])
+def test_the_base_2005_era_is_refused_not_computed_in_base_2015(shipped: iice.Engine, isin, before, first) -> None:
+    """Before the 2016 switch the issuers computed on HICPxT 2005=100, which the store does not hold:
+    a base-2015 ratio there is not the issuer's figure (ES00000126A4 on 2015-06-15: 1.00163, Tesoro
+    1.00213), so it is refused."""
+    with pytest.raises(iice.MissingFixing) as e:
+        shipped.index_ratio(isin, before)
+    assert e.value.base == "2005=100"
+    shipped.index_ratio(isin, first)
+
+
 def test_missing_fixing_names_the_month(mini: iice.Engine) -> None:
     with pytest.raises(iice.MissingFixing) as e:
         mini.reference_index(BOND, dt.date(2026, 6, 10))
