@@ -69,7 +69,7 @@ def test_good_response_replaces_the_stored_file(tmp_path, serve):
     serve(EUROSTAT_RAW.read_bytes())
     common.download("https://x/eurostat", dest, _eurostat_months)
     assert dest.read_bytes() == EUROSTAT_RAW.read_bytes()
-    assert sorted(p.name for p in dest.parent.iterdir()) == [dest.name]
+    assert sorted(p.name for p in dest.parent.iterdir()) == [common.WRITER_LOCK, dest.name]
 
 
 def test_same_records_keep_the_stored_bytes(tmp_path, serve):
