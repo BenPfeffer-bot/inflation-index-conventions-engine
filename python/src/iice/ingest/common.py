@@ -29,10 +29,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from contextlib import contextmanager
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, fields
 from pathlib import Path
 from decimal import Decimal
-from typing import IO, Callable, Iterable, Iterator, Optional, Sized
+from typing import IO, Callable, Iterable, Iterator, Sized
 
 FIXINGS_HEADER = [
     "index_id",
@@ -114,15 +114,25 @@ def unlock(fh: IO[bytes]) -> None:
 WRITER_LOCK = ".writer.lock"  # in each raw directory written; dot-named, so no glob of it sees it
 
 
-@dataclass
-class _Writer:
-    thread_lock: threading.RLock = field(default_factory=threading.RLock)
-    depth: int = 0  # changed only by the thread holding thread_lock
-    fh: Optional[IO[bytes]] = None
+_held = threading.local()  # .dirs: the directories this thread holds the writer lock of
+_lock_files: set[IO[bytes]] = set()  # every writer lock file open in this process
 
 
-_writers: dict[Path, _Writer] = {}
-_writers_guard = threading.Lock()
+def _forget_locks_in_child() -> None:
+    """A forked child holds none of its parent's locks: close the inherited lock files (their OS lock
+    lasts while any copy stays open) and start with nothing held."""
+    global _held
+    for fh in _lock_files:
+        try:
+            fh.close()
+        except OSError:
+            pass
+    _lock_files.clear()
+    _held = threading.local()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_forget_locks_in_child)
 
 
 @contextmanager
@@ -132,32 +142,29 @@ def writer_lock(directory: Path) -> Iterator[None]:
     Every command that replaces a file there holds it from its check of the stored file to its last
     write: `download`, and the golden sources through the retrieval record. The module commands
     (python -m iice.golden.tesoro fetch, ...) do not take iice fetch's lock, so without it one could
-    replace content another had just installed. Re-entrant for the thread holding it. The lock file
-    is `WRITER_LOCK` inside the directory: writing there needs no right on its parent."""
+    replace content another had just installed. Each hold opens the lock file anew, and the OS lock
+    excludes another open file of the same process too, so threads wait like processes. Re-entrant
+    for the thread holding it. The lock file is `WRITER_LOCK` inside the directory: writing there
+    needs no right on its parent."""
     key = Path(directory).resolve()
-    with _writers_guard:
-        w = _writers.setdefault(key, _Writer())
-    with w.thread_lock:
-        if w.depth == 0:
-            key.mkdir(parents=True, exist_ok=True)
-            fh = open_lock(key / WRITER_LOCK)
-            try:
-                lock(fh, wait=True)
-            except BaseException:
-                fh.close()
-                raise
-            w.fh = fh
-        w.depth += 1
+    held = _held.__dict__.setdefault("dirs", set())
+    if key in held:
+        yield
+        return
+    key.mkdir(parents=True, exist_ok=True)
+    fh = open_lock(key / WRITER_LOCK)
+    _lock_files.add(fh)
+    try:
+        lock(fh, wait=True)
+        held.add(key)
         try:
             yield
         finally:
-            w.depth -= 1
-            if w.depth == 0:
-                fh, w.fh = w.fh, None
-                try:
-                    unlock(fh)
-                finally:
-                    fh.close()
+            held.discard(key)
+            unlock(fh)
+    finally:
+        _lock_files.discard(fh)
+        fh.close()
 
 
 def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_ok: bool = False,
