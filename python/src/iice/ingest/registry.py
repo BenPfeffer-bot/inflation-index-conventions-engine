@@ -22,8 +22,10 @@ Contract of `SOURCES[name](data_dir) -> dict`:
     index).
 
 Not here: AFT (OAT€i, OATi golden) and DMO (gilt golden) refuse automated clients. Their golden files
-are frozen snapshots kept in the repository, never refreshed by a fetch. Golden fetches do not write
-instruments; the instrument definitions ship with the package.
+are frozen snapshots kept in the repository, never refreshed by a fetch. The instrument definitions
+ship with the package, except the BTP€i ones (MEF data whose reuse is UNVERIFIED): mef writes them
+to `<data_dir>/instruments/` from the same CSV files as its golden data. No other fetch writes
+instruments.
 """
 
 from __future__ import annotations
@@ -91,7 +93,7 @@ def statjp(d: Path) -> dict:
 def mef(d: Path) -> dict:
     from iice.golden import mef as m
 
-    values, rows = m.run(d / "golden" / "mef", d / "raw" / "mef", False, None, None)
+    values, rows = m.run(d / "golden" / "mef", d / "raw" / "mef", False, None, d / "instruments")
     if values != rows:
         raise RuntimeError(f"mef: {values} published values, {rows} golden rows")
     return {"rows": rows}
