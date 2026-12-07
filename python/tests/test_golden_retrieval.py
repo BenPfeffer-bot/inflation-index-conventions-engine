@@ -290,7 +290,8 @@ def test_two_threads_never_hold_the_writer_lock_at_once(tmp_path):
         except BaseException as e:  # noqa: BLE001
             errors.append(e)
 
-    ta, tb = threading.Thread(target=a), threading.Thread(target=b)
+    # daemon: a regression that deadlocks fails the asserts below without holding pytest at exit
+    ta, tb = threading.Thread(target=a, daemon=True), threading.Thread(target=b, daemon=True)
     ta.start()
     assert entered_a.wait(10)
     tb.start()
@@ -299,6 +300,53 @@ def test_two_threads_never_hold_the_writer_lock_at_once(tmp_path):
     ta.join(10)
     tb.join(10)
     assert entered_b.is_set() and not errors, errors
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
+def test_a_forked_child_waits_for_the_writer_lock_and_then_takes_it(tmp_path):
+    """A child forked while another thread of its parent holds the lock inherits neither that hold
+    nor its file: it waits for the parent to release, then takes the lock."""
+    import signal
+    import threading
+    import warnings
+
+    from iice.ingest.common import writer_lock
+
+    entered, release = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        with writer_lock(tmp_path):
+            entered.set()
+            release.wait(30)
+
+    holder = threading.Thread(target=hold, daemon=True)
+    holder.start()
+    assert entered.wait(10)
+    r, w = os.pipe()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)  # fork with threads: the case under test
+        pid = os.fork()
+    if pid == 0:  # child: exit 0 once it holds the lock, killed by the alarm if it never does
+        os.close(r)
+        signal.alarm(15)
+        try:
+            with writer_lock(tmp_path):
+                os.write(w, b"in")
+            os._exit(0)
+        except BaseException:
+            os._exit(3)
+    os.close(w)
+    try:
+        import select
+
+        assert select.select([r], [], [], 1.0)[0] == [], "the child took the lock while the parent held it"
+        release.set()
+        holder.join(10)
+        _, status = os.waitpid(pid, 0)
+        assert os.read(r, 2) == b"in" and os.waitstatus_to_exitcode(status) == 0
+    finally:
+        release.set()
+        os.close(r)
 
 
 @pytest.mark.skipif(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
