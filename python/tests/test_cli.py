@@ -165,6 +165,17 @@ def test_explain_unverified_names_the_cli_flag(capsys: pytest.CaptureFixture[str
     assert "pass allow_unverified" not in err
 
 
+def test_explain_into_a_closed_pipe_stops_quietly() -> None:
+    """`iice explain ... | head -1` (docs/GUIDE.md): head may close the pipe before the trace is written.
+    The CLI stops as Unix tools do, without a traceback. Here the reader closes before any write."""
+    proc = subprocess.Popen([sys.executable, "-m", "iice.cli", "explain", BOND, "2026-03-01", "--data", str(MINI)],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc.stdout.close()
+    err = proc.stderr.read().decode()
+    proc.wait(timeout=60)
+    assert "Traceback" not in err and "BrokenPipeError" not in err, err
+
+
 def test_explain_rejects_unknown_quantity() -> None:
     with pytest.raises(SystemExit) as e:
         cli.main(["explain", BOND, "2026-03-01", "--quantity", "redemption_ratio"])
@@ -549,6 +560,24 @@ def test_status_shipped_data_lists_every_index(capsys: pytest.CaptureFixture[str
     cli.main(["status", "--data", str(REPO / "data"), "--today", "2026-12-03"])
     indices = [line.split()[0] for line in capsys.readouterr().out.splitlines()[1:]]
     assert indices == sorted(p.stem for p in (REPO / "data" / "indices").glob("*.toml"))
+
+
+def test_a_linked_fetch_lock_is_refused_before_it_is_opened(tmp_path, monkeypatch, capsys):
+    """The lock is the first file a fetch opens: a link in its place would create a file outside the
+    data directory before the destinations are checked."""
+    from iice.ingest import registry
+
+    data, outside = tmp_path / "d", tmp_path / "outside" / "lock"
+    data.mkdir()
+    outside.parent.mkdir()
+    try:
+        (data / ".fetch.lock").symlink_to(outside)
+    except OSError:
+        pytest.skip("symbolic links need a privilege on this system")
+    monkeypatch.setattr(registry, "SOURCES", {"fixings": lambda d: pytest.fail("ran through a linked lock")})
+    assert cli.main(["fetch", "fixings", "--data", str(data)]) == 2
+    assert "is a symbolic link" in capsys.readouterr().err
+    assert not outside.exists()
 
 
 def test_a_second_fetch_into_one_data_dir_is_refused(tmp_path, monkeypatch, capsys):

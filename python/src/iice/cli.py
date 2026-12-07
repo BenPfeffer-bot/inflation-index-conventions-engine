@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import errno
 import hashlib
 import json
 import os
@@ -251,7 +252,11 @@ def _copy_definitions(target: Path) -> None:
                    " version; the engine still loads it, delete it unless it is yours")
 
 
-class FetchRunning(RuntimeError):
+class FetchRefused(RuntimeError):
+    pass
+
+
+class FetchRunning(FetchRefused):
     pass
 
 
@@ -261,26 +266,25 @@ def fetch_lock(root: Path) -> Iterator[None]:
 
     The sources write raw files, retrieval records and golden sets that two fetches would race on;
     one writer per data directory removes the race. The OS releases the lock when the process ends,
-    so a fetch that was killed leaves no stale lock."""
+    so a fetch that was killed leaves no stale lock. Raises FetchRefused when the lock is a symbolic link:
+    it is opened before the destinations are checked, so a write through it could land anywhere."""
+    from iice.ingest.common import lock, open_lock, unlock
+
     root.mkdir(parents=True, exist_ok=True)
-    fh = open(root / ".fetch.lock", "a+b")
     try:
-        if os.name == "nt":
-            import msvcrt
-            fh.seek(0)
-            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        fh.close()
-        raise FetchRunning(f"another iice fetch is writing into {root}; wait for it to finish") from None
+        fh = open_lock(root / ".fetch.lock")
+    except OSError as e:
+        raise FetchRefused(f"refusing to fetch: {e}") from None
     try:
-        yield
+        try:
+            lock(fh, wait=False)
+        except OSError:
+            raise FetchRunning(f"another iice fetch is writing into {root}; wait for it to finish") from None
+        try:
+            yield
+        finally:
+            unlock(fh)
     finally:
-        if os.name == "nt":
-            fh.seek(0)
-            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
         fh.close()
 
 
@@ -298,7 +302,7 @@ def cmd_fetch(args: argparse.Namespace) -> int:
     try:
         with fetch_lock(root):
             return _fetch(root, source)
-    except FetchRunning as e:
+    except FetchRefused as e:
         _error(f"error: {e}")
         return 2
 
@@ -397,7 +401,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
-    return int(args.func(args))
+    try:
+        code = int(args.func(args))
+        sys.stdout.flush()
+        return code
+    except OSError as e:
+        # The reader closed stdout (`iice explain ... | head -1`): BrokenPipeError on POSIX, EINVAL on
+        # Windows. Stop quietly, as Unix tools do; stdout goes to devnull so the flush at exit does not
+        # raise again (Python docs, "Note on SIGPIPE").
+        if not (isinstance(e, BrokenPipeError) or (os.name == "nt" and e.errno == errno.EINVAL)):
+            raise
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 1
 
 
 if __name__ == "__main__":

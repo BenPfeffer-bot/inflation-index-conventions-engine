@@ -52,7 +52,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from iice.golden import retrieval
-from iice.ingest.common import download, repo_root, sha256_file, today
+from iice.ingest.common import download, repo_root, sha256_file, today, writer_lock
 
 ISSUER = "MOF"
 BASE_URL = "https://www.mof.go.jp/english/policy/jgbs/topics/bond/10year_inflation/"
@@ -205,8 +205,9 @@ def fetch(out: Path, manifest: Path | None = None) -> list[str]:
     names = sorted(set(_LINK.findall(page)))
     for n in names:
         time.sleep(1.2)
-        data = download(BASE_URL + n, out / n, _period_records)
-        retrieval.record_download(out, n, out / n, data, today(), manifest)
+        with writer_lock(out):  # through the record: see retrieval.record_download
+            data = download(BASE_URL + n, out / n, _period_records)
+            retrieval.record_download(out, n, out / n, data, today(), manifest)
     time.sleep(1.2)
     download(NOTICE_URL, out / NOTICE_FILE, lambda p: [p.read_bytes()] if p.read_bytes().startswith(b"%PDF") else [])
     return [f"files: {len(names)}  ({names[0]} .. {names[-1]})"] + report_lines(load_periods(out))
