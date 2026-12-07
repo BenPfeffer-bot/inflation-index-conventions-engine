@@ -23,6 +23,8 @@ dist/
 .DS_Store
 # raw downloads (official sources are fetched locally, normalized fixtures are committed)
 data/raw/
+# held by a running `iice fetch` (one writer per data directory)
+data/.fetch.lock
 
 # editor tooling
 .cache/

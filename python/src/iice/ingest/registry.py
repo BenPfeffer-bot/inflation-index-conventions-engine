@@ -43,7 +43,7 @@ def _check(code: int, what: str) -> None:
 def finanzagentur(d: Path) -> dict:
     from iice.golden import finanzagentur as m
 
-    stats = m.run(d / "golden" / "finanzagentur", d / "raw" / "finanzagentur", False, today(), None)
+    stats = m.run(d / "golden" / "finanzagentur", d / "raw" / "finanzagentur", False, None, None)
     bad = [f for f in m.ARCHIVES if stats[f] != stats[m.ARCHIVES[f][0]] or stats[f] == 0]
     if bad:
         raise RuntimeError(f"finanzagentur: data cells and golden rows differ, or are empty, for {bad}")
@@ -91,7 +91,7 @@ def statjp(d: Path) -> dict:
 def mef(d: Path) -> dict:
     from iice.golden import mef as m
 
-    values, rows = m.run(d / "golden" / "mef", d / "raw" / "mef", False, today(), None)
+    values, rows = m.run(d / "golden" / "mef", d / "raw" / "mef", False, None, None)
     if values != rows:
         raise RuntimeError(f"mef: {values} published values, {rows} golden rows")
     return {"rows": rows}
@@ -100,7 +100,7 @@ def mef(d: Path) -> dict:
 def tesoro(d: Path) -> dict:
     from iice.golden import tesoro as m
 
-    m.fetch(d / "raw" / "tesoro")
+    m.fetch(d / "raw" / "tesoro", d / "golden" / "tesoro" / "manifest.csv")
     _check(m.run_golden(d / "golden" / "tesoro", d / "raw" / "tesoro"), "tesoro golden")
     return {"files": len(m.FILES)}
 
@@ -109,7 +109,7 @@ def mof(d: Path) -> dict:
     from iice.golden import mof as m
 
     raw = d / "raw" / "mof"
-    m.fetch(raw)
+    m.fetch(raw, d / "golden" / "mof" / "manifest.csv")
     _check(m.run_golden(d / "golden" / "mof", raw), "mof golden")
     periods = m.load_periods(raw)
     return {"files": len(periods), "unknown_instruments": m.unknown_issues(periods, m.load_isins(raw))}

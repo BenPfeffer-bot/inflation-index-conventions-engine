@@ -13,7 +13,8 @@ except ImportError:
 
 import pytest
 
-from iice.golden import mef  # noqa: E402
+from iice.golden import mef, retrieval  # noqa: E402
+from iice.ingest.common import sha256_file  # noqa: E402
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "mef"
 F2026 = FIX / "Coefficienti-di-indicizzazione-BTPEi-10-anni-marzo-2026-base-15.11.2023.csv"
@@ -81,6 +82,7 @@ def test_run_offline_writes_golden_manifest_and_instrument(tmp_path):
         dest = mef.raw_path(raw, url)
         dest.parent.mkdir(parents=True)
         shutil.copy(f, dest)
+        retrieval.record(raw, mef.manifest_file(dest), sha256_file(dest), "2026-11-30")  # an earlier fetch
         urls.append(url)
     inv = [mef.BondPage("https://example.invalid/", "Coefficienti di indicizzazione", "outstanding", [2020, 2026], urls)]
     raw.mkdir(exist_ok=True)
@@ -96,5 +98,6 @@ def test_run_offline_writes_golden_manifest_and_instrument(tmp_path):
     with open(out / "manifest.csv", newline="") as fh:
         m = list(csv.DictReader(fh))
     assert len(m) == 2 and all(len(r["sha256"]) == 64 for r in m)
+    assert {r["retrieved_on"] for r in m} == {"2026-11-30"}  # offline: nothing retrieved on 2026-12-01
     toml = (ins / "IT0005415416.toml").read_text(encoding="utf-8")
     assert 'dated_date = "2020-06-29"' in toml and 'value = "105.04067"' in toml and 'family = "BTP_EI"' in toml

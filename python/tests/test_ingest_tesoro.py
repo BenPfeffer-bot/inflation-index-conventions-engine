@@ -10,6 +10,7 @@ import pytest
 
 pytest.importorskip("openpyxl")
 
+from iice.golden import retrieval  # noqa: E402
 from iice.golden import tesoro as T  # noqa: E402
 
 FIX = Path(__file__).parent / "fixtures" / "tesoro"
@@ -152,7 +153,8 @@ def test_fetch_stores_the_three_files_and_keeps_them_on_a_bad_response(tmp_path,
     files = T.fetch(raw)
     assert [cf.spec for cf in files] == list(T.FILES)
     assert (raw / T.CURRENT.name).read_bytes() == served[T.CURRENT.url]
-    assert T._retrieved_on(raw) == common.today()
+    date = retrieval.dates(raw, tmp_path / "no-manifest.csv")
+    assert {date(s.name, common.sha256_file(raw / s.name)) for s in T.FILES} == {common.today()}
 
     before = (raw / T.B2015.name).read_bytes()
     served[T.B2015.url] = b"<html>maintenance</html>"

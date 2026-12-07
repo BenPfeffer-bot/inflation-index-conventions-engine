@@ -54,6 +54,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from iice.golden import retrieval
 from iice.ingest.common import download, repo_root, sha256_file, today
 
 ISSUER = "MEF"
@@ -343,7 +344,7 @@ def print_inventory(inv: list[BondPage], raw_dir: Path, offline: bool) -> None:
             url = bp.csv_urls[0]  # most recent first, as listed
             p = raw_path(raw_dir, url)
             if not offline and not p.exists():
-                download(url, p, _csv_values)
+                retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values), today())
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             print(f"   ISIN {cf.isin}  godimento {cf.dated_date}  scadenza {cf.maturity_date}"
@@ -352,24 +353,46 @@ def print_inventory(inv: list[BondPage], raw_dir: Path, offline: bool) -> None:
             print(f"   {u}")
 
 
-def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str,
+def manifest_file(p: Path) -> str:
+    return f"{p.parent.name}/{p.name}"
+
+
+def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str | None,
         instruments_dir: Path | None) -> tuple[int, int]:
+    """Build the golden files from the inventory. A CSV file already in `raw_dir` with a known
+    retrieval date is not downloaded again (slow site, files of past months). Each download is dated
+    `retrieved_on`, or else the day it is received (a run may pass midnight), and a cached file keeps
+    the day it was retrieved (iice.golden.retrieval)."""
     inv = _load_inventory(raw_dir) if offline else inventory(raw_dir)
     if not offline:
         _save_inventory(raw_dir, inv)
-    manifest: list[list[str]] = []
+    csvs: list[tuple[str, Path]] = []
     by_isin: dict[str, list[CoeffFile]] = {}
     names: dict[str, str] = {}
+    known = retrieval.dates(raw_dir, out_dir / "manifest.csv")
+
+    def dated(p: Path) -> bool:
+        try:
+            known(manifest_file(p), sha256_file(p))
+            return True
+        except ValueError:
+            return False
+
     for bp in inv:
         for url in bp.csv_urls:
             p = raw_path(raw_dir, url)
-            if not offline and not p.exists():
-                download(url, p, _csv_values)
+            # A cached file with no date for its content (a run stopped before recording it) comes again.
+            if not offline and not (p.exists() and dated(p)):
+                retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values),
+                                          retrieved_on or today(), out_dir / "manifest.csv")
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             by_isin.setdefault(cf.isin, []).append(cf)
             names.setdefault(cf.isin, bp.title)
-            manifest.append([ISSUER, f"{p.parent.name}/{p.name}", url, retrieved_on, sha256_file(p), LICENCE])
+            csvs.append((url, p))
+    date = retrieval.dates(raw_dir, out_dir / "manifest.csv")
+    manifest = [[ISSUER, manifest_file(p), url, date(manifest_file(p), h), h, LICENCE]
+                for url, p in csvs for h in [sha256_file(p)]]
     total_values = total_rows = 0
     seen_dates: dict[tuple[str, str], str] = {}
     for isin, files in sorted(by_isin.items()):
@@ -418,7 +441,7 @@ def main(argv: list[str] | None = None) -> int:
             _save_inventory(raw, inv)
         print_inventory(inv, raw, a.offline)
         return 0
-    values, rows = run(Path(a.out), raw, a.offline, a.retrieved_on or today(),
+    values, rows = run(Path(a.out), raw, a.offline, a.retrieved_on,
                        Path(a.instruments) if a.instruments else None)
     return 0 if values == rows else 1
 

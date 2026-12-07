@@ -89,14 +89,22 @@ class FixingStore:
 class Release:
     """One publication of an index value (SPEC §4.7)."""
 
-    index: str
-    ref_month: str
-    release: Literal["flash", "provisional", "final"]
-    release_date: datetime.date
-    release_time: Optional[str]
-    tz: str
-    status: Literal["scheduled", "published"]
-    source_key: str
+    @property
+    def index(self) -> str: ...
+    @property
+    def ref_month(self) -> str: ...
+    @property
+    def release(self) -> Literal["flash", "provisional", "final"]: ...
+    @property
+    def release_date(self) -> datetime.date: ...
+    @property
+    def release_time(self) -> Optional[str]: ...
+    @property
+    def tz(self) -> str: ...
+    @property
+    def status(self) -> Literal["scheduled", "published"]: ...
+    @property
+    def source_key(self) -> str: ...
 
 class BusinessCalendar:
     @property

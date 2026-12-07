@@ -51,6 +51,7 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
+from iice.golden import retrieval
 from iice.ingest.common import download, repo_root, sha256_file, today
 
 ISSUER = "MOF"
@@ -59,7 +60,6 @@ PAGE_URL = BASE_URL + "coefficient.htm"
 INDEX_URL = BASE_URL + "index.htm"
 NOTICE_URL = "https://www.mof.go.jp/jgbs/reference/laws/KO-20040218-0077-14.pdf"
 NOTICE_FILE = "KO-20040218-0077-14.pdf"
-RETRIEVED_ON = "2026-12-01"  # files saved before `fetch` stamped retrieved_on.txt
 LICENCE = "PDL-1.0"  # docs/DATA_LICENCES.md
 SOURCE_KEY = "mof-coef"
 SWITCH_2025 = dt.date(2026, 9, 11)  # first day in base 2025 (mof-notice-77 art. 2)
@@ -193,7 +193,9 @@ def _complete_page(path: Path) -> list[str]:
     return [text] if "</html>" in text.lower() else []
 
 
-def fetch(out: Path) -> list[str]:
+def fetch(out: Path, manifest: Path | None = None) -> list[str]:
+    """Download the pages and periods into `out`; `manifest` (the golden manifest) gives the day of a
+    kept file (iice.golden.retrieval)."""
     out.mkdir(parents=True, exist_ok=True)
     # The page lists the periods still offered: its link count may fall, so it is not compared.
     page = download(PAGE_URL, out / "coefficient.htm", lambda p: sorted(set(_LINK.findall(_text(p)))),
@@ -203,10 +205,10 @@ def fetch(out: Path) -> list[str]:
     names = sorted(set(_LINK.findall(page)))
     for n in names:
         time.sleep(1.2)
-        download(BASE_URL + n, out / n, _period_records)
+        data = download(BASE_URL + n, out / n, _period_records)
+        retrieval.record_download(out, n, out / n, data, today(), manifest)
     time.sleep(1.2)
     download(NOTICE_URL, out / NOTICE_FILE, lambda p: [p.read_bytes()] if p.read_bytes().startswith(b"%PDF") else [])
-    (out / "retrieved_on.txt").write_text(today() + "\n", encoding="utf-8")
     return [f"files: {len(names)}  ({names[0]} .. {names[-1]})"] + report_lines(load_periods(out))
 
 
@@ -411,10 +413,11 @@ def run_golden(out_dir: Path, raw_dir: Path, ids: Path | None = None) -> int:
     if isins is None:
         return 2
     rows, skipped = golden_rows(periods, isins)
+    # A period the page no longer links stays in raw_dir: it keeps the day it was last retrieved.
+    date = retrieval.dates(raw_dir, out_dir / "manifest.csv")
+    shas = [sha256_file(raw_dir / p.name) for p in periods]
+    manifest = [[ISSUER, p.name, BASE_URL + p.name, date(p.name, h), h, LICENCE] for p, h in zip(periods, shas)]
     _write_csv(out_dir / "ekeisuu_2023_2027.csv", GOLDEN_HEADER, rows)
-    stamp = raw_dir / "retrieved_on.txt"
-    retrieved_on = stamp.read_text(encoding="utf-8").strip() if stamp.exists() else RETRIEVED_ON
-    manifest = [[ISSUER, p.name, BASE_URL + p.name, retrieved_on, sha256_file(raw_dir / p.name), LICENCE] for p in periods]
     _write_csv(out_dir / "manifest.csv", MANIFEST_HEADER, manifest)
     print(f"golden rows written: {len(rows)}; left out: {skipped}")
     return 0
@@ -472,6 +475,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     pf = sub.add_parser("fetch", help="download the MoF page, the Ekeisuu files and the notice")
     pf.add_argument("--out", default=str(root / "data" / "raw" / "mof"))
+    pf.add_argument("--manifest", default=str(root / "data" / "golden" / "mof" / "manifest.csv"),
+                    help="golden manifest that dates the stored files")
     for name, default in (("instruments", "instruments"), ("golden", "golden/mof")):
         sp = sub.add_parser(name)
         sp.add_argument("--raw", default=str(root / "data" / "raw" / "mof"))
@@ -489,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(bad))
         return 0 if counts["coef_rounded_ok"] == counts["coef_cells"] else 1
     if a.cmd == "fetch":
-        print("\n".join(fetch(Path(a.out))))
+        print("\n".join(fetch(Path(a.out), Path(a.manifest))))
         return 0
     if a.cmd == "instruments":
         return run_instruments(Path(a.out), Path(a.raw))

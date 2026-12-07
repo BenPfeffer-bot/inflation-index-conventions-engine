@@ -78,6 +78,20 @@ def test_diff_revision_after_a_flash_is_compared_with_the_final(tmp_path: Path) 
     d = _diff(tmp_path, flash + OCT, flash + OCT + oct_r1)
     assert [(o.value, n.value) for o, n in d.revised] == [("402.1", "402.3")]
 
+
+def test_diff_flash_revision_is_compared_with_the_flash(tmp_path: Path) -> None:
+    flash = OCT.replace("402.1,final", "401.9,flash")
+    flash_r1 = OCT.replace("402.1,final,0", "402.0,flash,1")
+    d = _diff(tmp_path, flash + OCT, flash + OCT + flash_r1)
+    assert [(o.vintage, o.value, n.value) for o, n in d.revised] == [("flash", "401.9", "402.0")]
+
+
+def test_diff_final_after_a_flash_is_new(tmp_path: Path) -> None:
+    """merge_fixings appends it at revision 0 of its own chain: no stored row changed."""
+    flash = OCT.replace("402.1,final", "401.9,flash")
+    d = _diff(tmp_path, flash, flash + OCT)
+    assert [(f.vintage, f.value) for f in d.new] == [("final", "402.1")] and d.revised == []
+
 # ---- decision table: one case per branch ------------------------------------------
 
 
