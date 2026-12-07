@@ -36,7 +36,7 @@ document = "U.S. Department of the Treasury, Fiscal Data, API Documentation, sec
 url = "https://fiscaldata.treasury.gov/api-documentation/"
 section = "« The data is offered free, without restriction, and available to copy, adapt, redistribute, or otherwise use for non-commercial or commercial purposes. »"
 retrieved_on = "2026-12-02"
-note = "Same sentence on https://fiscaldata.treasury.gov/about-us/ (« The data on this site is available to copy, adapt, redistribute, or otherwise use for non-commercial and commercial purposes. »). No attribution requirement stated; the words « public domain » do not appear. The dataset page tips-cpi-data names no licence. TreasuryDirect PDF td-cpi-2601 has no page read."
+note = "Same sentence on https://fiscaldata.treasury.gov/about-us/ (« The data on this site is available to copy, adapt, redistribute, or otherwise use for non-commercial and commercial purposes. »). No attribution requirement stated; the words « public domain » do not appear. The dataset page tips-cpi-data names no licence. The TreasuryDirect terms are in licence-treasurydirect; no stored value cites td-cpi-2601."
 
 [licence-finanzagentur]
 document = "Bundesrepublik Deutschland - Finanzagentur GmbH, Impressum, section « Hinweis zum Urheber-/Nutzungsrecht »"
