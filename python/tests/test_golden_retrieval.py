@@ -1,6 +1,7 @@
 """A golden manifest gives each raw file the day it was actually retrieved (no network)."""
 
 import csv
+import os
 import shutil
 from pathlib import Path
 
@@ -196,12 +197,12 @@ def test_fetch_command_keeps_a_file_the_stored_manifest_dates(tmp_path, monkeypa
     assert {n: (raw / n).read_bytes() for n in names} == {n: b"stored " + n.encode() for n in names}
 
 
-HOLD = """import sys, time
+HOLD = """import sys
 from pathlib import Path
 from iice.ingest.common import writer_lock
 with writer_lock(Path(sys.argv[1])):
     print("held", flush=True)
-    time.sleep(1.5)
+    sys.stdin.readline()
 """
 
 
@@ -209,40 +210,188 @@ with writer_lock(Path(sys.argv[1])):
 def test_a_writer_waits_for_another_command_writing_its_raw_dir(tmp_path, monkeypatch, entry):
     """Module commands (python -m iice.golden.tesoro fetch, ...) do not take iice fetch's lock. Another
     command writing the same raw directory between this one's check of the stored file and its last
-    write (replace, then retrieval record) could make it replace newer content: it waits instead."""
+    write (replace, then retrieval record) could make it replace newer content: it waits instead.
+    The other command releases on a signal, and nothing is written before it."""
     import hashlib
     import subprocess
     import sys
-    import time
+    import threading
 
     from iice.ingest import common
 
     raw = tmp_path / "raw"
     raw.mkdir()
-    holder = subprocess.Popen([sys.executable, "-c", HOLD, str(raw)], stdout=subprocess.PIPE, text=True)
+    monkeypatch.setattr(common, "_pace", lambda url: None)
+    monkeypatch.setattr(common, "_fetch", lambda url, timeout: b"a\nb\n")
+    lines = lambda p: p.read_text().split()  # noqa: E731
+    if entry == "download":
+        name = "a.csv"
+        write = lambda: common.download("https://example.test/a.csv", raw / name, lines)  # noqa: E731
+    else:
+        from iice.golden import tesoro
+
+        spec = tesoro.FILES[0]
+        name = spec.name
+        monkeypatch.setattr(tesoro, "FILES", [spec])
+        monkeypatch.setattr(tesoro, "today", lambda: "2026-12-07")
+        monkeypatch.setattr(tesoro, "download", lambda url, dest, check: dest.write_bytes(b"a\nb\n") and b"a\nb\n")
+        monkeypatch.setattr(tesoro, "load_files", lambda raw_dir: [])
+        write = lambda: tesoro.fetch(raw)  # noqa: E731
+    holder = subprocess.Popen([sys.executable, "-c", HOLD, str(raw)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, text=True)
+    errors: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            write()
+        except BaseException as e:  # noqa: BLE001  (reported by the assert below)
+            errors.append(e)
+
+    writer = threading.Thread(target=run)
     try:
         assert holder.stdout.readline().strip() == "held"
-        monkeypatch.setattr(common, "_pace", lambda url: None)
-        monkeypatch.setattr(common, "_fetch", lambda url, timeout: b"a\nb\n")
-        lines = lambda p: p.read_text().split()  # noqa: E731
-        t0 = time.monotonic()
-        if entry == "download":
-            common.download("https://example.test/a.csv", raw / "a.csv", lines)
-            name = "a.csv"
-        else:
-            from iice.golden import tesoro
-
-            spec = tesoro.FILES[0]
-            name = spec.name
-            monkeypatch.setattr(tesoro, "FILES", [spec])
-            monkeypatch.setattr(tesoro, "today", lambda: "2026-12-07")
-            monkeypatch.setattr(tesoro, "download", lambda url, dest, check: dest.write_bytes(b"a\nb\n") and b"a\nb\n")
-            monkeypatch.setattr(tesoro, "load_files", lambda raw_dir: [])
-            tesoro.fetch(raw)
-        waited = time.monotonic() - t0
+        writer.start()
+        writer.join(timeout=1.0)
+        assert writer.is_alive() and not (raw / name).exists(), "wrote while another command held the lock"
+        holder.stdin.write("release\n")
+        holder.stdin.flush()
+        writer.join(timeout=30)
     finally:
+        holder.stdin.close()
         holder.wait(timeout=10)
-    assert waited >= 0.5
+    assert not writer.is_alive() and not errors, errors
     assert (raw / name).read_bytes() == b"a\nb\n"
     if entry == "tesoro fetch":  # the record was written under the same lock as the file
         assert retrieval.dates(raw, raw / "no-manifest")(name, hashlib.sha256(b"a\nb\n").hexdigest()) == "2026-12-07"
+
+
+def test_two_threads_never_hold_the_writer_lock_at_once(tmp_path):
+    """The lock is re-entrant for the thread that holds it, not for every thread of the process."""
+    import threading
+
+    from iice.ingest.common import writer_lock
+
+    entered_a, release_a, entered_b = threading.Event(), threading.Event(), threading.Event()
+    errors: list[BaseException] = []
+
+    def a() -> None:
+        try:
+            with writer_lock(tmp_path):
+                with writer_lock(tmp_path):  # re-entrant in its own thread
+                    entered_a.set()
+                    release_a.wait(10)
+        except BaseException as e:  # noqa: BLE001
+            errors.append(e)
+
+    def b() -> None:
+        try:
+            with writer_lock(tmp_path):
+                entered_b.set()
+        except BaseException as e:  # noqa: BLE001
+            errors.append(e)
+
+    # daemon: a regression that deadlocks fails the asserts below without holding pytest at exit
+    ta, tb = threading.Thread(target=a, daemon=True), threading.Thread(target=b, daemon=True)
+    ta.start()
+    assert entered_a.wait(10)
+    tb.start()
+    assert not entered_b.wait(0.5), "a second thread entered while the first held the lock"
+    release_a.set()
+    ta.join(10)
+    tb.join(10)
+    assert entered_b.is_set() and not errors, errors
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
+def test_a_forked_child_waits_for_the_writer_lock_and_then_takes_it(tmp_path):
+    """A child forked while another thread of its parent holds the lock inherits neither that hold
+    nor its file: it waits for the parent to release, then takes the lock."""
+    import signal
+    import threading
+    import warnings
+
+    from iice.ingest.common import writer_lock
+
+    entered, release = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        with writer_lock(tmp_path):
+            entered.set()
+            release.wait(30)
+
+    holder = threading.Thread(target=hold, daemon=True)
+    holder.start()
+    assert entered.wait(10)
+    r, w = os.pipe()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)  # fork with threads: the case under test
+        pid = os.fork()
+    if pid == 0:  # child: exit 0 once it holds the lock, killed by the alarm if it never does
+        os.close(r)
+        signal.alarm(15)
+        try:
+            with writer_lock(tmp_path):
+                os.write(w, b"in")
+            os._exit(0)
+        except BaseException:
+            os._exit(3)
+    os.close(w)
+    try:
+        import select
+
+        assert select.select([r], [], [], 1.0)[0] == [], "the child took the lock while the parent held it"
+        release.set()
+        holder.join(10)
+        _, status = os.waitpid(pid, 0)
+        assert os.read(r, 2) == b"in" and os.waitstatus_to_exitcode(status) == 0
+    finally:
+        release.set()
+        os.close(r)
+
+
+@pytest.mark.skipif(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+                    reason="needs POSIX permissions and a non-root user")
+def test_the_writer_lock_needs_no_write_access_to_the_parent(tmp_path):
+    """`--raw /mnt/cache` with /mnt read-only: the lock lives inside the directory written."""
+    from iice.ingest.common import WRITER_LOCK, writer_lock
+
+    raw = tmp_path / "ro" / "cache"
+    raw.mkdir(parents=True)
+    raw.parent.chmod(0o555)
+    try:
+        with writer_lock(raw):
+            (raw / "a.csv").write_text("a\n")
+    finally:
+        raw.parent.chmod(0o755)
+    assert sorted(p.name for p in raw.iterdir()) == [WRITER_LOCK, "a.csv"]
+
+
+def test_a_waiting_writer_on_windows_keeps_waiting_past_msvcrt_retries(monkeypatch, tmp_path):
+    """msvcrt.locking(LK_LOCK) gives up with EDEADLOCK (= EDEADLK on Windows) after ten one-second
+    tries, shorter than a download held under the lock: the wait retries on that error only."""
+    import errno
+    import sys
+    import types
+
+    from iice.ingest import common
+
+    calls: list[int] = []
+
+    def locking(fd, mode, n):
+        calls.append(mode)
+        if len(calls) < 3:
+            raise OSError(errno.EDEADLK, "Resource deadlock avoided")
+
+    fake = types.SimpleNamespace(LK_LOCK=1, LK_NBLCK=2, LK_UNLCK=0, locking=locking)
+    monkeypatch.setitem(sys.modules, "msvcrt", fake)
+    monkeypatch.setattr(common.os, "name", "nt")
+    with open(tmp_path / "lock", "w+b") as fh:
+        common.lock(fh, wait=True)
+        assert calls == [1, 1, 1]
+
+        def denied(fd, mode, n):
+            raise OSError(errno.EBADF, "Bad file descriptor")
+
+        fake.locking = denied
+        with pytest.raises(OSError, match="Bad file"):
+            common.lock(fh, wait=True)

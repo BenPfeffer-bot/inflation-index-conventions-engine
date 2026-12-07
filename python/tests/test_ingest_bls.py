@@ -18,7 +18,7 @@ except ImportError:  # running from a checkout without the package installed
 import pytest
 
 from iice.ingest import bls
-from iice.ingest.common import FIXINGS_HEADER, read_fixings
+from iice.ingest.common import FIXINGS_HEADER, WRITER_LOCK, read_fixings
 
 FIXTURES = Path(__file__).parent / "fixtures" / "bls"
 
@@ -174,7 +174,7 @@ def test_fetch_in_a_new_year_replaces_the_superseded_last_chunk(tmp_path, monkey
     bls.fetch_bls(raw, last_year=2026)
     assert (raw / bls.raw_filename(2023, 2026)).exists()
     s = bls.fetch_bls(raw, last_year=2027)
-    names = sorted(p.name for p in raw.iterdir())
+    names = sorted(p.name for p in raw.iterdir() if p.name != WRITER_LOCK)
     assert bls.raw_filename(2023, 2027) in names and bls.raw_filename(2023, 2026) not in names
     assert len(names) == len(bls.chunks(bls.FIRST_YEAR, 2027))
     assert s.values["2026-10"] == "337.511"

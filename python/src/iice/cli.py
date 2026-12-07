@@ -399,21 +399,57 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+class _StdoutClosed(BaseException):
+    """The reader closed stdout. Not an Exception, so the per-source `except Exception` of
+    `cmd_fetch` does not report it as a failed source."""
+
+
+class _GuardedStdout:
+    """sys.stdout while a command runs. Only a failed write or flush of stdout itself counts as a
+    closed reader: BrokenPipeError on POSIX, EINVAL on Windows. The same errors from a socket or a
+    file inside the command are raised as they are."""
+
+    def __init__(self, stream):
+        self._stream = stream
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+    def _call(self, op, *args):
+        try:
+            return op(*args)
+        except OSError as e:
+            if isinstance(e, BrokenPipeError) or (os.name == "nt" and e.errno == errno.EINVAL):
+                raise _StdoutClosed from e
+            raise
+
+    def write(self, text):
+        return self._call(self._stream.write, text)
+
+    def flush(self):
+        return self._call(self._stream.flush)
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
+    return int(args.func(args))
+
+
+def command() -> int:
+    """The `iice` command. It runs once per process, so it alone may swap the process's stdout."""
+    stdout = sys.stdout
+    sys.stdout = _GuardedStdout(stdout)
     try:
-        code = int(args.func(args))
+        code = main()
         sys.stdout.flush()
         return code
-    except OSError as e:
-        # The reader closed stdout (`iice explain ... | head -1`): BrokenPipeError on POSIX, EINVAL on
-        # Windows. Stop quietly, as Unix tools do; stdout goes to devnull so the flush at exit does not
-        # raise again (Python docs, "Note on SIGPIPE").
-        if not (isinstance(e, BrokenPipeError) or (os.name == "nt" and e.errno == errno.EINVAL)):
-            raise
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    except _StdoutClosed:
+        # `iice explain ... | head -1`: stop quietly, as Unix tools do. stdout goes to devnull so the
+        # flush at exit does not raise again (Python docs, "Note on SIGPIPE").
+        os.dup2(os.open(os.devnull, os.O_WRONLY), stdout.fileno())
         return 1
-
+    finally:
+        sys.stdout = stdout
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(command())
