@@ -78,7 +78,7 @@ document = "Ministero dell'Economia e delle Finanze, Dipartimento del Tesoro, No
 url = "https://www.dt.mef.gov.it/it/privacy.html"
 section = "« Per fini di lucro è consentito utilizzare, copiare e distribuire i documenti e le relative immagini disponibili su questo sito solo dietro permesso scritto »"
 retrieved_on = "2026-12-07"
-note = "Attribution: « Le note di copyright, gli autori ove indicati o la fonte stessa devono in tutti i casi essere citati ». Same section: contents incl. tables « sono protetti ai sensi della normativa in tema di opere dell'ingegno »; deep linking forbidden. Non-profit use is allowed only a contrario (no explicit grant); profit use needs written permission of the Dipartimento del Tesoro. English text at https://www.dt.mef.gov.it/en/privacy.html. https://www.dt.mef.gov.it/it/note_legali.html is an empty shell; the footer « note legali » links point to /it/privacy.html."
+note = "Attribution: « Le note di copyright, gli autori ove indicati o la fonte stessa devono in tutti i casi essere citati ». Same section: contents incl. tables « sono protetti ai sensi della normativa in tema di opere dell'ingegno »; deep linking forbidden. The page grants no reuse explicitly, for any purpose, so redistribution stays UNVERIFIED (docs/DATA_LICENCES.md); profit use needs the written permission of the Dipartimento del Tesoro. English text at https://www.dt.mef.gov.it/en/privacy.html. https://www.dt.mef.gov.it/it/note_legali.html is an empty shell; the footer « note legali » links point to /it/privacy.html."
 
 [licence-treasurydirect]
 document = "Bureau of the Fiscal Service, TreasuryDirect, Terms & Conditions (sections 1 and 2)"
