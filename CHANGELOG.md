@@ -80,14 +80,14 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
 - Coupon floors are `UNVERIFIED` for OAT€i, OATi and BTP€i. The engine does not use them.
 - JGBi: the revised-fixing policy is `UNVERIFIED`. The rebasing chain does not reproduce
   issues 17 to 21, so the golden data leaves them out.
-- DBR€i, BTP€i and SPGB€i: the engine refuses dates before the issuers' 2016 switch from
+- DBR€i, BTP€i, SPGB€i and OAT€i: the engine refuses dates before the issuers' 2016 switch from
   HICPxT 2005=100 to 2015=100 (`MissingFixing`), because the store holds no 2005=100
   series. Two SPGB€i bonds have no ISIN in the available ECB lists, so the golden data
   leaves them out.
 - OAT€i: the instruments carry base references in 2025=100 only, so the engine computes
   OAT€i index ratios from 2 March 2026 and refuses earlier dates (`RebasingRuleMissing`).
   OATi index ratios are refused in base 2015, from 2016-03-02 to 2026-03-01, for the same
-  reason. Reference indices on those dates are computed.
+  reason. Reference indices on those dates are computed (OAT€i from 2 March 2016).
 - UK gilts: the golden data leaves out 43 index ratios of matured gilts, dated between
   the ex-dividend date and redemption.
 - The AFT and DMO golden files are never refreshed. A change in those issuers' figures
