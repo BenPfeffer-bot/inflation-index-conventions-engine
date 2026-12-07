@@ -79,11 +79,11 @@ extract = "Qualora l’indice dei prezzi dovesse subire revisioni successivament
 
 [rebasing_rule]
 value = "published_base_index"
-switches = [{ from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-01" }]
+switches = [{ from_base = "2005=100", to_base = "2015=100", effective_from = "2016-03-01" }, { from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-01" }]
 source = "mef-rebase-2025"
 status = "VERIFIED"
 extract = "I Coefficienti di Indicizzazione (CI) giornalieri (giorno d del mese m), dal 1° marzo 2026 in poi, sono ottenuti troncando alla sesta cifra decimale e arrotondando alla quinta il risultato del seguente rapporto"
-note = "mef-rebase-2025 §1-2: CRB = IE dic 2025 base 2025 / IE dic 2025 base 2015 (« pari a 128,89 »), « presa senza arrotondamenti »; IR (data emissione) base 2025 = IR base 2015 * CRB, « ottenuto troncando il risultato alla sesta cifra decimale e arrotondando alla quinta cifra ». The rebased base IR is published per ISIN in the coefficient file footers (data/instruments). Example IT0005588881: 123.84667 x 100.61/128.89 = 96.6732366... -> 96.67324, as published. The switch date (1 March 2026) differs from the Finanzagentur one (2 March 2026)."
+note = "mef-rebase-2025 §1-2: CRB = IE dic 2025 base 2025 / IE dic 2025 base 2015 (« pari a 128,89 »), « presa senza arrotondamenti »; IR (data emissione) base 2025 = IR base 2015 * CRB, « ottenuto troncando il risultato alla sesta cifra decimale e arrotondando alla quinta cifra ». The rebased base IR is published per ISIN in the coefficient file footers (data/instruments). Example IT0005588881: 123.84667 x 100.61/128.89 = 96.6732366... -> 96.67324, as published. The switch date (1 March 2026) differs from the Finanzagentur one (2 March 2026). The 2005=100 -> 2015=100 switch of 2016-03-01 comes from mef-rebase-2015 point 3: « dal 1° Marzo 2016 in poi ». Dates before it need 2005=100 fixings, which the store does not hold: refused (MissingFixing)."
 
 [missing_fixing]
 value = "error"

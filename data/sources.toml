@@ -37,6 +37,13 @@ url = "https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionel
 section = "sheet Deutsch: header rows (Basisindex, dates), daily rows"
 retrieved_on = "2026-11-30"
 
+[mef-rebase-2015]
+document = "MEF Dipartimento del Tesoro, BTP€i - Nota sul ribasamento dell'Indice Armonizzato dei Prezzi al Consumo ex-tabacco (2015=100) (PDF, 2 pages)"
+url = "https://www.dt.mef.gov.it/export/sites/sitodt/modules/documenti_it/debito_pubblico/coefficienti_indicizzazione/BTPEi_Nota_Ribasamento_Indice_IAPC_2015x100.pdf"
+section = "point 3, p.1-2: « I Coefficienti di Indicizzazione (CI) giornalieri (giorno d del mese m), dal 1° Marzo 2016 in poi, sono ottenuti troncando alla sesta cifra decimale e arrotondando alla quinta »"
+retrieved_on = "2026-12-07"
+note = "sha256 3cb6c74efa706aff97d6e9311e62b6de0ac48f60735475c9d968a72d761df92f; linked from the MEF outstanding page (data/raw/mef/pages/outstanding.html). Same note: IE dic 2015 base 2005 « pari a 117,21 »."
+
 [isda-rebase-2026]
 document = "ISDA Market Practice Note, inflation rebasing guidance, rev. 12 Mar 2026"
 url = "https://www.isda.org/a/pECgE/Inflation-Rebasing-Market-Guidance-022626.pdf"
