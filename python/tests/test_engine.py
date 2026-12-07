@@ -195,6 +195,24 @@ def test_the_rebase_step_cites_the_source_of_its_own_switch(shipped: iice.Engine
     assert [s["fields"]["source"] for s in steps] == ([source] if source else [])
 
 
+def test_the_coupon_floor_field_does_not_change_any_number(tmp_path: Path) -> None:
+    """coupon_floor is UNVERIFIED for some families and the engine does not use it (CHANGELOG)."""
+    data = tmp_path / "data"
+    for d in ("indices", "conventions", "instruments", "fixings", "sources"):
+        shutil.copytree(REPO / "data" / d, data / d)
+    shutil.copy(REPO / "data" / "sources.toml", data / "sources.toml")
+    conv = data / "conventions" / "BTP_EI.toml"
+    text = conv.read_text(encoding="utf-8")
+    before = iice.Engine.from_data_dir(str(data))
+    flipped = text.replace('[coupon_floor]\nvalue = "none"', '[coupon_floor]\nvalue = "coupon_floor"', 1)
+    assert flipped != text
+    conv.write_text(flipped, encoding="utf-8")
+    after = iice.Engine.from_data_dir(str(data))
+    for d in (dt.date(2021, 6, 15), dt.date(2026, 6, 15)):
+        assert after.index_ratio("IT0005138828", d).value == before.index_ratio("IT0005138828", d).value
+    assert after.redemption_ratio("IT0004243512").value == before.redemption_ratio("IT0004243512").value
+
+
 def test_missing_fixing_names_the_month(mini: iice.Engine) -> None:
     with pytest.raises(iice.MissingFixing) as e:
         mini.reference_index(BOND, dt.date(2026, 6, 10))
