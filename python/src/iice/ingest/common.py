@@ -26,10 +26,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from pathlib import Path
 from decimal import Decimal
-from typing import Callable, Iterable, Sized
+from typing import IO, Callable, Iterable, Iterator, Sized
 
 FIXINGS_HEADER = [
     "index_id",
@@ -72,6 +73,69 @@ def _ssl_context() -> ssl.SSLContext:
     return ctx
 
 
+def open_lock(path: Path) -> IO[bytes]:
+    """Open (create) a lock file, refusing a symbolic link in its place: a link would create the file
+    anywhere. O_NOFOLLOW where the OS has it; elsewhere (Windows) a check before opening."""
+    if path.is_symlink():
+        raise OSError(f"{path} is a symbolic link")
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o644)
+    return os.fdopen(fd, "r+b")
+
+
+def lock(fh: IO[bytes], *, wait: bool) -> None:
+    """Take the exclusive OS lock on an open lock file. Raises OSError if another process holds it and
+    not `wait`. The OS releases it when the file is closed or the process ends."""
+    if os.name == "nt":
+        import msvcrt
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fh, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+
+
+def unlock(fh: IO[bytes]) -> None:
+    if os.name == "nt":
+        import msvcrt
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+    # POSIX: closing the file releases the flock
+
+
+_writing: dict[Path, int] = {}  # directories this process holds the writer lock of -> depth
+
+
+@contextmanager
+def writer_lock(directory: Path) -> Iterator[None]:
+    """One writer at a time in `directory`, across processes, waiting for the other one.
+
+    Every command that replaces a file there holds it from its check of the stored file to its last
+    write: `download`, and `iice.golden.retrieval.download_and_record` through the retrieval record.
+    The module commands (python -m iice.golden.tesoro fetch, ...) do not take iice fetch's lock, so
+    without it one could replace content another had just installed. Re-entrant within a process.
+    The lock file is `.<name>.lock` beside the directory."""
+    key = Path(directory).resolve()
+    if key in _writing:
+        _writing[key] += 1
+        try:
+            yield
+        finally:
+            _writing[key] -= 1
+        return
+    key.mkdir(parents=True, exist_ok=True)
+    fh = open_lock(key.parent / f".{key.name}.lock")  # beside the directory: listings of it never see it
+    try:
+        lock(fh, wait=True)
+        _writing[key] = 1
+        try:
+            yield
+        finally:
+            del _writing[key]
+            unlock(fh)
+    finally:
+        fh.close()
+
+
 def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_ok: bool = False,
              timeout: float = 60.0) -> bytes:
     """Download `url` and replace `dest` only once the new content is checked; return the bytes received.
@@ -90,6 +154,12 @@ def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_
     """
     _pace(url)
     data = _fetch(url, timeout)
+    with writer_lock(dest.parent):
+        return _replace_checked(url, dest, validate, data, shrink_ok)
+
+
+def _replace_checked(url: str, dest: Path, validate: Callable[[Path], Sized], data: bytes, shrink_ok: bool) -> bytes:
+    """`download` once the body arrived, under the writer lock of `dest`'s directory."""
     while True:
         dest.parent.joinpath(".part").mkdir(parents=True, exist_ok=True)
         try:
