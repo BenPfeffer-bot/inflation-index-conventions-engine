@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import errno
 import hashlib
 import json
 import os
@@ -404,9 +405,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         code = int(args.func(args))
         sys.stdout.flush()
         return code
-    except BrokenPipeError:
-        # The reader closed stdout (`iice explain ... | head -1`): stop quietly, as Unix tools do. stdout
-        # goes to devnull so the flush at exit does not raise again (Python docs, "Note on SIGPIPE").
+    except OSError as e:
+        # The reader closed stdout (`iice explain ... | head -1`): BrokenPipeError on POSIX, EINVAL on
+        # Windows. Stop quietly, as Unix tools do; stdout goes to devnull so the flush at exit does not
+        # raise again (Python docs, "Note on SIGPIPE").
+        if not (isinstance(e, BrokenPipeError) or (os.name == "nt" and e.errno == errno.EINVAL)):
+            raise
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 1
 
