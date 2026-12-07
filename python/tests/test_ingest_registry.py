@@ -6,7 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from iice.golden import retrieval
 from iice.ingest import registry
+from iice.ingest.common import sha256_file
 
 FIX = Path(__file__).parent / "fixtures"
 REPO = Path(__file__).resolve().parents[2]
@@ -37,7 +39,13 @@ def test_treasury_leaves_out_tips_without_an_instrument_definition(tmp_path, mon
     from iice.golden import treasury
 
     shutil.copytree(FIX / "treasury", tmp_path / "raw" / "treasury")
-    monkeypatch.setattr(treasury, "cmd_fetch", lambda raw: 0)  # no network: the raw pages are in place
+
+    def fetched(raw):  # no network: the raw pages are in place, as a fetch leaves them
+        for ds in treasury.DATASETS:
+            retrieval.record(raw, treasury.manifest_file(ds), treasury.raw_sha256(raw, ds), "2026-12-01")
+        return 0
+
+    monkeypatch.setattr(treasury, "cmd_fetch", fetched)
     (tmp_path / "instruments").mkdir()
     shutil.copy(REPO / "data" / "instruments" / "US912810FD55.toml", tmp_path / "instruments")
     stats = registry.SOURCES["treasury"](tmp_path)
@@ -57,7 +65,9 @@ def test_mof_reports_issues_without_an_instrument(tmp_path, monkeypatch):
     shutil.copytree(FIX / "mof", raw)
     (raw / "isins.csv").write_text("issue,isin,source_key\n" + "".join(
         f"{i},{mof.instrument_id(i)},mof-coef\n" for i in range(22, 30)), encoding="utf-8")
-    monkeypatch.setattr(mof, "fetch", lambda out: [])  # no network: the workbooks are in place
+    for p in raw.glob("Ekeisuu*.xls"):  # no network: the workbooks are in place, as a fetch leaves them
+        retrieval.record(raw, p.name, sha256_file(p), "2026-12-01")
+    monkeypatch.setattr(mof, "fetch", lambda out, manifest=None: [])
     stats = registry.SOURCES["mof"](tmp_path)
     assert stats["unknown_instruments"] == [30, 31]
     rows = list(csv.DictReader((tmp_path / "golden" / "mof" / "ekeisuu_2023_2027.csv").open(encoding="utf-8")))

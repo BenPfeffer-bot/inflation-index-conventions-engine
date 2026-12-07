@@ -79,7 +79,7 @@ def test_same_records_keep_the_stored_bytes(tmp_path, serve):
     served = before.replace(b"18/11/26 11:00:00", b"03/12/26 21:52:47")
     assert served != before
     serve(served)
-    assert common.download("https://x/eurostat", dest, _eurostat_months) == before
+    assert common.download("https://x/eurostat", dest, _eurostat_months) == served
     assert dest.read_bytes() == before and not (dest.parent / ".part").exists()
     serve(served.replace(b"100.61", b"100.62"))  # a revision is written
     common.download("https://x/eurostat", dest, _eurostat_months)
@@ -624,3 +624,109 @@ def test_mef_inventory_that_loses_a_csv_file_is_not_saved(tmp_path, mef_site):
     with pytest.raises(ValueError, match="kept"):
         mef._save_inventory(raw, lost)
     assert (raw / "inventory.json").read_bytes() == before
+
+
+def test_finanzagentur_unknown_retrieval_leaves_every_golden_file_unchanged(tmp_path):
+    """Offline build of archives no fetch recorded: the retrieval date lookup fails before any golden
+    file is written, so the stored set stays whole."""
+    pytest.importorskip("openpyxl")
+    from test_ingest_golden import ROWS, make_archive
+
+    raw, out = tmp_path / "raw", tmp_path / "golden"
+    raw.mkdir()
+    out.mkdir()
+    for fname in finanzagentur.ARCHIVES:
+        make_archive(raw / fname, ROWS)
+    stored = {csv_name: f"stored {csv_name}\n" for csv_name, _, _ in finanzagentur.ARCHIVES.values()}
+    for name, text in stored.items():
+        (out / name).write_text(text)
+    with pytest.raises(Exception, match="fetch it again"):
+        finanzagentur.run(out, raw, offline=True, retrieved_on="2026-12-06", instruments_dir=None)
+    assert {p.name: p.read_text() for p in out.iterdir()} == stored
+
+
+def test_finanzagentur_dates_the_bytes_it_keeps_not_the_values_it_confirms(tmp_path, serve):
+    """A republished archive whose records equal the stored ones, in other bytes (here the zip entry
+    times): the stored file stays, and so does the day it was retrieved. The same bytes received
+    again are a retrieval of that content, dated the day of the run."""
+    pytest.importorskip("openpyxl")
+    import csv
+    import zipfile
+    from test_ingest_golden import ROWS, make_archive
+
+    from iice.golden import retrieval
+    from iice.ingest.common import sha256_file
+
+    raw, out = tmp_path / "raw", tmp_path / "golden"
+    raw.mkdir()
+    make_archive(tmp_path / "a.xlsx", ROWS)  # once: two builds a second apart differ in their zip times
+    stored = (tmp_path / "a.xlsx").read_bytes()
+    for fname in finanzagentur.ARCHIVES:
+        (raw / fname).write_bytes(stored)
+        retrieval.record(raw, fname, sha256_file(raw / fname), "2026-12-01")
+    other = tmp_path / "other.xlsx"
+    with zipfile.ZipFile(raw / FA_FILE) as src, zipfile.ZipFile(other, "w") as dst:
+        for info in src.infolist():
+            info.date_time = (2026, 12, 6, 9, 0, 0)
+            dst.writestr(info, src.read(info))
+    assert other.read_bytes() != stored
+
+    def dates():
+        with open(out / "manifest.csv", newline="", encoding="utf-8") as fh:
+            return {r["file"]: r["retrieved_on"] for r in csv.DictReader(fh)}
+
+    serve(other.read_bytes())
+    finanzagentur.run(out, raw, offline=False, retrieved_on="2026-12-06", instruments_dir=None)
+    assert (raw / FA_FILE).read_bytes() == stored
+    assert set(dates().values()) == {"2026-12-01"}
+
+    serve(stored)
+    finanzagentur.run(out, raw, offline=False, retrieved_on="2026-12-06", instruments_dir=None)
+    assert set(dates().values()) == {"2026-12-06"}
+
+
+def test_finanzagentur_replaces_undated_bytes_with_the_response_it_dates(tmp_path, serve):
+    """A cached archive with no retrieval date anywhere (no record, no manifest row), and a response
+    with equal records in other bytes: the response replaces it and is dated, so the fetch succeeds
+    instead of failing the same way on every retry."""
+    pytest.importorskip("openpyxl")
+    import csv
+    import zipfile
+    from test_ingest_golden import ROWS, make_archive
+
+    from iice.ingest.common import sha256_file
+
+    raw, out = tmp_path / "raw", tmp_path / "golden"
+    raw.mkdir()
+    for fname in finanzagentur.ARCHIVES:
+        make_archive(raw / fname, ROWS)
+    other = tmp_path / "other.xlsx"
+    with zipfile.ZipFile(raw / FA_FILE) as src, zipfile.ZipFile(other, "w") as dst:
+        for info in src.infolist():
+            info.date_time = (2026, 12, 6, 9, 0, 0)
+            dst.writestr(info, src.read(info))
+    serve(other.read_bytes())
+    finanzagentur.run(out, raw, offline=False, retrieved_on="2026-12-06", instruments_dir=None)
+    assert (raw / FA_FILE).read_bytes() == other.read_bytes()
+    with open(out / "manifest.csv", newline="", encoding="utf-8") as fh:
+        rows = {r["file"]: (r["retrieved_on"], r["sha256"]) for r in csv.DictReader(fh)}
+    assert rows[FA_FILE] == ("2026-12-06", sha256_file(other))
+
+
+def test_finanzagentur_dates_each_archive_the_day_it_is_received(tmp_path, serve, monkeypatch):
+    """A fetch that passes midnight between the two archives: each gets the day of its own download."""
+    pytest.importorskip("openpyxl")
+    import csv
+    from test_ingest_golden import ROWS, make_archive
+
+    from iice.ingest import registry
+
+    make_archive(tmp_path / "a.xlsx", ROWS)
+    serve((tmp_path / "a.xlsx").read_bytes())
+    days = iter(["2026-12-06", "2026-12-07"])
+    monkeypatch.setattr(finanzagentur, "today", lambda: next(days))
+    monkeypatch.setattr(registry, "today", lambda: "2026-12-06")  # the day the run started
+    registry.SOURCES["finanzagentur"](tmp_path)
+    with open(tmp_path / "golden" / "finanzagentur" / "manifest.csv", newline="", encoding="utf-8") as fh:
+        got = [r["retrieved_on"] for r in csv.DictReader(fh)]
+    assert got == ["2026-12-06", "2026-12-07"]

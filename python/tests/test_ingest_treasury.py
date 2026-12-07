@@ -18,7 +18,7 @@ except ImportError:
 
 import pytest
 
-from iice.golden import treasury  # noqa: E402
+from iice.golden import retrieval, treasury  # noqa: E402
 from iice.ingest.validate import check_instrument_keys, tomllib  # noqa: E402
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "treasury"
@@ -137,6 +137,8 @@ def test_golden_rejects_ref_cpi_differing_between_cusips():
 def test_cmd_golden_writes_years_and_manifest(tmp_path):
     raw = tmp_path / "raw"
     shutil.copytree(FIX, raw)
+    for ds in treasury.DATASETS:  # an earlier fetch
+        retrieval.record(raw, treasury.manifest_file(ds), treasury.raw_sha256(raw, ds), "2026-12-01")
     out = tmp_path / "golden"
     assert treasury.cmd_golden(raw, out) == 0
     assert sorted(p.name for p in out.glob("*.csv")) == ["2025.csv", "2026.csv", "manifest.csv"]
@@ -148,6 +150,7 @@ def test_cmd_golden_writes_years_and_manifest(tmp_path):
         man = list(csv.DictReader(f))
     assert [m["url"] for m in man] == [treasury.query_url(ds) for ds in treasury.DATASETS]
     assert man[1]["sha256"] == treasury.raw_sha256(raw, treasury.DETAIL)
+    assert [m["retrieved_on"] for m in man] == ["2026-12-01", "2026-12-01"]
 
 
 def test_cmd_instruments(tmp_path):

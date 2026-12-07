@@ -118,7 +118,7 @@ def fetch(raw_dir: Path) -> list[str]:
                         lambda p, spec=spec: parse_zmi(p.read_bytes(), spec.file))
         s = parse_zmi(data, spec.file)
         months = sorted(s)
-        lines.append(f"{spec.base}: {spec.file} {len(data)} bytes sha256 {sha256_file(raw_path(raw_dir, spec))} "
+        lines.append(f"{spec.base}: {spec.file} {raw_path(raw_dir, spec).stat().st_size} bytes sha256 {sha256_file(raw_path(raw_dir, spec))} "
                      f"{len(months)} months {months[0]}..{months[-1]}")
     return lines
 

@@ -153,13 +153,16 @@ def test_crosscheck_reports_gaps_without_correcting(tmp_path):
     assert (bad["fixing_month"], bad["finanzagentur"], bad["first_publication"]) == ("2025-11", "128.70000", "128.68")
 
 
-def test_attested_rule_applied_twice_gives_no_gap(tmp_path):
+def test_attested_rule_applied_twice_gives_no_gap(tmp_path, monkeypatch):
     """ADR-0010: fixings derived from the golden files, then cross-checked against them: 0 gaps."""
     from iice.ingest import eurostat
+    monkeypatch.setitem(eurostat.ARCHIVE_FIXINGS, "2015=100", ("2025-11", "2025-12"))  # the mini archive's range
     data = _mini_data(tmp_path)
     (data / "fixings" / "HICPXT_EA.csv").unlink()
     (data / "golden" / "finanzagentur" / "archiv_referenzindex_bj2025.csv").write_text(
-        "issuer,instrument_id,date,quantity,expected,base,source_key\n", encoding="utf-8")
+        "issuer,instrument_id,date,quantity,expected,base,source_key\n"
+        "FINANZAGENTUR,DE0001030559,2026-03-01,ref_index,100.61000,2025=100,finanzagentur-archiv-bj2025\n",
+        encoding="utf-8")
     raw = tmp_path / "raw"
     raw.mkdir()
     hdr = "DATAFLOW,LAST UPDATE,freq,unit,coicop18,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG,CONF_STATUS\n"
@@ -171,8 +174,8 @@ def test_attested_rule_applied_twice_gives_no_gap(tmp_path):
         hdr + pre + "I25,TOT_X_TBC,EA,2025-12,100.61,,\n", encoding="utf-8")
     stats = eurostat.update_fixings(data / "fixings", raw, offline=True, retrieved_on="2026-11-30",
                                     golden_dir=data / "golden" / "finanzagentur")
-    assert stats["attested"] == 2 and stats["attested_differs"] == 1
-    assert sorted(stats["not_attested"]) == [("2025-10", "2015=100"), ("2025-12", "2025=100")]
+    assert stats["attested"] == 3 and stats["attested_differs"] == 1
+    assert sorted(stats["not_attested"]) == [("2025-10", "2015=100")]
     rows = read_fixings(data / "fixings" / "HICPXT_EA.csv")
     dec = [(f.value, f.vintage, f.revision, f.source_key) for f in rows if (f.ref_month, f.base) == ("2025-12", "2015=100")]
     assert dec == [("128.89", "final", 0, "finanzagentur-archiv-bj2015"), ("128.91", "revised", 1, "eurostat-hicp-api")]
@@ -200,6 +203,7 @@ def test_failed_archive_download_leaves_the_previous_golden_set_whole(tmp_path, 
         if "bj2025" in url:
             raise ValueError(f"{url}: rejected, {dest} kept: HTTP 503")
         make_archive(dest, ROWS)
+        return dest.read_bytes()
 
     monkeypatch.setattr(fa, "download", download)
     with pytest.raises(ValueError, match="bj2025"):
@@ -211,9 +215,10 @@ def test_attested_value_must_be_exact_at_two_decimals(tmp_path):
     from iice.ingest import eurostat
     g = tmp_path / "g"
     g.mkdir()
-    (g / "archiv_x.csv").write_text(
-        "issuer,instrument_id,date,quantity,expected,base,source_key\n"
-        "FINANZAGENTUR,DE0001030559,2026-03-01,ref_index,128.89100,2015=100,k\n", encoding="utf-8")
+    for csv_name, _, base in eurostat.ARCHIVES.values():
+        (g / csv_name).write_text(
+            "issuer,instrument_id,date,quantity,expected,base,source_key\n"
+            f"FINANZAGENTUR,DE0001030559,2026-03-01,ref_index,128.89100,{base},k\n", encoding="utf-8")
     with pytest.raises(ValueError, match="not exact at 2 decimals"):
         eurostat.attested_first_publications(g, "2026-11-30")
 

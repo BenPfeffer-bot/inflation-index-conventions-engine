@@ -19,8 +19,10 @@ Finanzagentur reference index on the 1st of month M *is* the fixing of M-3 as fi
 such value must be exact at Eurostat precision (2 decimals: the published 5-decimal string ends in
 "000"), otherwise the run stops and lists the cases. It is stored as `vintage=final, revision=0,
 publisher=EUROSTAT, source_key=<archive key>`; a differing current API value follows as
-`vintage=revised, revision=1`. When both agree, a single API row is kept. Months no archive covers
-keep the API value alone (revision 0, first publication not attested) and are listed.
+`vintage=revised, revision=1`. When both agree, a single API row is kept. Each archive must attest
+its own base on the 1st of every month of its fixed range (ARCHIVE_FIXINGS), otherwise the run stops
+before any download or write. Months no archive covers keep the API value alone (revision 0, first
+publication not attested) and are listed.
 
 Usage:
     python -m iice.ingest.eurostat --out data/fixings [--raw data/raw/eurostat] [--offline]
@@ -111,36 +113,75 @@ def _month_minus(d: dt.date, n: int) -> str:
     return f"{y:04d}-{m + 1:02d}"
 
 
+def _month_index(m: str) -> int:
+    return int(m[:4]) * 12 + int(m[5:]) - 1
+
+
+def _month_str(i: int) -> str:
+    return f"{i // 12:04d}-{i % 12 + 1:02d}"
+
+
+# Fixing months each Finanzagentur archive attests, fixed outside the archive: an archive that lost
+# rows at either end would otherwise narrow its own expected range. 2015=100 from 2015-12 (the archive
+# retrieved 2026-11-30, data/golden/finanzagentur/manifest.csv, starts on 2016-03-01) to the rebasing
+# link month 2025-12 (data/indices/HICPXT_EA.toml, bund-ilb-page); 2025=100 from that link month, with
+# no fixed end (the archive grows each month: its rows give the end).
+ARCHIVE_FIXINGS = {"2015=100": ("2015-12", "2025-12"), "2025=100": ("2025-12", None)}
+
+
 def attested_first_publications(golden_dir: Path, retrieved_on: str) -> list[Fixing]:
-    """Fixings implied by issuer reference indices on the 1st of each month (ADR-0010)."""
+    """Fixings implied by issuer reference indices on the 1st of each month (ADR-0010).
+
+    Each archive of `finanzagentur.ARCHIVES` must attest its own base on the 1st of every fixing month
+    of `ARCHIVE_FIXINGS`, through the last month one of its rows (reference index or index ratio, any
+    day) is interpolated from. Otherwise a month the archive should cover would be stored with the
+    current API value as its first publication, which no later run can repair."""
     out: dict[tuple[str, str], Fixing] = {}
     errors = []
-    for path in sorted(Path(golden_dir).glob("archiv_*.csv")):
+    for csv_name, _, archive_base in ARCHIVES.values():
+        path = Path(golden_dir) / csv_name
+        months: list[str] = []
+        needed: set[int] = set()  # fixing months the archive's rows are computed from
         with open(path, newline="", encoding="utf-8") as fh:
             for row in csv.DictReader(fh):
+                d = dt.date.fromisoformat(row["date"])
+                # Every row of the archive (reference index or index ratio) is computed from
+                # HVPI(M-3) + (d-1)/D_M (HVPI(M-2) - HVPI(M-3)), data/conventions/DBR_EI.toml interpolation
+                m = _month_index(row["date"][:7]) - LAG_MONTHS
+                needed.update((m, m + 1) if d.day != 1 else (m,))
                 if row["quantity"] != "ref_index":
                     continue
-                d = dt.date.fromisoformat(row["date"])
-                if d.day != 1:
-                    continue
                 exp, base = row["expected"], row["base"]
-                if base not in SERIES.values():
-                    errors.append(f"{path.name} {row['date']}: unknown base {base!r}")
+                if base != archive_base:
+                    errors.append(f"{csv_name} {row['date']}: base {base!r}, the archive is {archive_base!r}")
+                    continue
+                if d.day != 1:
                     continue
                 whole, _, frac = exp.partition(".")
                 extra = frac[EUROSTAT_DECIMALS:]
                 if extra.strip("0") != "":
-                    errors.append(f"{path.name} {row['date']} ({base}): {exp} not exact at {EUROSTAT_DECIMALS} decimals")
+                    errors.append(f"{csv_name} {row['date']} ({base}): {exp} not exact at {EUROSTAT_DECIMALS} decimals")
                     continue
                 value = whole + ("." + frac[:EUROSTAT_DECIMALS] if EUROSTAT_DECIMALS else "")
                 month = _month_minus(d, LAG_MONTHS)
+                months.append(month)
                 f = Fixing(INDEX_ID, month, base, value, "final", 0, PUBLISHER, "", row["source_key"], retrieved_on)
                 prev = out.get((month, base))
                 if prev is not None and prev.value != value:
                     errors.append(f"{month} {base}: archives disagree ({prev.value} vs {value})")
                 out.setdefault((month, base), f)
+        if not months:
+            errors.append(f"{csv_name}: no reference index on the 1st of a month in base {archive_base}")
+            continue
+        have = {_month_index(m) for m in months}
+        first, last = ARCHIVE_FIXINGS[archive_base]
+        end = max(needed | ({_month_index(last)} if last else set()))
+        gaps = [_month_str(i) for i in range(_month_index(first), end + 1) if i not in have]
+        if gaps:
+            errors.append(f"{csv_name}: no reference index on the 1st of the month for {', '.join(_ranges(gaps))}"
+                          f" ({archive_base}, fixing months)")
     if errors:
-        raise ValueError("attested first publications rejected:\n  " + "\n  ".join(errors))
+        raise ValueError("attested first publications rejected (run finanzagentur again):\n  " + "\n  ".join(errors))
     return sorted(out.values(), key=lambda f: (f.base, f.ref_month))
 
 
@@ -175,9 +216,9 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
     """Fetch both bases (unless `offline`), add attested first publications from `golden_dir`
     (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv`.
 
-    Every golden file of the Finanzagentur archives must be there, otherwise nothing is fetched or
-    written: a month whose archive is missing would be stored with the current API value as its
-    first publication."""
+    Every golden file of the Finanzagentur archives must be there and cover its base (see
+    `attested_first_publications`), otherwise nothing is fetched or written: a month its archive
+    should attest would be stored with the current API value as its first publication."""
     out_dir = Path(out_dir)
     raw_dir = Path(raw_dir) if raw_dir else repo_root() / "data" / "raw" / "eurostat"
     golden_dir = Path(golden_dir) if golden_dir else repo_root() / "data" / "golden" / "finanzagentur"
@@ -185,6 +226,7 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
     if missing:
         raise FileNotFoundError(f"{golden_dir} lacks {missing}: run finanzagentur first (first publications)")
     retrieved_on = retrieved_on or today()
+    attested = attested_first_publications(golden_dir, retrieved_on)
     snapshot: list[Fixing] = []
     for key in SERIES:
         raw = raw_dir / raw_filename(key)
@@ -192,7 +234,6 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
             download(API.format(dataset=DATASET, key=key), raw,
                      lambda p, key=key: parse_sdmx_csv(p.read_text(encoding="utf-8"), key, retrieved_on))
         snapshot += parse_sdmx_csv(raw.read_text(encoding="utf-8"), key, retrieved_on)
-    attested = attested_first_publications(golden_dir, retrieved_on)
     api_count = len(snapshot)
     snapshot, att_keys, not_attested = build_snapshot(snapshot, attested)
     path = out_dir / f"{INDEX_ID}.csv"
@@ -208,8 +249,7 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
 
 def _ranges(months: list[str]) -> list[str]:
     """['2020-01','2020-02','2020-05'] -> ['2020-01..2020-02', '2020-05']"""
-    def idx(m: str) -> int:
-        return int(m[:4]) * 12 + int(m[5:]) - 1
+    idx = _month_index
     out, start, prev = [], months[0], months[0]
     for m in months[1:] + [None]:
         if m is not None and idx(m) == idx(prev) + 1:

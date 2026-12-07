@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 from ._core import (
+    BusinessCalendar,
     CalendarCoverageError,
     DataFormat,
     DivisionByZero,
@@ -32,7 +33,9 @@ from ._core import (
     MissingFixing,
     OutsideInstrumentLife,
     Overflow,
+    PublicationCalendar,
     RebasingRuleMissing,
+    Release,
     Result,
     Trace,
     UnknownCalendar,
@@ -50,6 +53,7 @@ except PackageNotFoundError:
     __version__ = "0+unknown"
 
 __all__ = [
+    "BusinessCalendar",
     "CalendarCoverageError",
     "DataFormat",
     "DivisionByZero",
@@ -62,7 +66,9 @@ __all__ = [
     "MissingFixing",
     "OutsideInstrumentLife",
     "Overflow",
+    "PublicationCalendar",
     "RebasingRuleMissing",
+    "Release",
     "Result",
     "Trace",
     "UnknownCalendar",
