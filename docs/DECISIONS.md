@@ -208,3 +208,17 @@ Decision: data collection is automatic only. The following leave v0.1.0.
 Consequences: the API loses three names and one function in 0.1.0, before any release depends on
 them. A later version can bring `as_of` back if an automatic source of publication dates appears,
 and the 8-month gilts if an official list of their ISINs can be downloaded.
+
+## ADR-0018. The base-2005 era of the HICPxT bonds is refused
+Status: Accepted (2026-12-07, project owner).
+Context: the store holds HICPxT in 2015=100 and 2025=100 only, from the Eurostat API. DBR€i, BTP€i
+and SPGB€i computed their ratios on 2005=100 until their 2016 switch. The conventions named no
+earlier switch, so the engine computed those dates in base 2015 and returned a figure that is not
+the issuer's: ES00000126A4 on 2015-06-15 gave 1.00163, and the Tesoro publishes 1.00213.
+Decision: `HICPXT_EA` names the base 2005=100, with no series, and each convention switches from
+it on the issuer's date (SPGB 2016-03-02, DBR and BTP 2016-03-01). Earlier dates need 2005=100
+fixings, so the engine raises `MissingFixing` instead of guessing. A switch may cite its own source,
+because the note of one rebasing does not document another.
+Consequences: a user gets an error, not a wrong figure, before 2016. Computing that era would need
+2005=100 fixings with first publications and the issuers' base-2005 base references; it is left to a
+later version.
