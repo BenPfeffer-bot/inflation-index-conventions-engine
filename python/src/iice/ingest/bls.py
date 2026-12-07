@@ -297,6 +297,8 @@ def build_snapshot(bls: BlsSeries, att: Attestation, retrieved_on: str) -> tuple
         snap.append(Fixing(INDEX_ID, month, BASE, bls.values[month], "final", 0, PUBLISHER, "", BLS_SOURCE,
                            retrieved_on))
     for month, (value, source) in sorted(SUBSTITUTES.items()):
+        if month not in att.substitutes:  # the row cites Fiscal Data: only once its Ref CPI confirmed the value
+            continue
         snap.append(Fixing(INDEX_ID, month, BASE, value, "substitute", 0, SUBSTITUTE_PUBLISHER, "", source,
                            retrieved_on))
     return snap, att_keys
