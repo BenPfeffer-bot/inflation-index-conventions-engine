@@ -125,7 +125,8 @@ def _month_str(i: int) -> str:
 # rows at either end would otherwise narrow its own expected range. 2015=100 from 2015-12 (the archive
 # retrieved 2026-11-30, data/golden/finanzagentur/manifest.csv, starts on 2016-03-01) to the rebasing
 # link month 2025-12 (data/indices/HICPXT_EA.toml, bund-ilb-page); 2025=100 from that link month, with
-# no fixed end (the archive grows each month: its rows give the end).
+# no fixed end: the archive grows each month, and the API's newest month bounds it
+# (`check_attested_through_api`).
 ARCHIVE_FIXINGS = {"2015=100": ("2015-12", "2025-12"), "2025=100": ("2025-12", None)}
 
 
@@ -185,6 +186,27 @@ def attested_first_publications(golden_dir: Path, retrieved_on: str) -> list[Fix
     return sorted(out.values(), key=lambda f: (f.base, f.ref_month))
 
 
+def check_attested_through_api(api: list[Fixing], not_attested: list[tuple[str, str]]) -> None:
+    """Every API month inside an archive's range of `ARCHIVE_FIXINGS` is attested, but the newest month
+    the API serves in that base: Finanzagentur updates its archive after Eurostat's release.
+
+    An archive with no fixed end cannot say where it should end, so a truncated one passes
+    `attested_first_publications`; the API's newest month, outside the archive, gives that end.
+    Otherwise a revised API value would be stored as the month's first publication."""
+    newest: dict[str, str] = {}
+    for f in api:
+        newest[f.base] = max(newest.get(f.base, f.ref_month), f.ref_month)
+    late: dict[str, list[str]] = {}
+    for month, base in sorted(not_attested):
+        first, last = ARCHIVE_FIXINGS.get(base, ("9999-99", None))
+        if first <= month <= (last or "9999-99") and month != newest[base]:
+            late.setdefault(base, []).append(month)
+    if late:
+        what = "; ".join(f"{', '.join(_ranges(months))} ({base})" for base, months in late.items())
+        raise ValueError(f"the Finanzagentur archives do not attest {what}, which Eurostat published before its "
+                         "newest month: run finanzagentur again")
+
+
 def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixing], set[tuple[str, str, str]], list[tuple[str, str]]]:
     """Ordered snapshot for merge_fixings: attested first publication, then a differing API value.
 
@@ -235,7 +257,9 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
                      lambda p, key=key: parse_sdmx_csv(p.read_text(encoding="utf-8"), key, retrieved_on))
         snapshot += parse_sdmx_csv(raw.read_text(encoding="utf-8"), key, retrieved_on)
     api_count = len(snapshot)
-    snapshot, att_keys, not_attested = build_snapshot(snapshot, attested)
+    api = snapshot
+    snapshot, att_keys, not_attested = build_snapshot(api, attested)
+    check_attested_through_api(api, not_attested)
     path = out_dir / f"{INDEX_ID}.csv"
     merged, stats = merge_fixings(read_fixings(path), snapshot, first_publication_keys=att_keys)
     write_fixings(path, merged)
