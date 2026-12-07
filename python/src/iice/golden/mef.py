@@ -55,7 +55,7 @@ from pathlib import Path
 from typing import Callable
 
 from iice.golden import retrieval
-from iice.ingest.common import download, repo_root, sha256_file, today
+from iice.ingest.common import download, repo_root, sha256_file, today, writer_lock
 
 ISSUER = "MEF"
 SITE = "https://www.dt.mef.gov.it"
@@ -344,7 +344,8 @@ def print_inventory(inv: list[BondPage], raw_dir: Path, offline: bool) -> None:
             url = bp.csv_urls[0]  # most recent first, as listed
             p = raw_path(raw_dir, url)
             if not offline and not p.exists():
-                retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values), today())
+                with writer_lock(raw_dir):  # through the record: see retrieval.record_download
+                    retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values), today())
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             print(f"   ISIN {cf.isin}  godimento {cf.dated_date}  scadenza {cf.maturity_date}"
@@ -383,8 +384,9 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str | None,
             p = raw_path(raw_dir, url)
             # A cached file with no date for its content (a run stopped before recording it) comes again.
             if not offline and not (p.exists() and dated(p)):
-                retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values),
-                                          retrieved_on or today(), out_dir / "manifest.csv")
+                with writer_lock(raw_dir):  # through the record: see retrieval.record_download
+                    retrieval.record_download(raw_dir, manifest_file(p), p, download(url, p, _csv_values),
+                                              retrieved_on or today(), out_dir / "manifest.csv")
                 time.sleep(THROTTLE_S)
             cf = parse_csv(p.read_bytes(), p.name)
             by_isin.setdefault(cf.isin, []).append(cf)

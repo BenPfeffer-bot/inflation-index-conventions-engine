@@ -44,7 +44,9 @@ def record_download(raw_dir: Path, file: str, dest: Path, received: bytes, day: 
 
     A stored file that the download kept for its equal records (other bytes) keeps the day it was
     itself retrieved, from the records or `manifest`. If it has none, `received` replaces it and is
-    dated: undated bytes would otherwise fail every later build the same way."""
+    dated: undated bytes would otherwise fail every later build the same way. The caller holds
+    `iice.ingest.common.writer_lock(raw_dir)` from the download through this call: another command
+    installing the file in between would otherwise look like an undated cache and be replaced."""
     sha = hashlib.sha256(received).hexdigest()
     stored = hashlib.sha256(dest.read_bytes()).hexdigest()
     if stored != sha:
