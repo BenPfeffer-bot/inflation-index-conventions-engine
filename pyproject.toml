@@ -36,7 +36,7 @@ Documentation = "https://github.com/BenPfeffer-bot/inflation-index-conventions-e
 Changelog = "https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/blob/main/CHANGELOG.md"
 
 [project.scripts]
-iice = "iice.cli:main"
+iice = "iice.cli:command"
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]

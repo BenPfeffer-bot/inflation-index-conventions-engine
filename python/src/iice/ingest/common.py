@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import errno
 import hashlib
 import http.client
 import io
@@ -22,6 +23,7 @@ import shutil
 import ssl
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -88,7 +90,14 @@ def lock(fh: IO[bytes], *, wait: bool) -> None:
     if os.name == "nt":
         import msvcrt
         fh.seek(0)
-        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
+        while True:
+            try:
+                msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
+                return
+            except OSError as e:
+                # LK_LOCK gives up with EDEADLOCK (= EDEADLK) after ten one-second tries: keep waiting
+                if not (wait and e.errno == errno.EDEADLK):
+                    raise
     else:
         import fcntl
         fcntl.flock(fh, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
@@ -102,37 +111,59 @@ def unlock(fh: IO[bytes]) -> None:
     # POSIX: closing the file releases the flock
 
 
-_writing: dict[Path, int] = {}  # directories this process holds the writer lock of -> depth
+WRITER_LOCK = ".writer.lock"  # in each raw directory written; dot-named, so no glob of it sees it
+
+
+_held = threading.local()  # .dirs: the directories this thread holds the writer lock of
+_lock_files: set[IO[bytes]] = set()  # every writer lock file open in this process
+
+
+def _forget_locks_in_child() -> None:
+    """A forked child holds none of its parent's locks: close the inherited lock files (their OS lock
+    lasts while any copy stays open) and start with nothing held."""
+    global _held
+    for fh in _lock_files:
+        try:
+            fh.close()
+        except OSError:
+            pass
+    _lock_files.clear()
+    _held = threading.local()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_forget_locks_in_child)
 
 
 @contextmanager
 def writer_lock(directory: Path) -> Iterator[None]:
-    """One writer at a time in `directory`, across processes, waiting for the other one.
+    """One writer at a time in `directory`, across processes and threads, waiting for the other one.
 
     Every command that replaces a file there holds it from its check of the stored file to its last
-    write: `download`, and `iice.golden.retrieval.download_and_record` through the retrieval record.
-    The module commands (python -m iice.golden.tesoro fetch, ...) do not take iice fetch's lock, so
-    without it one could replace content another had just installed. Re-entrant within a process.
-    The lock file is `.<name>.lock` beside the directory."""
+    write: `download`, and the golden sources through the retrieval record. The module commands
+    (python -m iice.golden.tesoro fetch, ...) do not take iice fetch's lock, so without it one could
+    replace content another had just installed. Each hold opens the lock file anew, and the OS lock
+    excludes another open file of the same process too, so threads wait like processes. Re-entrant
+    for the thread holding it. The lock file is `WRITER_LOCK` inside the directory: writing there
+    needs no right on its parent."""
     key = Path(directory).resolve()
-    if key in _writing:
-        _writing[key] += 1
-        try:
-            yield
-        finally:
-            _writing[key] -= 1
+    held = _held.__dict__.setdefault("dirs", set())
+    if key in held:
+        yield
         return
     key.mkdir(parents=True, exist_ok=True)
-    fh = open_lock(key.parent / f".{key.name}.lock")  # beside the directory: listings of it never see it
+    fh = open_lock(key / WRITER_LOCK)
+    _lock_files.add(fh)
     try:
         lock(fh, wait=True)
-        _writing[key] = 1
+        held.add(key)
         try:
             yield
         finally:
-            del _writing[key]
+            held.discard(key)
             unlock(fh)
     finally:
+        _lock_files.discard(fh)
         fh.close()
 
 
