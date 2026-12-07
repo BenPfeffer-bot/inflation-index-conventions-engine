@@ -85,8 +85,9 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
   series. Two SPGB€i bonds have no ISIN in the available ECB lists, so the golden data
   leaves them out.
 - OAT€i: the instruments carry base references in 2025=100 only, so the engine computes
-  OAT€i from 2 March 2026 and refuses earlier dates (`RebasingRuleMissing`). OATi is
-  refused in base 2015, from 2016-03-02 to 2026-03-01, for the same reason.
+  OAT€i index ratios from 2 March 2026 and refuses earlier dates (`RebasingRuleMissing`).
+  OATi index ratios are refused in base 2015, from 2016-03-02 to 2026-03-01, for the same
+  reason. Reference indices on those dates are computed.
 - UK gilts: the golden data leaves out 43 index ratios of matured gilts, dated between
   the ex-dividend date and redemption.
 - The AFT and DMO golden files are never refreshed. A change in those issuers' figures
@@ -95,6 +96,10 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
   When `iice fetch bls` is refused, set `BLS_API_KEY` to a free BLS registration key.
 - US CPI first publications are attested by Fiscal Data for CPI months from February 2008
   only (reference CPI dates from May 2008).
+- A fixings store fetched before 7 December 2026 keeps source `td-cpi-2601` on the October
+  2025 US CPI row, because stored rows are never rewritten. Delete its
+  `fixings/USCPI_U_NSA.csv` and run `iice fetch bls` to rebuild it with source
+  `fiscaldata-tips-detail`. The value, 325.604, is the same.
 - Out of scope: pricing, curve building, market quotes.
 
 [0.1.0]: https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/releases/tag/v0.1.0
