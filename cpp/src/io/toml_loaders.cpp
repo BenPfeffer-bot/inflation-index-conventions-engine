@@ -244,7 +244,10 @@ Expected<RebasingRule> field_rebasing(const RawField& r, std::string_view origin
                 }
             }
             std::optional<SourceKey> source;
-            if (auto s = opt_string(*t, "source")) source = SourceKey(*s);
+            if (t->get("source")) {
+                IICE_TRY(const std::string s, req_string(*t, "source", origin, p + ".source"));
+                source = SourceKey(s);
+            }
             rule.switches.push_back(BaseSwitch{BaseId(from), BaseId(to), d, std::move(source)});
         }
     }
