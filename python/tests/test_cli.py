@@ -176,6 +176,17 @@ def test_explain_into_a_closed_pipe_stops_quietly() -> None:
     assert "Traceback" not in err and "BrokenPipeError" not in err, err
 
 
+def test_a_broken_pipe_inside_a_command_is_not_taken_for_a_closed_stdout(monkeypatch) -> None:
+    """Only a failed write to stdout stops quietly: the same error from a socket or a file inside a
+    command is raised, not hidden behind exit 1."""
+    def explain(args):
+        raise BrokenPipeError("peer closed the connection")
+
+    monkeypatch.setattr(cli, "cmd_explain", explain)
+    with pytest.raises(BrokenPipeError, match="peer closed"):
+        cli.main(["explain", BOND, "2026-03-01", "--data", str(MINI)])
+
+
 def test_explain_rejects_unknown_quantity() -> None:
     with pytest.raises(SystemExit) as e:
         cli.main(["explain", BOND, "2026-03-01", "--quantity", "redemption_ratio"])
