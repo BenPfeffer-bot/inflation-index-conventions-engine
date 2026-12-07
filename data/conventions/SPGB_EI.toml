@@ -81,7 +81,7 @@ extract = "Las revisiones que puedan producirse en los Índices de Precios tras 
 
 [rebasing_rule]
 value = "published_base_index"
-switches = [{ from_base = "2005=100", to_base = "2015=100", effective_from = "2016-03-02" }, { from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]
+switches = [{ from_base = "2005=100", to_base = "2015=100", effective_from = "2016-03-02", source = "tesoro-coef-b2005" }, { from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]
 source = "tesoro-rebase-2025"
 status = "VERIFIED"
 extract = "Los Coeficientes de Indexación calculados para el periodo comprendido entre la fecha de emisión y el 1 de marzo de 2026 no se verán modificados. El nuevo Índice Base (Índice de referencia en la fecha de inicio de devengo del primer cupón) se truncará al sexto decimal y se redondeará al quinto decimal y se aplicará a los Coeficientes de Indexación que se calculen para el 2 de marzo de 2026 y fechas posteriores."

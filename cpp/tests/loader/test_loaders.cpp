@@ -240,6 +240,18 @@ TEST(LoaderConvention, SwitchesOnlyAllowedInRebasingRule) {
     expect_data_error(parse_convention_toml(toml, "inline"), "lag_months.switches");
 }
 
+TEST(LoaderConvention, SwitchMayNameItsOwnSource) {
+    ConvSpec spec;
+    spec.rebasing = "published_base_index";
+    spec.switches = R"([{ from_base = "B0", to_base = "B1", effective_from = "2016-03-01", source = "old-src" },
+                        { from_base = "B1", to_base = "B2", effective_from = "2026-03-02" }])";
+    const Convention c = spec.build();
+    ASSERT_EQ(c.rebasing_rule.value.switches.size(), 2U);
+    ASSERT_TRUE(c.rebasing_rule.value.switches[0].source.has_value());
+    EXPECT_EQ(c.rebasing_rule.value.switches[0].source->str(), "old-src");
+    EXPECT_FALSE(c.rebasing_rule.value.switches[1].source.has_value());
+}
+
 TEST(LoaderConvention, UnknownKeyInsideSwitchIsDataFormat) {
     ConvSpec spec;
     spec.rebasing = "published_base_index";

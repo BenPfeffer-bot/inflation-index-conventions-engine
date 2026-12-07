@@ -77,7 +77,7 @@ extract = "Eine Überarbeitung oder Änderung des Referenzindexes nach seiner Er
 
 [rebasing_rule]
 value = "published_base_index"
-switches = [{ from_base = "2005=100", to_base = "2015=100", effective_from = "2016-03-01" }, { from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]
+switches = [{ from_base = "2005=100", to_base = "2015=100", effective_from = "2016-03-01", source = "finanzagentur-archiv-bj2015" }, { from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]
 source = "bund-ilb-page"
 status = "VERIFIED"
 extract = "Die Basis-Indizes aller umlaufenden inflationsindexierten Bundeswertpapiere werden per 02.03.2026 angepasst, um die Umstellung des HVPI auf das neue Index-Referenzjahr 2025=100 abzubilden."

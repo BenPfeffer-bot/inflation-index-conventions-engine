@@ -379,7 +379,8 @@ def validate(data: Path) -> Report:
                     sw = []
                 dates = []
                 for x in sw:
-                    if not isinstance(x, dict) or set(x) != {"from_base", "to_base", "effective_from"} \
+                    if not isinstance(x, dict) or not {"from_base", "to_base", "effective_from"} <= set(x) \
+                            or set(x) - {"from_base", "to_base", "effective_from", "source"} \
                             or not _is_date(x.get("effective_from")):
                         rep.err(where, f"bad switch {x!r}")
                     else:
