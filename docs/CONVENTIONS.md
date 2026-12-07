@@ -86,8 +86,8 @@ it: with half-even, 12,396 golden rows differ (SPEC §13, Q5).
 
 | Family | Index | Lag | Interpolation (anchor) | Ref index rounding | Ratio rounding | Principal floor | Revised fixing | Status |
 |---|---|---|---|---|---|---|---|---|
-| OAT€i | HICPxT EA | 3m (m-3 → m-2) | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | first publication | VERIFIED; coupon floor UNVERIFIED (not used); computed from **2 Mar 2026** only (base references in 2025=100) |
-| OATi | FR CPI ex tobacco (France, final) | 3m | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | final index | VERIFIED; coupon floor UNVERIFIED (not used); no base-2015 base references published |
+| OAT€i | HICPxT EA | 3m (m-3 → m-2) | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | first publication | VERIFIED; coupon floor UNVERIFIED (not used); index ratios computed from **2 Mar 2026** only (base references in 2025=100); reference indices before that date are computed |
+| OATi | FR CPI ex tobacco (France, final) | 3m | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | final index | VERIFIED; coupon floor UNVERIFIED (not used); no base-2015 base references published, so index ratios from 2 Mar 2016 to 1 Mar 2026 are refused |
 | BTP€i | HICPxT EA | 3m | daily linear (1st), (d-1)/gg | T6→R5 | T6→R5 | yes (CI < 1) | pre-revision index | VERIFIED; coupon floor UNVERIFIED (not used); switch to 2025=100 on **1 Mar 2026**; base-2005 period (before 1 Mar 2016) refused |
 | DBR€i/OBL€i | HICPxT EA (unrevised) | 3m | daily linear (1st), (d-1)/D | T6→R5 | T6→R5 | yes | first publication | VERIFIED; base-2005 period (before 1 Mar 2016) refused |
 | SPGB€i | HICPxT EA | 3m | daily linear (1st), (d-1)/dd | T6→R5 | T6→R5 | yes (CI < 1) | revisions ignored | VERIFIED; switch to 2025=100 on **2 Mar 2026**; base-2005 period (before 2 Mar 2016) refused |
