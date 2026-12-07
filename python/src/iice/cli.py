@@ -432,10 +432,15 @@ class _GuardedStdout:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
+    return int(args.func(args))
+
+
+def command() -> int:
+    """The `iice` command. It runs once per process, so it alone may swap the process's stdout."""
     stdout = sys.stdout
     sys.stdout = _GuardedStdout(stdout)
     try:
-        code = int(args.func(args))
+        code = main()
         sys.stdout.flush()
         return code
     except _StdoutClosed:
@@ -447,4 +452,4 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         sys.stdout = stdout
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(command())

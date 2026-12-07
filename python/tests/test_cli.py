@@ -187,6 +187,40 @@ def test_a_broken_pipe_inside_a_command_is_not_taken_for_a_closed_stdout(monkeyp
         cli.main(["explain", BOND, "2026-03-01", "--data", str(MINI)])
 
 
+def test_overlapping_main_calls_leave_stdout_as_they_found_it(monkeypatch) -> None:
+    """main() run in two threads at once (A starts, B starts, A ends, B ends) does not leave a
+    guard of its own in sys.stdout: only the iice command swaps the process's stdout."""
+    import threading
+
+    a_started, b_started, a_done = threading.Event(), threading.Event(), threading.Event()
+
+    def explain(args):
+        if str(args.date) == "2026-03-01":
+            a_started.set()
+            b_started.wait(10)
+        else:
+            b_started.set()
+            a_done.wait(10)
+        return 0
+
+    monkeypatch.setattr(cli, "cmd_explain", explain)
+    before = sys.stdout
+
+    def call(date: str, then=None) -> None:
+        cli.main(["explain", BOND, date, "--data", str(MINI)])
+        if then:
+            then.set()
+
+    ta = threading.Thread(target=call, args=("2026-03-01", a_done), daemon=True)
+    tb = threading.Thread(target=call, args=("2026-03-02",), daemon=True)
+    ta.start()
+    assert a_started.wait(10)
+    tb.start()
+    ta.join(10)
+    tb.join(10)
+    assert sys.stdout is before
+
+
 def test_explain_rejects_unknown_quantity() -> None:
     with pytest.raises(SystemExit) as e:
         cli.main(["explain", BOND, "2026-03-01", "--quantity", "redemption_ratio"])
