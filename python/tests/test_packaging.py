@@ -41,6 +41,8 @@ def test_wheel_ships_definitions_only():
     assert sorted(top & NOT_SHIPPED) == []
     assert sorted(DEFINITIONS - top) == []
     assert top == DEFINITIONS | {"sources.toml"}
+    # BTP€i definitions are MEF data whose reuse is UNVERIFIED: `iice fetch mef` writes them.
+    assert [n for n in names if n.startswith("iice/data/instruments/IT")] == []
     assert any(n.endswith(".dist-info/licenses/LICENSE") or n.endswith(".dist-info/LICENSE") for n in names)
 
 
