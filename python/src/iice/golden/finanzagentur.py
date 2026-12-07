@@ -35,7 +35,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from iice.golden import retrieval
-from iice.ingest.common import download, repo_root, sha256_file, today
+from iice.ingest.common import download, repo_root, sha256_file, today, writer_lock
 
 ISSUER = "FINANZAGENTUR"
 BASE_URL = "https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionelle-investoren/indexverhaeltnis/"
@@ -246,11 +246,12 @@ def run(out_dir: Path, raw_dir: Path, offline: bool, retrieved_on: str | None,
     # together as the first publications, so a failed archive must leave the previous set whole.
     if not offline:
         for fname, (_, key, base) in ARCHIVES.items():
-            data = download(BASE_URL + fname, raw_dir / fname,
-                            lambda p, base=base, key=key: _records(parse_archive(p, base, key)))
-            # Dated on receipt unless a day is given: a run may pass midnight between the archives.
-            retrieval.record_download(raw_dir, fname, raw_dir / fname, data, retrieved_on or today(),
-                                      out_dir / "manifest.csv")
+            with writer_lock(raw_dir):  # through the record: see retrieval.record_download
+                data = download(BASE_URL + fname, raw_dir / fname,
+                                lambda p, base=base, key=key: _records(parse_archive(p, base, key)))
+                # Dated on receipt unless a day is given: a run may pass midnight between the archives.
+                retrieval.record_download(raw_dir, fname, raw_dir / fname, data, retrieved_on or today(),
+                                          out_dir / "manifest.csv")
     archives = [parse_archive(raw_dir / fname, base, key) for fname, (_, key, base) in ARCHIVES.items()]
     golden = [golden_rows(a) for a in archives]
     date = retrieval.dates(raw_dir, out_dir / "manifest.csv")

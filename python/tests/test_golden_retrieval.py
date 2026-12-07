@@ -194,3 +194,55 @@ def test_fetch_command_keeps_a_file_the_stored_manifest_dates(tmp_path, monkeypa
         monkeypatch.setattr(m, "report_lines", lambda periods: [])
     m.main(["fetch"])
     assert {n: (raw / n).read_bytes() for n in names} == {n: b"stored " + n.encode() for n in names}
+
+
+HOLD = """import sys, time
+from pathlib import Path
+from iice.ingest.common import writer_lock
+with writer_lock(Path(sys.argv[1])):
+    print("held", flush=True)
+    time.sleep(1.5)
+"""
+
+
+@pytest.mark.parametrize("entry", ["download", "tesoro fetch"])
+def test_a_writer_waits_for_another_command_writing_its_raw_dir(tmp_path, monkeypatch, entry):
+    """Module commands (python -m iice.golden.tesoro fetch, ...) do not take iice fetch's lock. Another
+    command writing the same raw directory between this one's check of the stored file and its last
+    write (replace, then retrieval record) could make it replace newer content: it waits instead."""
+    import hashlib
+    import subprocess
+    import sys
+    import time
+
+    from iice.ingest import common
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    holder = subprocess.Popen([sys.executable, "-c", HOLD, str(raw)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        monkeypatch.setattr(common, "_pace", lambda url: None)
+        monkeypatch.setattr(common, "_fetch", lambda url, timeout: b"a\nb\n")
+        lines = lambda p: p.read_text().split()  # noqa: E731
+        t0 = time.monotonic()
+        if entry == "download":
+            common.download("https://example.test/a.csv", raw / "a.csv", lines)
+            name = "a.csv"
+        else:
+            from iice.golden import tesoro
+
+            spec = tesoro.FILES[0]
+            name = spec.name
+            monkeypatch.setattr(tesoro, "FILES", [spec])
+            monkeypatch.setattr(tesoro, "today", lambda: "2026-12-07")
+            monkeypatch.setattr(tesoro, "download", lambda url, dest, check: dest.write_bytes(b"a\nb\n") and b"a\nb\n")
+            monkeypatch.setattr(tesoro, "load_files", lambda raw_dir: [])
+            tesoro.fetch(raw)
+        waited = time.monotonic() - t0
+    finally:
+        holder.wait(timeout=10)
+    assert waited >= 0.5
+    assert (raw / name).read_bytes() == b"a\nb\n"
+    if entry == "tesoro fetch":  # the record was written under the same lock as the file
+        assert retrieval.dates(raw, raw / "no-manifest")(name, hashlib.sha256(b"a\nb\n").hexdigest()) == "2026-12-07"

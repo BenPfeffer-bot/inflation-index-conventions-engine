@@ -51,7 +51,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from iice.golden import retrieval
-from iice.ingest.common import download, repo_root, sha256_file, today
+from iice.ingest.common import download, repo_root, sha256_file, today, writer_lock
 
 ISSUER = "TESORO"
 PAGE_URL = "https://www.tesoro.es/deuda-publica/valores-del-tesoro/emisiones-indexadas"
@@ -352,8 +352,9 @@ def fetch(raw_dir: Path, manifest: Path | None = None) -> list[CoefFile]:
     for i, spec in enumerate(FILES):
         if i:
             time.sleep(1.0)
-        data = download(spec.url, raw_dir / spec.name, lambda p, spec=spec: _records(parse_coef(p, spec)))
-        retrieval.record_download(raw_dir, spec.name, raw_dir / spec.name, data, today(), manifest)
+        with writer_lock(raw_dir):  # through the record: see retrieval.record_download
+            data = download(spec.url, raw_dir / spec.name, lambda p, spec=spec: _records(parse_coef(p, spec)))
+            retrieval.record_download(raw_dir, spec.name, raw_dir / spec.name, data, today(), manifest)
     return load_files(raw_dir)
 
 
