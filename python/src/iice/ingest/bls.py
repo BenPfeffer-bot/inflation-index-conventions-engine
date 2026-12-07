@@ -76,7 +76,7 @@ FISCAL_FIRST_DATE = "2008-05-01"  # first index_date of tips_cpi_data_detail (ob
 LAG_MONTHS = 3  # Ref CPI on the 1st of M = CPI of M-3 (31 CFR 356 App. B §I.B.3)
 
 # Treasury substitutes for months the BLS did not publish (ADR-0007): ref_month -> (value, source).
-SUBSTITUTES = {"2025-10": ("325.604", "td-cpi-2601")}
+SUBSTITUTES = {"2025-10": ("325.604", "fiscaldata-tips-detail")}  # ref_cpi of 2026-01-01
 SUBSTITUTE_PUBLISHER = "US_TREASURY"
 
 _VALUE = re.compile(r"^\d+(\.\d+)?$")
