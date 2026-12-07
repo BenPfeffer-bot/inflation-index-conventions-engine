@@ -26,6 +26,9 @@ BJ2015, BJ2025 = (csv_name for csv_name, _, _ in eurostat.ARCHIVES.values())
 # The rebasing link month 2025-12 (data/indices/HICPXT_EA.toml), on 2026-03-01 in both archives.
 LINK_2015 = "FINANZAGENTUR,DE0001030559,2026-03-01,ref_index,128.89000,2015=100,finanzagentur-archiv-bj2015\n"
 LINK_2025 = "FINANZAGENTUR,DE0001030559,2026-03-01,ref_index,100.61000,2025=100,finanzagentur-archiv-bj2025\n"
+# The 2025 archive through 2026-01, first published at 100.01 (the API now serves 100.02). The API's
+# newest month 2026-02 is not attested yet: Finanzagentur updates its archive after Eurostat's release.
+FULL_2025 = LINK_2025 + LINK_2025.replace("2026-03-01", "2026-04-01").replace("100.61000", "100.01000")
 # The API fixture's months, at their values; 2025-12 is the first publication 128.89, not the API's 128.91.
 VALUES_2015 = {"2017-01": "100.19000", "2025-11": "128.68000", "2025-12": "128.89000"}
 
@@ -49,8 +52,8 @@ FULL_2015 = _full_2015()
 ATTESTED_ONLY = 121 - len(VALUES_2015)
 
 
-def _archives(tmp_path: Path, bj2015: str = FULL_2015, bj2025: str = LINK_2025) -> Path:
-    """Both Finanzagentur golden files: the 2015 archive whole, the 2025 one up to the link month."""
+def _archives(tmp_path: Path, bj2015: str = FULL_2015, bj2025: str = FULL_2025) -> Path:
+    """Both Finanzagentur golden files: the 2015 archive whole, the 2025 one through 2026-01."""
     g = tmp_path / "golden"
     g.mkdir(exist_ok=True)
     (g / BJ2015).write_text(GOLDEN_HEADER + bj2015, encoding="utf-8")
@@ -110,6 +113,25 @@ def test_an_archive_that_does_not_cover_its_base_stops_the_ingest(tmp_path, monk
     assert not (tmp_path / "raw").exists()
 
 
+def test_an_archive_that_ends_before_the_api_stops_before_writing(tmp_path):
+    """The 2025 archive has no fixed end, so its own rows cannot say where it should end: truncated
+    after the link month, it passes its coverage check. The API says what is published: every month of
+    the archive's range but the newest must be attested, or 2026-01 would be stored at its current
+    value 100.02 as the first publication, instead of 100.01."""
+    fixings = tmp_path / "fixings"
+    eurostat.update_fixings(fixings, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=_archives(tmp_path))
+    before = (fixings / "HICPXT_EA.csv").read_bytes()
+    with pytest.raises(ValueError, match=r"2026-01 \(2025=100\).*run finanzagentur again"):
+        eurostat.update_fixings(fixings, FIXTURES, offline=True, retrieved_on="2026-12-01",
+                                golden_dir=_archives(tmp_path, bj2025=LINK_2025))
+    assert (fixings / "HICPXT_EA.csv").read_bytes() == before
+    fresh = tmp_path / "fresh"
+    with pytest.raises(ValueError, match=r"2026-01 \(2025=100\)"):
+        eurostat.update_fixings(fresh, FIXTURES, offline=True, retrieved_on="2026-12-01",
+                                golden_dir=_archives(tmp_path, bj2025=LINK_2025))
+    assert not fresh.exists()
+
+
 def test_parse_keeps_published_strings_and_bases():
     i15 = eurostat.parse_sdmx_csv(_text("M.I15.TOT_X_TBC.EA"), "M.I15.TOT_X_TBC.EA", "2026-11-30")
     i25 = eurostat.parse_sdmx_csv(_text("M.I25.TOT_X_TBC.EA"), "M.I25.TOT_X_TBC.EA", "2026-11-30")
@@ -134,8 +156,9 @@ def test_parse_rejects_wrong_series_and_bad_values():
 
 def test_update_offline_writes_contract_and_is_idempotent(tmp_path):
     s1 = eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30", golden_dir=_archives(tmp_path))
-    # 2025-12 (2015=100): first publication 128.89, then 128.91; and the attested months the API lacks
-    assert s1["new"] == 9 + ATTESTED_ONLY and s1["rows"] == 10 + ATTESTED_ONLY
+    # 2025-12 (2015=100): first publication 128.89, then 128.91; 2026-01 (2025=100): 100.01, then
+    # 100.02; and the attested months the API lacks
+    assert s1["new"] == 9 + ATTESTED_ONLY and s1["rows"] == 11 + ATTESTED_ONLY
     text = (tmp_path / "HICPXT_EA.csv").read_text(encoding="utf-8")
     assert text.splitlines()[0] == ",".join(FIXINGS_HEADER)
     s2 = eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-12-01", golden_dir=_archives(tmp_path))
