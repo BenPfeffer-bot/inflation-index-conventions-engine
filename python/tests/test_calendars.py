@@ -89,3 +89,19 @@ def test_index_without_publication_calendar_raises(eng):
     with pytest.raises(iice.UnknownCalendar) as e:
         eng.publications("USCPI_U_NSA")  # bls.gov refuses automated clients: no file
     assert e.value.index == "USCPI_U_NSA"
+
+
+def test_every_class_of_the_stub_is_the_runtime_type_and_exported(eng):
+    """`_core.pyi` is what type checkers trust: each class it declares is exported by iice and is the
+    type of the objects the engine returns."""
+    import re
+
+    stub = (Path(iice.__file__).parent / "_core.pyi").read_text(encoding="utf-8")
+    for name in re.findall(r"^class (\w+)\b", stub, flags=re.M):
+        assert name in iice.__all__ and isinstance(getattr(iice, name), type), name
+    hicp = eng.publications("HICPXT_EA")
+    assert isinstance(eng.calendar("TARGET2"), iice.BusinessCalendar)
+    assert isinstance(hicp, iice.PublicationCalendar)
+    assert all(isinstance(r, iice.Release) for r in hicp.rows() + hicp.month("2026-10"))
+    assert isinstance(hicp.release("2026-10", "final"), iice.Release)
+    assert hicp.release("2026-10", "final") == hicp.month("2026-10")[0]  # compared by value, as before

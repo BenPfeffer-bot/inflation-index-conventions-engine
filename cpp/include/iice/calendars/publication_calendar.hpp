@@ -30,6 +30,8 @@ struct Release {
     std::string tz;            // IANA zone of release_time
     ReleaseStatus status = ReleaseStatus::Scheduled;
     SourceKey source;
+
+    friend bool operator==(const Release&, const Release&) = default;
 };
 
 // Release schedule of one index with an explicit coverage window expressed in

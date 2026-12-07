@@ -111,18 +111,9 @@ py::object py_date(const std::optional<Date>& d) {
 
 py::tuple py_dates(const Date& a, const Date& b) { return py::make_tuple(py_date(a), py_date(b)); }
 
-py::object py_release(const Release& r) {
-    py::object ns = py::module_::import("types").attr("SimpleNamespace");
-    return ns(py::arg("index") = r.index.str(), py::arg("ref_month") = r.ref_month.to_string(),
-              py::arg("release") = std::string(to_string(r.kind)), py::arg("release_date") = py_date(r.release_date),
-              py::arg("release_time") = r.release_time.empty() ? py::object(py::none()) : py::object(py::str(r.release_time)),
-              py::arg("tz") = r.tz, py::arg("status") = std::string(to_string(r.status)),
-              py::arg("source_key") = r.source.str());
-}
-
 py::list py_releases(const std::vector<Release>& rows) {
     py::list out;
-    for (const auto& r : rows) out.append(py_release(r));
+    for (const auto& r : rows) out.append(py::cast(r));
     return out;
 }
 
@@ -305,6 +296,23 @@ PYBIND11_MODULE(_core, m) {
                    c.coverage_to().to_string() + ">";
         });
 
+    py::class_<Release>(m, "Release", "One publication of an index value (SPEC §4.7).")
+        .def_property_readonly("index", [](const Release& r) { return r.index.str(); })
+        .def_property_readonly("ref_month", [](const Release& r) { return r.ref_month.to_string(); })
+        .def_property_readonly("release", [](const Release& r) { return std::string(to_string(r.kind)); })
+        .def_property_readonly("release_date", [](const Release& r) { return py_date(r.release_date); })
+        .def_property_readonly("release_time", [](const Release& r) {
+            return r.release_time.empty() ? py::object(py::none()) : py::object(py::str(r.release_time));
+        })
+        .def_property_readonly("tz", [](const Release& r) { return r.tz; })
+        .def_property_readonly("status", [](const Release& r) { return std::string(to_string(r.status)); })
+        .def_property_readonly("source_key", [](const Release& r) { return r.source.str(); })
+        .def("__eq__", [](const Release& a, const Release& b) { return a == b; }, py::is_operator())
+        .def("__repr__", [](const Release& r) {
+            return "<iice.Release " + r.index.str() + " " + r.ref_month.to_string() + " " + std::string(to_string(r.kind)) +
+                   " " + r.release_date.to_string() + " " + std::string(to_string(r.status)) + ">";
+        });
+
     py::class_<PublicationCalendar>(m, "PublicationCalendar")
         .def_property_readonly("index", [](const PublicationCalendar& c) { return c.index().str(); })
         .def_property_readonly("coverage",
@@ -320,7 +328,7 @@ PYBIND11_MODULE(_core, m) {
              py::arg("month"), "Releases of a reference month ('YYYY-MM' or a date).")
         .def("release",
              [](const PublicationCalendar& c, const py::object& month, const std::string& kind) {
-                 return py_release(unwrap(c.release(to_month(month), to_kind(kind))));
+                 return unwrap(c.release(to_month(month), to_kind(kind)));
              },
              py::arg("month"), py::arg("release"))
         .def("__len__", &PublicationCalendar::size)
