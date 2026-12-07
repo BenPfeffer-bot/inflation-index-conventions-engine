@@ -97,11 +97,14 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
 - US CPI first publications are attested by Fiscal Data for CPI months from February 2008
   only (reference CPI dates from May 2008).
 - A fixings store fetched before 7 December 2026 keeps source `td-cpi-2601` on the October
-  2025 US CPI row, because stored rows are never rewritten. Back up
-  `fixings/USCPI_U_NSA.csv`, then change the `source_key` of that one row
-  (`2025-10`, vintage `substitute`) to `fiscaldata-tips-detail`. The value, 325.604, is the
-  same. Do not delete the file to rebuild it: a new fetch cannot restore the earlier
-  `retrieved_on` dates or the BLS revisions observed in between.
+  2025 US CPI row, because stored rows are never rewritten. Change it only if that data
+  directory's Fiscal Data cache confirms the value:
+  `python -c "from iice.ingest import bls; print(bls.load_fiscal('<data>/raw/treasury-attest').get('2026-01-01'))"`
+  must print `{'325.60400'}`. If it does, back up `fixings/USCPI_U_NSA.csv`, then change the
+  `source_key` of that one row (`2025-10`, vintage `substitute`) to `fiscaldata-tips-detail`.
+  Otherwise keep the row as it is: its value was not checked against Fiscal Data. Do not
+  delete the file to rebuild it: a new fetch cannot restore the earlier `retrieved_on`
+  dates or the BLS revisions observed in between.
 - Out of scope: pricing, curve building, market quotes.
 
 [0.1.0]: https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/releases/tag/v0.1.0
