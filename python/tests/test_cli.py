@@ -165,6 +165,17 @@ def test_explain_unverified_names_the_cli_flag(capsys: pytest.CaptureFixture[str
     assert "pass allow_unverified" not in err
 
 
+def test_explain_into_a_closed_pipe_stops_quietly() -> None:
+    """`iice explain ... | head -1` (docs/GUIDE.md): head may close the pipe before the trace is written.
+    The CLI stops as Unix tools do, without a traceback. Here the reader closes before any write."""
+    proc = subprocess.Popen([sys.executable, "-m", "iice.cli", "explain", BOND, "2026-03-01", "--data", str(MINI)],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc.stdout.close()
+    err = proc.stderr.read().decode()
+    proc.wait(timeout=60)
+    assert "Traceback" not in err and "BrokenPipeError" not in err, err
+
+
 def test_explain_rejects_unknown_quantity() -> None:
     with pytest.raises(SystemExit) as e:
         cli.main(["explain", BOND, "2026-03-01", "--quantity", "redemption_ratio"])
