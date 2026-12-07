@@ -222,3 +222,17 @@ because the note of one rebasing does not document another.
 Consequences: a user gets an error, not a wrong figure, before 2016. Computing that era would need
 2005=100 fixings with first publications and the issuers' base-2005 base references; it is left to a
 later version.
+
+## ADR-0019. The wheel does not ship the BTP€i instrument definitions
+Status: Proposed (2026-12-07).
+Context: the 20 `instruments/IT*.toml` hold base references that `iice.golden.mef` transcribes
+from the MEF coefficient CSV files. The MEF page grants no reuse explicitly and asks for written
+permission for profit use, so their reuse is UNVERIFIED (docs/DATA_LICENCES.md). ADR-0017 keeps
+every other file of UNVERIFIED reuse out of the wheel.
+Decision: the wheel leaves out `instruments/IT*.toml`. `iice fetch mef` writes them into the data
+directory from the same CSV files as the MEF golden data, as the user's own download. The
+repository and the sdist keep them, like the AFT and DMO golden files.
+Consequences: after `pip install`, BTP€i queries fail with `UnknownInstrument` until `iice fetch mef`
+(or `fetch all`) has run. A new BTP€i reaches users with the next fetch, without a release. If the
+Dipartimento del Tesoro grants written permission, the definitions can ship again.
+

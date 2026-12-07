@@ -264,7 +264,8 @@ All endpoints were opened on 2026-11-30. "Key needed" means an API key, not a pa
 ### 4.8 Data distribution
 
 The wheel ships definitions only. These are `indices/`, `conventions/`, `instruments/`,
-`calendars/` and `sources/`. It ships no fixings and no golden files (ADR-0017). `iice fetch all`
+`calendars/` and `sources/`. It ships no fixings and no golden files (ADR-0017), and no BTP€i
+instruments: `iice fetch mef` writes them from the MEF files, whose reuse is UNVERIFIED (ADR-0019). `iice fetch all`
 downloads the fixings of the six indices and the golden files of the Finanzagentur, MEF, Tesoro,
 MoF and Fiscal Data into a user data directory. That directory is `IICE_DATA_DIR` if set, the checkout's `data/` for an editable
 install, and a directory per operating system otherwise. A source that fails does not stop the others, and the
