@@ -75,6 +75,10 @@ def cmd_explain(args: argparse.Namespace) -> int:
         eng = _engine(args.data)
         compute = eng.reference_index if args.quantity == "ref_index" else eng.index_ratio
         result = compute(args.instrument, args.date, trace=True, allow_unverified=args.allow_unverified)
+    except iice.UnverifiedConvention as e:  # the core's hint names the API option, not this command's flag
+        _error(f"error: UnverifiedConvention: convention {e.convention} has UNVERIFIED fields used by this "
+               f"computation: {e.fields} (pass --allow-unverified to compute anyway)")
+        return 1
     except iice.Error as e:
         _error(f"error: {e}")
         return 1

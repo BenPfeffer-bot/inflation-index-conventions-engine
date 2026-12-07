@@ -156,6 +156,15 @@ def test_explain_without_data_on_fresh_install(monkeypatch: pytest.MonkeyPatch, 
     assert "iice fetch all" in capsys.readouterr().err
 
 
+def test_explain_unverified_names_the_cli_flag(capsys: pytest.CaptureFixture[str]) -> None:
+    """The core's hint names the API option `allow_unverified`; a CLI user needs the flag."""
+    assert cli.main(["explain", "JGBI-031", "2027-01-10", "--data", str(REPO / "data")]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error: UnverifiedConvention: convention JGBI has UNVERIFIED fields used by this "
+                          "computation: fixing_policy (pass --allow-unverified to compute anyway)")
+    assert "pass allow_unverified" not in err
+
+
 def test_explain_rejects_unknown_quantity() -> None:
     with pytest.raises(SystemExit) as e:
         cli.main(["explain", BOND, "2026-03-01", "--quantity", "redemption_ratio"])
