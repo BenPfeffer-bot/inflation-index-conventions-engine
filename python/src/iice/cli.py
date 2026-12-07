@@ -251,7 +251,11 @@ def _copy_definitions(target: Path) -> None:
                    " version; the engine still loads it, delete it unless it is yours")
 
 
-class FetchRunning(RuntimeError):
+class FetchRefused(RuntimeError):
+    pass
+
+
+class FetchRunning(FetchRefused):
     pass
 
 
@@ -261,26 +265,25 @@ def fetch_lock(root: Path) -> Iterator[None]:
 
     The sources write raw files, retrieval records and golden sets that two fetches would race on;
     one writer per data directory removes the race. The OS releases the lock when the process ends,
-    so a fetch that was killed leaves no stale lock."""
+    so a fetch that was killed leaves no stale lock. Raises FetchRefused when the lock is a symbolic link:
+    it is opened before the destinations are checked, so a write through it could land anywhere."""
+    from iice.ingest.common import lock, open_lock, unlock
+
     root.mkdir(parents=True, exist_ok=True)
-    fh = open(root / ".fetch.lock", "a+b")
     try:
-        if os.name == "nt":
-            import msvcrt
-            fh.seek(0)
-            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        fh.close()
-        raise FetchRunning(f"another iice fetch is writing into {root}; wait for it to finish") from None
+        fh = open_lock(root / ".fetch.lock")
+    except OSError as e:
+        raise FetchRefused(f"refusing to fetch: {e}") from None
     try:
-        yield
+        try:
+            lock(fh, wait=False)
+        except OSError:
+            raise FetchRunning(f"another iice fetch is writing into {root}; wait for it to finish") from None
+        try:
+            yield
+        finally:
+            unlock(fh)
     finally:
-        if os.name == "nt":
-            fh.seek(0)
-            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
         fh.close()
 
 
@@ -298,7 +301,7 @@ def cmd_fetch(args: argparse.Namespace) -> int:
     try:
         with fetch_lock(root):
             return _fetch(root, source)
-    except FetchRunning as e:
+    except FetchRefused as e:
         _error(f"error: {e}")
         return 2
 

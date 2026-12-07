@@ -29,7 +29,7 @@ import urllib.request
 from dataclasses import dataclass, fields
 from pathlib import Path
 from decimal import Decimal
-from typing import Callable, Iterable, Sized
+from typing import IO, Callable, Iterable, Sized
 
 FIXINGS_HEADER = [
     "index_id",
@@ -70,6 +70,35 @@ def _ssl_context() -> ssl.SSLContext:
                 ctx.load_verify_locations(cafile=bundle)
                 break
     return ctx
+
+
+def open_lock(path: Path) -> IO[bytes]:
+    """Open (create) a lock file, refusing a symbolic link in its place: a link would create the file
+    anywhere. O_NOFOLLOW where the OS has it; elsewhere (Windows) a check before opening."""
+    if path.is_symlink():
+        raise OSError(f"{path} is a symbolic link")
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o644)
+    return os.fdopen(fd, "r+b")
+
+
+def lock(fh: IO[bytes], *, wait: bool) -> None:
+    """Take the exclusive OS lock on an open lock file. Raises OSError if another process holds it and
+    not `wait`. The OS releases it when the file is closed or the process ends."""
+    if os.name == "nt":
+        import msvcrt
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fh, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+
+
+def unlock(fh: IO[bytes]) -> None:
+    if os.name == "nt":
+        import msvcrt
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+    # POSIX: closing the file releases the flock
 
 
 def download(url: str, dest: Path, validate: Callable[[Path], Sized], *, shrink_ok: bool = False,
