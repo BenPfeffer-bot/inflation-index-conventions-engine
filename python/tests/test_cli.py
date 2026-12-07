@@ -551,6 +551,24 @@ def test_status_shipped_data_lists_every_index(capsys: pytest.CaptureFixture[str
     assert indices == sorted(p.stem for p in (REPO / "data" / "indices").glob("*.toml"))
 
 
+def test_a_linked_fetch_lock_is_refused_before_it_is_opened(tmp_path, monkeypatch, capsys):
+    """The lock is the first file a fetch opens: a link in its place would create a file outside the
+    data directory before the destinations are checked."""
+    from iice.ingest import registry
+
+    data, outside = tmp_path / "d", tmp_path / "outside" / "lock"
+    data.mkdir()
+    outside.parent.mkdir()
+    try:
+        (data / ".fetch.lock").symlink_to(outside)
+    except OSError:
+        pytest.skip("symbolic links need a privilege on this system")
+    monkeypatch.setattr(registry, "SOURCES", {"fixings": lambda d: pytest.fail("ran through a linked lock")})
+    assert cli.main(["fetch", "fixings", "--data", str(data)]) == 2
+    assert "is a symbolic link" in capsys.readouterr().err
+    assert not outside.exists()
+
+
 def test_a_second_fetch_into_one_data_dir_is_refused(tmp_path, monkeypatch, capsys):
     """One fetch at a time per data directory: a second one, started while the first holds the
     directory, stops before any source runs, instead of racing it on the same raw and golden files."""
