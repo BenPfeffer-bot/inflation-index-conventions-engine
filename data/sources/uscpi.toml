@@ -1,6 +1,7 @@
 # Bibliography of the US CPI-U NSA index (USCPI_U_NSA): source key -> document, URL, section,
 # retrieved_on. Keys must not repeat a key of data/sources.toml or another family file.
-# www.bls.gov pages answer HTTP 403 to automated clients and were not read; the BLS API and the
+# www.bls.gov pages answer HTTP 403 to automated clients and were not read, except the copyright
+# page (licence-bls in data/sources/licences.toml); the BLS API and the
 # TreasuryDirect PDFs below were fetched with a plain HTTP client (iice.ingest.bls, curl).
 # First publications (ADR-0010) cite fiscaldata-tips-detail, defined in data/sources/tips.toml: the
 # Ref CPI on the 1st of M (= CPI of M-3, 31 CFR 356 App. B §I.B.3), 5-decimal strings trimmed to the
