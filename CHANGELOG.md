@@ -31,7 +31,9 @@ First public release.
   sources. They ship no fixings and no golden files. `iice fetch all` fills the user
   data directory with the definitions, the fixings and the golden files that the
   official sources serve to scripts, and `iice.Engine.from_data_dir()` reads it. The
-  AFT and DMO golden files stay in the repository and the sdist only.
+  AFT and DMO golden files stay in the repository and the sdist only. The BTP€i instrument
+  definitions are MEF data whose reuse is `UNVERIFIED`, so the wheel leaves them out and
+  `iice fetch mef` (part of `iice fetch all`) writes them (ADR-0019).
 
 ### Families
 
