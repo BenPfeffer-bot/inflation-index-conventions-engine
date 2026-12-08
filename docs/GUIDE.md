@@ -39,8 +39,8 @@ downloads the fixings of the six indices from Eurostat, INSEE, BLS, ONS, and the
 Bureau of Japan. A source that fails does not stop the others. The command then exits with a
 non-zero code. Run it again later to retry.
 
-The data directory is `IICE_DATA_DIR` if you set it. Otherwise it is a directory per operating
-system.
+The data directory is `IICE_DATA_DIR` if you set it. In an editable install it is the checkout's
+`data/`. Otherwise it is a directory per operating system.
 
 | System | Data directory |
 |---|---|
@@ -215,8 +215,9 @@ UKRPI        ...  ok
 USCPI_U_NSA  ...  -           no_calendar
 ```
 
-The state is `ok`, `late` when the due date has passed without a new fixing, or `no_calendar`
-when iice has no publication calendar for the index. The command exits with 1 when an index is
+The state is `ok`, `late` when the due date has passed by more than one weekday without a new
+fixing, or `no_calendar` when iice has no publication calendar for the index or the calendar
+does not list the next release. The command exits with 1 when an index is
 late. Run `iice fetch all` to get the missing months.
 
 ## 4. Handle errors

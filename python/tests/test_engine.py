@@ -166,6 +166,62 @@ def test_date_outside_instrument_life(shipped: iice.Engine) -> None:
         shipped.reference_index("US91282CDC29", dt.date(2000, 1, 3))
 
 
+@pytest.mark.parametrize(("isin", "before", "first"), [
+    ("ES00000126A4", dt.date(2016, 3, 1), dt.date(2016, 3, 2)),  # spgbei.toml: base-2005 series until 2016-03-01
+    ("DE0001030500", dt.date(2016, 2, 29), dt.date(2016, 3, 1)),  # finanzagentur-archiv-bj2015 from 2016-03-01
+    ("IT0003745541", dt.date(2016, 2, 29), dt.date(2016, 3, 1)),  # mef-rebase-2015: « dal 1° Marzo 2016 in poi »
+])
+def test_the_base_2005_era_is_refused_not_computed_in_base_2015(shipped: iice.Engine, isin, before, first) -> None:
+    """Before the 2016 switch the issuers computed on HICPxT 2005=100, which the store does not hold:
+    a base-2015 ratio there is not the issuer's figure (ES00000126A4 on 2015-06-15: 1.00163, Tesoro
+    1.00213), so it is refused."""
+    with pytest.raises(iice.MissingFixing) as e:
+        shipped.index_ratio(isin, before)
+    assert e.value.base == "2005=100"
+    shipped.index_ratio(isin, first)
+
+
+def test_the_oat_ei_base_2005_era_is_refused_too(shipped: iice.Engine) -> None:
+    """The AFT computed OAT€i in base 2005 until 1 March 2016 (aft-oatei-coef-2005). OAT€i ratios
+    need 2025=100 base references, so the reference index is what reaches that era."""
+    with pytest.raises(iice.MissingFixing) as e:
+        shipped.reference_index("FR0011008705", dt.date(2016, 3, 1))
+    assert e.value.base == "2005=100"
+    shipped.reference_index("FR0011008705", dt.date(2016, 3, 2))
+
+
+@pytest.mark.parametrize(("isin", "date", "source"), [
+    ("DE0001030500", dt.date(2016, 3, 15), "finanzagentur-archiv-bj2015"),
+    ("DE0001030559", dt.date(2026, 6, 15), "bund-ilb-page"),
+    ("IT0003745541", dt.date(2016, 3, 15), "mef-rebase-2015"),
+    ("ES00000126A4", dt.date(2016, 3, 15), "tesoro-coef-b2005"),
+    ("FR0010585901", dt.date(2010, 6, 15), None),  # OATi before its 1998->2015 switch: no rebase step
+])
+def test_the_rebase_step_cites_the_source_of_its_own_switch(shipped: iice.Engine, isin, date, source) -> None:
+    """The 2016 switch is not documented by the note on the 2026 rebasing: each switch cites its own."""
+    r = shipped.index_ratio(isin, date, trace=True)
+    steps = [s for s in r.trace.steps if s["kind"] == "rebase"]
+    assert [s["fields"]["source"] for s in steps] == ([source] if source else [])
+
+
+def test_the_coupon_floor_field_does_not_change_any_number(tmp_path: Path) -> None:
+    """coupon_floor is UNVERIFIED for some families and the engine does not use it (CHANGELOG)."""
+    data = tmp_path / "data"
+    for d in ("indices", "conventions", "instruments", "fixings", "sources"):
+        shutil.copytree(REPO / "data" / d, data / d)
+    shutil.copy(REPO / "data" / "sources.toml", data / "sources.toml")
+    conv = data / "conventions" / "BTP_EI.toml"
+    text = conv.read_text(encoding="utf-8")
+    before = iice.Engine.from_data_dir(str(data))
+    flipped = text.replace('[coupon_floor]\nvalue = "none"', '[coupon_floor]\nvalue = "coupon_floor"', 1)
+    assert flipped != text
+    conv.write_text(flipped, encoding="utf-8")
+    after = iice.Engine.from_data_dir(str(data))
+    for d in (dt.date(2021, 6, 15), dt.date(2026, 6, 15)):
+        assert after.index_ratio("IT0005138828", d).value == before.index_ratio("IT0005138828", d).value
+    assert after.redemption_ratio("IT0004243512").value == before.redemption_ratio("IT0004243512").value
+
+
 def test_missing_fixing_names_the_month(mini: iice.Engine) -> None:
     with pytest.raises(iice.MissingFixing) as e:
         mini.reference_index(BOND, dt.date(2026, 6, 10))

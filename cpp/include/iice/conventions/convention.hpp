@@ -43,6 +43,7 @@ struct BaseSwitch {
     BaseId from_base;
     BaseId to_base;
     Date effective_from;
+    std::optional<SourceKey> source;  // when the switch has its own source; else the rule's
 };
 
 // rebasing_rule.value:

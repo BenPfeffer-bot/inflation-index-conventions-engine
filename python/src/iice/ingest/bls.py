@@ -76,7 +76,7 @@ FISCAL_FIRST_DATE = "2008-05-01"  # first index_date of tips_cpi_data_detail (ob
 LAG_MONTHS = 3  # Ref CPI on the 1st of M = CPI of M-3 (31 CFR 356 App. B §I.B.3)
 
 # Treasury substitutes for months the BLS did not publish (ADR-0007): ref_month -> (value, source).
-SUBSTITUTES = {"2025-10": ("325.604", "td-cpi-2601")}
+SUBSTITUTES = {"2025-10": ("325.604", "fiscaldata-tips-detail")}  # ref_cpi of 2026-01-01
 SUBSTITUTE_PUBLISHER = "US_TREASURY"
 
 _VALUE = re.compile(r"^\d+(\.\d+)?$")
@@ -277,9 +277,12 @@ def attest(bls: BlsSeries, fiscal: dict[str, set[str]]) -> Attestation:
             continue
         a.attested[month] = t
         (a.equal.append(month) if t == b else a.differs.append((month, t, b)))
+    seen = set(bls.values) | set(bls.missing)
     for month in SUBSTITUTES:
         if month in bls.values:
             a.errors.append(f"{month}: the BLS now publishes {bls.values[month]}; review the substitute")
+        elif month not in seen and any(m > month for m in seen):
+            a.errors.append(f"{month}: absent from the BLS series, which covers later months; the substitute cannot be checked")
     return a
 
 
@@ -297,6 +300,8 @@ def build_snapshot(bls: BlsSeries, att: Attestation, retrieved_on: str) -> tuple
         snap.append(Fixing(INDEX_ID, month, BASE, bls.values[month], "final", 0, PUBLISHER, "", BLS_SOURCE,
                            retrieved_on))
     for month, (value, source) in sorted(SUBSTITUTES.items()):
+        if month not in att.substitutes:  # the row cites Fiscal Data: only once its Ref CPI confirmed the value
+            continue
         snap.append(Fixing(INDEX_ID, month, BASE, value, "substitute", 0, SUBSTITUTE_PUBLISHER, "", source,
                            retrieved_on))
     return snap, att_keys

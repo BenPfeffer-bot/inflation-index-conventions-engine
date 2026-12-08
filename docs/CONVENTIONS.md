@@ -1,7 +1,8 @@
 # Conventions table
 
 Every value below is backed by a verbatim extract from an official document, or marked
-`UNVERIFIED` with the reason. Sources were retrieved on 2026-11-30. "Formula read from image"
+`UNVERIFIED` with the reason. The project policies (`project-policy`, docs/DECISIONS.md) are
+the exception. Sources were retrieved on 2026-11-30. "Formula read from image"
 means the formula is printed as an image in the official PDF and was read visually or rebuilt
 from the published variable definitions and worked examples. Each row says when this applies.
 
@@ -12,9 +13,9 @@ Status meanings:
   The engine refuses to compute with an `UNVERIFIED` field unless `allow_unverified=True`
   (ADR-0005).
 
-In rounding notation, `T6→R5` means truncate to 6 decimals, then round to 5. Only the UK DMO
-states whether "round" breaks ties half-up or half-even, and it states half-up. Elsewhere the
-mode is half-up, but it stays `UNVERIFIED` until the golden tests settle it (SPEC §13, Q5).
+In rounding notation, `T6→R5` means truncate to 6 decimals, then round to 5. "Round" breaks
+ties half-up. The UK DMO and MoF Japan state it. For the other families the golden tests settle
+it: with half-even, 12,396 golden rows differ (SPEC §13, Q5).
 
 ## Sources
 
@@ -85,12 +86,12 @@ mode is half-up, but it stays `UNVERIFIED` until the golden tests settle it (SPE
 
 | Family | Index | Lag | Interpolation (anchor) | Ref index rounding | Ratio rounding | Principal floor | Revised fixing | Status |
 |---|---|---|---|---|---|---|---|---|
-| OAT€i | HICPxT EA | 3m (m-3 → m-2) | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | first publication | VERIFIED; coupon floor UNVERIFIED (not used) |
-| OATi | FR CPI ex tobacco (France, final) | 3m | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | final index | VERIFIED; coupon floor UNVERIFIED (not used); no base-2015 base references published |
-| BTP€i | HICPxT EA | 3m | daily linear (1st), (d-1)/gg | T6→R5 | T6→R5 | yes (CI < 1) | pre-revision index | VERIFIED; coupon floor UNVERIFIED (not used); switch to 2025=100 on **1 Mar 2026** |
-| DBR€i/OBL€i | HICPxT EA (unrevised) | 3m | daily linear (1st), (d-1)/D | T6→R5 | T6→R5 | yes | first publication | VERIFIED |
-| SPGB€i | HICPxT EA | 3m | daily linear (1st), (d-1)/dd | T6→R5 | T6→R5 | yes (CI < 1) | revisions ignored | VERIFIED; switch to 2025=100 on **2 Mar 2026**; base-2005 period not computed |
-| US TIPS | CPI-U NSA | 3m | daily linear (1st), (t-1)/D | T6→R5 | T6→R5 | yes (par) | first publication (unrevised CPI) | VERIFIED; Oct 2025 = Treasury substitute 325.604 |
+| OAT€i | HICPxT EA | 3m (m-3 → m-2) | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | first publication | VERIFIED; coupon floor UNVERIFIED (not used); index ratios computed from **2 Mar 2026** only (base references in 2025=100); reference indices computed from 2 Mar 2016; base-2005 period (before 2 Mar 2016) refused |
+| OATi | FR CPI ex tobacco (France, final) | 3m | daily linear (1st), (nj-1)/NJm | T6→R5 | T6→R5 | yes (≥ 1 €) | final index | VERIFIED; coupon floor UNVERIFIED (not used); no base-2015 base references published, so index ratios from 2 Mar 2016 to 1 Mar 2026 are refused |
+| BTP€i | HICPxT EA | 3m | daily linear (1st), (d-1)/gg | T6→R5 | T6→R5 | yes (CI < 1) | pre-revision index | VERIFIED; coupon floor UNVERIFIED (not used); switch to 2025=100 on **1 Mar 2026**; base-2005 period (before 1 Mar 2016) refused |
+| DBR€i/OBL€i | HICPxT EA (unrevised) | 3m | daily linear (1st), (d-1)/D | T6→R5 | T6→R5 | yes | first publication | VERIFIED; base-2005 period (before 1 Mar 2016) refused |
+| SPGB€i | HICPxT EA | 3m | daily linear (1st), (d-1)/dd | T6→R5 | T6→R5 | yes (CI < 1) | revisions ignored | VERIFIED; switch to 2025=100 on **2 Mar 2026**; base-2005 period (before 2 Mar 2016) refused |
+| US TIPS | CPI-U NSA | 3m | daily linear (1st), (t-1)/D | T6→R5 | T6→R5 | yes (par) | first publication (unrevised CPI) | VERIFIED; Oct 2025 = Treasury substitute 325.604 (from Fiscal Data) |
 | UK IL gilt, 3m | RPI | 3m | daily linear (1st), (t-1)/D | R5 half-up | R5 half-up | **no** | first publication (RPI never revised) | VERIFIED; ratio on the rounded reference (ADR-0011) |
 | UK IL gilt, 8m | RPI | 8m | none, monthly | UNVERIFIED | UNVERIFIED | UNVERIFIED | first publication (cash flows) | partly UNVERIFIED; no instrument (no ISIN in the files received) |
 | JGBi | JP CPI ex fresh food | 3m | daily linear (**10th**) | R3 | R5 | issued ≥ 2013 only | UNVERIFIED | VERIFIED except revised fixing; base references chained over CPI rebasings (ADR-0015); ids are MoF issue numbers (ADR-0016) |
@@ -115,8 +116,10 @@ mode is half-up, but it stays `UNVERIFIED` until the golden tests settle it (SPE
 | Coupon floor | none stated | `jo-oatei-2038` art. 2 | — | UNVERIFIED (inferred from silence) |
 | Missing fixing | substitute index if not published by the end of the following month. The formula is an image | `jo-oatei-2038`, `jo-oatei-2015` art. 3 | « Dans le cas où l'indice d'un mois n'est pas publié à la fin du mois suivant, il est retenu un indice de substitution » | trigger VERIFIED, formula UNVERIFIED |
 | Rebasing rule | chain so the ratio's normal evolution is unchanged | `jo-oatei-2038` art. 6 | « s'effectue de manière à ne pas modifier l'évolution normale du coefficient d'indexation. » | VERIFIED |
+| Switch 2005→2015 | base 2015 from 2 Mar 2016. The base-2005 coefficients run until 1 Mar 2016. Earlier dates need 2005=100 fixings, which the store does not hold, so the engine refuses them | `aft-oatei-coef-2005` | file title « Base 2005 indexation coefficients since 25 July 2001 to 1 March 2016 » | VERIFIED |
 | Rebasing 2015→2025 | key 100.61/128.89; coefficients up to 1 Mar 2026 unchanged, new base from 2 Mar 2026; base reference published restated in 2025=100 | `aft-oatei-page` | « The new base only applies to the coefficients calculated from 2 March 2026 onwards. » | VERIFIED |
 | First-publication fixings | the AFT publishes the HICPxT series it uses (first Eurostat publications) | `aft-oatei-page`, `aft-oatei-ipch` | « we use the first indices published by Eurostat to calculate the indexation coefficients, independently of subsequent statistical revisions » | VERIFIED; matches our revision-0 fixings on 131 of 132 months (see ADR-0010 note) |
+| Golden coverage | 4,286 AFT values exact (13 bonds, 2026-03-01 to 2027-01-01). Left out of the current file: 8,985 reference values restated before 2026-03-01, 42,965 index ratios in base 2015 (no base-2015 base reference, so the engine refuses those dates) and 2,192 cells of the 0.10 % 2026-03-01, which matured before the ECB list date and has no ISIN | `aft-oatei-coef` | — | — |
 
 ## OATi (France, INSEE CPI ex tobacco)
 
@@ -140,6 +143,7 @@ and were read visually.
 | Switch 2015→2025 | 2 Mar 2026, key 99.95/119.76 | `aft-oati-rebase-2026` | « Price references on base 2025 are used from the coefficients of 2 March 2026 onwards. » | VERIFIED |
 | Switch 1998→2015 | 2 Mar 2016, key 100.04/126.03 (December 2015 in both bases, INSEE BDM) | `jo-oati-2039` art. 5; `aft-oati-histo` | historical file « since 25 July 1998 to 01 March 2016 » | VERIFIED rule. The AFT notice of 2016 is no longer online, so the date comes from the AFT files |
 | Base references | published in base 1998 (historical file) and base 2025 (current file); **not in base 2015** | `aft-oati-histo`, `aft-oati-coef` | — | the engine refuses to compute OATi in base 2015 (2016-03-02 to 2026-03-01) |
+| Golden coverage | 17,841 AFT values exact: 16,005 from the base-1998 file (1999-07-25 to 2016-03-01) and 1,836 from the current file (2026-03-02 to 2027-01-01). Left out: 10,082 reference values and 18,486 index ratios in base 2015 (2016-03-02 to 2026-03-01, refused by the engine), 365 reference values on days with no live bond with an ISIN, and 9,648 index ratios of bonds without an ISIN | `aft-oati-histo`; `aft-oati-coef` | — | — |
 
 ## BTP€i (Italy, MEF)
 
@@ -158,6 +162,8 @@ and were read visually.
 | Revised fixing | pre-revision index kept | `mef-btpei` §2.3 | « si continuerà ad utilizzare l'indice pubblicato prima della revisione. » | VERIFIED |
 | Rebasing 2015→2025 | CRB = IE Dec 2025 (2025=100) / IE Dec 2025 (2015=100, 128.89), unrounded; base IR × CRB then T6→R5; new CIs from 1 Mar 2026 | `mef-rebase-2025` §1–3 | « CRB è la chiave di ribasamento [...] presa senza arrotondamenti » / « ottenuto troncando il risultato alla sesta cifra decimale e arrotondando alla quinta cifra. » | VERIFIED |
 | Switch date | new coefficients from 1 March 2026 (one day before the AFT and the Finanzagentur) | `mef-rebase-2025` §3 | « dal 1° marzo 2026 in poi, sono ottenuti troncando alla sesta cifra decimale e arrotondando alla quinta » | VERIFIED |
+| Switch 2005→2015 | new coefficients from 1 Mar 2016, base IR × CRB with HICPxT December 2015 in base 2005 = 117.21. Earlier dates need 2005=100 fixings, which the store does not hold, so the engine refuses them | `mef-rebase-2015` point 3 | « dal 1° Marzo 2016 in poi » | VERIFIED |
+| Golden coverage | 31,697 MEF coefficients exact (20 bonds, 1,052 monthly CSV files, 2020-01-01 to 2026-12-31). Nothing is left out of those files. The MEF pages publish CSV files from 2020 only, so 2016-03-01 to 2019-12-31 has no golden row | `mef-coefficienti-b2015`; `mef-coefficienti-b2025` | — | — |
 
 ## DBR€i / OBL€i (Germany, Finanzagentur)
 
@@ -174,6 +180,8 @@ and were read visually.
 | Missing fixing | substitute eHVPI from HVPI(P-1), HVPI(P-13). The formula is an image | `bund-ilb-2015` §2(4) | « berechnet die Berechnungsstelle einen Ersatzreferenzindex („eHVPIp“) » | trigger VERIFIED, formula UNVERIFIED |
 | Revised fixing | first publication, revisions ignored | `bund-ilb-2015` p.3–4 | « Eine Überarbeitung [...] nach seiner Erstveröffentlichung bleibt ohne Auswirkungen » | VERIFIED |
 | Rebasing 2015→2025 | base indices rescaled on 2 Mar 2026 by 100.61/128.89; index ratios unchanged | `bund-ilb-page` | « Der Wert des HVPI für Dezember 2025 auf Basis 2015 = 100 wurde mit 128,89 bekanntgegeben. [...] 100,61. » | VERIFIED. Check: 99.15592 × 100.61/128.89 = 77.399931, which rounds to the published Basisindex 77.39993 (DE0001030559) |
+| Switch 2005→2015 | base 2015 from 1 Mar 2016, the first day of the base-2015 archive. Earlier dates need 2005=100 fixings, which the store does not hold, so the engine refuses them | `finanzagentur-archiv-bj2015` | — | date from the archive; no Finanzagentur text on the 2016 rebasing was read |
+| Golden coverage | 22,662 Finanzagentur values exact (3,960 reference values, 18,702 index ratios, 8 bonds, 2016-03-01 to 2027-01-01): every cell of the two archives. The archives start on 2016-03-01 | `finanzagentur-archiv-bj2015`; `finanzagentur-archiv-bj2025` | — | — |
 
 ## SPGB€i (Spain, Tesoro Público)
 
@@ -193,6 +201,7 @@ and were read visually.
 | Rebasing 2015→2025 method | key = HICPxT Dec 2025 base 2025 / Dec 2025 base 2015; new Índice Base T6→R5, published per bond; coefficients up to 1 Mar 2026 unchanged, new base from 2 Mar 2026 | `tesoro-rebase-2025`; `tesoro-coef-b2025` | « El nuevo Índice Base [...] se truncará al sexto decimal y se redondeará al quinto decimal y se aplicará a los Coeficientes de Indexación que se calculen para el 2 de marzo de 2026 y fechas posteriores. » | VERIFIED; check: 124.04667 × 100.61 / 128.89 = 96.82935, the published Índice Base of the 1.15 % 2036 |
 | Ratio inputs | ratio of the T6→R5 reference index | `boe-es-2036` 3.g; `tesoro-coef-*` | « CId,m = Índice de Referencia d,m / Índice Base » | VERIFIED by the issuer's figures (ADR-0011). On 25,977 computable rows, the rounded reference reproduces all of them and the unrounded one fails 49 |
 | Golden coverage | 25,985 Tesoro coefficients exact (10 bonds; ISINs from the ECB eligible assets lists, matched on coupon and maturity). Left out: 0.55 % 2019 and 0.30 % 2021 (no ISIN in the available ECB lists, 4,410 cells) and the base-2005 period (2,016 cells; HICPxT has no 2005=100 series here) | `tesoro-coef-*`; `ecb-eligible-assets` | — | — |
+| Switch 2005→2015 | base 2015 from 2 Mar 2016. The base-2005 file runs until 1 Mar 2016. Earlier dates need 2005=100 fixings, which the store does not hold, so the engine refuses them | `tesoro-coef-b2005`; `tesoro-coef-b2015` | — | date from the Tesoro files; no Tesoro text on the 2016 rebasing was read |
 
 ## US TIPS (TreasuryDirect)
 
@@ -212,6 +221,7 @@ and were read visually.
 | Rebasing | keep the base in effect at first issue while published | `cfr-356` App. B §I.B.4(i) | « we will continue to use the CPI based on the base reference period in effect when the security was first issued » | VERIFIED |
 | Base reference period | 1982-1984 | `treasury-tips-announcement-20261112` | « CPI Base Reference Period ..... 1982-1984 » | VERIFIED (the CFR gives 1982-84 only as an example and points to the auction announcement, App. D) |
 | First publications | Ref CPI of the 1st of M = CPI of M−3 in Fiscal Data, 2008-02..2026-08. 218 of 222 months equal the current BLS value. 2016-05..2016-08 differ, and the Treasury PDFs of July and October 2016 confirm the Treasury values | `fiscaldata-tips-detail` | « we will continue to use the previously reported (unrevised) CPI » (`cfr-356`) | VERIFIED |
+| Golden coverage | 145,904 Fiscal Data values exact (6,788 Ref CPI dates, 139,116 index ratios, 52 TIPS, 2008-05-01 to 2026-11-30): every row of `tips_cpi_data_detail`, which starts on 2008-05-01. No TIPS is left out | `fiscaldata-tips-detail` | — | — |
 
 ## UK index-linked gilts, 3-month lag (DMO)
 

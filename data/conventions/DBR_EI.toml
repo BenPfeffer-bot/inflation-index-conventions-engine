@@ -77,11 +77,11 @@ extract = "Eine Überarbeitung oder Änderung des Referenzindexes nach seiner Er
 
 [rebasing_rule]
 value = "published_base_index"
-switches = [{ from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]
+switches = [{ from_base = "2005=100", to_base = "2015=100", effective_from = "2016-03-01", source = "finanzagentur-archiv-bj2015" }, { from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]
 source = "bund-ilb-page"
 status = "VERIFIED"
 extract = "Die Basis-Indizes aller umlaufenden inflationsindexierten Bundeswertpapiere werden per 02.03.2026 angepasst, um die Umstellung des HVPI auf das neue Index-Referenzjahr 2025=100 abzubilden."
-note = "General rule, bund-ilb-2015 p.3: « dass die Index-Verhältniszahl nach der Basisjahrrevision derjenigen vor der Basisjahrrevision entspricht. » The rescaled Basisindex is published per ISIN (data/instruments); its rounding is not stated and is outside the convention (see iice.ingest.validate). Consistent with the archives: bj2015 runs to 2026-03-01, bj2025 starts on 2026-03-01 with the same index ratios."
+note = "General rule, bund-ilb-2015 p.3: « dass die Index-Verhältniszahl nach der Basisjahrrevision derjenigen vor der Basisjahrrevision entspricht. » The rescaled Basisindex is published per ISIN (data/instruments); its rounding is not stated and is outside the convention (see iice.ingest.validate). Consistent with the archives: bj2015 runs to 2026-03-01, bj2025 starts on 2026-03-01 with the same index ratios. The 2005=100 -> 2015=100 switch of 2016-03-01 is the first day of finanzagentur-archiv-bj2015 (the golden from 2016-03-01); no Finanzagentur text on the 2016 rebasing was read. Dates before it need 2005=100 fixings, which the store does not hold: refused (MissingFixing)."
 
 [missing_fixing]
 value = "error"

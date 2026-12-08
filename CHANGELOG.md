@@ -52,7 +52,8 @@ In the repository, `iice verify-golden` reproduces 419,811 of 419,811 golden row
 The AFT and DMO rows are frozen snapshots of 2026-12-01, kept in the repository only,
 because those sites refuse automated clients.
 
-Every convention value is cited to an official document. A value without a source is
+Every convention value is cited to an official document, except the project policies
+(`project-policy`: a missing fixing is an error, ADR-0007). A value without a source is
 marked `UNVERIFIED` with the reason. [docs/CONVENTIONS.md](docs/CONVENTIONS.md) lists
 them, and [docs/DECISIONS.md](docs/DECISIONS.md) records the design decisions.
 [docs/DATA_LICENCES.md](docs/DATA_LICENCES.md) lists the source and reuse terms of every
@@ -74,14 +75,19 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
 
 ### Known limitations
 
-- Only the UK DMO defines the tie-breaking mode of "round" explicitly, as half-up. The
-  other families also use half-up, marked `UNVERIFIED` until a text or the golden data
-  settle it.
+- "Round" breaks ties half-up. The UK DMO and MoF Japan state it. For the six other
+  families the golden data settle it: with half-even, 12,396 golden rows differ.
 - Coupon floors are `UNVERIFIED` for OAT€i, OATi and BTP€i. The engine does not use them.
 - JGBi: the revised-fixing policy is `UNVERIFIED`. The rebasing chain does not reproduce
   issues 17 to 21, so the golden data leaves them out.
-- SPGB€i: the engine does not compute the base-2005 period. Two bonds have no ISIN in the
-  available ECB lists, so the golden data leaves them out.
+- DBR€i, BTP€i, SPGB€i and OAT€i: the engine refuses dates before the issuers' 2016 switch from
+  HICPxT 2005=100 to 2015=100 (`MissingFixing`), because the store holds no 2005=100
+  series. Two SPGB€i bonds have no ISIN in the available ECB lists, so the golden data
+  leaves them out.
+- OAT€i: the instruments carry base references in 2025=100 only, so the engine computes
+  OAT€i index ratios from 2 March 2026 and refuses earlier dates (`RebasingRuleMissing`).
+  OATi index ratios are refused in base 2015, from 2016-03-02 to 2026-03-01, for the same
+  reason. Reference indices on those dates are computed (OAT€i from 2 March 2016).
 - UK gilts: the golden data leaves out 43 index ratios of matured gilts, dated between
   the ex-dividend date and redemption.
 - The AFT and DMO golden files are never refreshed. A change in those issuers' figures
@@ -90,6 +96,15 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
   When `iice fetch bls` is refused, set `BLS_API_KEY` to a free BLS registration key.
 - US CPI first publications are attested by Fiscal Data for CPI months from February 2008
   only (reference CPI dates from May 2008).
+- A fixings store fetched before 7 December 2026 keeps source `td-cpi-2601` on the October
+  2025 US CPI row, because stored rows are never rewritten. Change it only if that data
+  directory's Fiscal Data cache confirms the value:
+  `python -c "from iice.ingest import bls; print(bls.load_fiscal('<data>/raw/treasury-attest').get('2026-01-01'))"`
+  must print `{'325.60400'}`. If it does, back up `fixings/USCPI_U_NSA.csv`, then change the
+  `source_key` of that one row (`2025-10`, vintage `substitute`) to `fiscaldata-tips-detail`.
+  Otherwise keep the row as it is: its value was not checked against Fiscal Data. Do not
+  delete the file to rebuild it: a new fetch cannot restore the earlier `retrieved_on`
+  dates or the BLS revisions observed in between.
 - Out of scope: pricing, curve building, market quotes.
 
 [0.1.0]: https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/releases/tag/v0.1.0

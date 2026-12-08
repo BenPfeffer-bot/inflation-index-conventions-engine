@@ -276,7 +276,8 @@ def test_rebasing_rule_none_forbids_switches(tmp_path):
 
 
 def test_rebasing_rule_published_base_index_needs_switches(tmp_path):
-    old = 'switches = [{ from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" }]\n'
+    text = (REPO / "data" / "conventions" / "DBR_EI.toml").read_text(encoding="utf-8")
+    (old,) = [line + "\n" for line in text.splitlines() if line.startswith("switches = ")]
     errors = _conv_with(tmp_path, old, "")
     assert any("switches must be a non-empty list" in e for e in errors)
 

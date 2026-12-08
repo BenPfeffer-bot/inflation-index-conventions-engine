@@ -195,5 +195,7 @@ def test_archive_bounds_meet_at_the_rebasing_link_month():
     """The fixed archive ranges and the index definition name one link month: the 2015 archive ends
     and the 2025 archive starts where HICPXT_EA.toml chains the two bases."""
     text = (INDICES / "HICPXT_EA.toml").read_text(encoding="utf-8")
-    (link,) = (line.split('"')[1] for line in text.splitlines() if line.startswith("link_month"))
+    links = [line.split('"')[1] for line in text.splitlines() if line.startswith("link_month")]
+    link = links[-1]  # 2015=100 -> 2025=100; the 2005=100 link only names the era the engine refuses
+    assert links == ["2015-12", link]
     assert eurostat.ARCHIVE_FIXINGS["2015=100"][1] == link == eurostat.ARCHIVE_FIXINGS["2025=100"][0]

@@ -1,7 +1,7 @@
 # Bibliography of the reuse conditions of the publishers whose data is in data/ (fixings and golden).
 # Pages read on 2026-12-02 with a plain HTTP client (no browser, generic User-Agent). Quotes are
 # word for word, copied from the page text. Verdicts and attribution wording: docs/DATA_LICENCES.md.
-# Not read yet (manual download needed): BLS, DMO, AFT; MEF page "Note legali" has no reuse text.
+# Not read yet (manual download needed): BLS, DMO, AFT. MEF and TreasuryDirect read on 2026-12-07.
 
 [licence-eurostat]
 document = "Eurostat, Copyright notice and free re-use of data"
@@ -36,7 +36,7 @@ document = "U.S. Department of the Treasury, Fiscal Data, API Documentation, sec
 url = "https://fiscaldata.treasury.gov/api-documentation/"
 section = "« The data is offered free, without restriction, and available to copy, adapt, redistribute, or otherwise use for non-commercial or commercial purposes. »"
 retrieved_on = "2026-12-02"
-note = "Same sentence on https://fiscaldata.treasury.gov/about-us/ (« The data on this site is available to copy, adapt, redistribute, or otherwise use for non-commercial and commercial purposes. »). No attribution requirement stated; the words « public domain » do not appear. The dataset page tips-cpi-data names no licence. TreasuryDirect PDF td-cpi-2601 has no page read."
+note = "Same sentence on https://fiscaldata.treasury.gov/about-us/ (« The data on this site is available to copy, adapt, redistribute, or otherwise use for non-commercial and commercial purposes. »). No attribution requirement stated; the words « public domain » do not appear. The dataset page tips-cpi-data names no licence. The TreasuryDirect terms are in licence-treasurydirect; no stored value cites td-cpi-2601."
 
 [licence-finanzagentur]
 document = "Bundesrepublik Deutschland - Finanzagentur GmbH, Impressum, section « Hinweis zum Urheber-/Nutzungsrecht »"
@@ -74,8 +74,15 @@ retrieved_on = "2026-12-02"
 note = "Text also says the terms are « compatible with the Creative Commons Attribution License 4.0 ». Applies to MOF and the Statistics Bureau via licence-mof and licence-statjp."
 
 [licence-mef]
-document = "Ministero dell'Economia e delle Finanze, Dipartimento del Tesoro, Note legali"
-url = "https://www.dt.mef.gov.it/it/note_legali.html"
-section = "page loads (HTTP 200) with the heading « Note legali » but no text on reuse, copying or attribution could be extracted"
-retrieved_on = "2026-12-02"
-note = "No reuse condition found: verdict UNVERIFIED. A reader should open the page in a browser to see whether text is rendered by script."
+document = "Ministero dell'Economia e delle Finanze, Dipartimento del Tesoro, Note legali, section « 2. Copyright »"
+url = "https://www.dt.mef.gov.it/it/privacy.html"
+section = "« Per fini di lucro è consentito utilizzare, copiare e distribuire i documenti e le relative immagini disponibili su questo sito solo dietro permesso scritto »"
+retrieved_on = "2026-12-07"
+note = "Attribution: « Le note di copyright, gli autori ove indicati o la fonte stessa devono in tutti i casi essere citati ». Same section: contents incl. tables « sono protetti ai sensi della normativa in tema di opere dell'ingegno »; deep linking forbidden. The page grants no reuse explicitly, for any purpose, so redistribution stays UNVERIFIED (docs/DATA_LICENCES.md); profit use needs the written permission of the Dipartimento del Tesoro. English text at https://www.dt.mef.gov.it/en/privacy.html. https://www.dt.mef.gov.it/it/note_legali.html is an empty shell; the footer « note legali » links point to /it/privacy.html."
+
+[licence-treasurydirect]
+document = "Bureau of the Fiscal Service, TreasuryDirect, Terms & Conditions (sections 1 and 2)"
+url = "https://www.treasurydirect.gov/legal-information/terms/"
+section = "« Government works generally cannot be copyrighted, though we request that we be given appropriate credit. »; « You may view, download and print material on this site for non-commercial personal use only. »"
+retrieved_on = "2026-12-07"
+note = "No explicit grant to redistribute. The October 2025 substitute in data/fixings/USCPI_U_NSA.csv is therefore sourced from Fiscal Data tips_cpi_data_detail (ref_cpi 325.60400, index_date 2026-01-01, pdf_link CPI_20251218.pdf), covered by licence-fiscaldata. The old « policies » page answers 404."

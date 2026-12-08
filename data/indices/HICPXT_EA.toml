@@ -10,6 +10,12 @@ published_decimals = 2
 current_base = "2025=100"
 in_flash = false
 
+# The issuers computed on 2005=100 until their 2016 switch (conventions DBR_EI, BTP_EI, SPGB_EI).
+# The store holds no 2005=100 series: the base is named so that those dates are refused with
+# MissingFixing instead of being computed in base 2015, which does not give the issuers' figures.
+[[bases]]
+id = "2005=100"
+
 [[bases]]
 id = "2015=100"
 series_key = "M.I15.TOT_X_TBC.EA"   # still fed in prc_hicp_minr
@@ -18,6 +24,16 @@ series_key = "M.I15.TOT_X_TBC.EA"   # still fed in prc_hicp_minr
 id = "2025=100"
 series_key = "M.I25.TOT_X_TBC.EA"
 valid_from_ref_month = "2026-01"
+
+# mef-rebase-2015 point 1: December 2015 in base 2005 « già comunicato da Eurostat [...] e pari a
+# 117,21 »; 100.16 is the first publication of December 2015 in base 2015 (data/fixings/HICPXT_EA.csv).
+[[rebasings]]
+from_base = "2005=100"
+to_base = "2015=100"
+link_month = "2015-12"
+old_value = "117.21"
+new_value = "100.16"
+source = "mef-rebase-2015"
 
 # bund-ilb-page: « Der Wert des HVPI für Dezember 2025 auf Basis 2015 = 100 wurde mit 128,89
 # bekanntgegeben. Der entsprechende Wert auf Basis 2025 = 100 wurde am 25.02.2026 von Eurostat

@@ -145,6 +145,9 @@ std::vector<std::string> check_source_keys(const DataSet& data) {
     };
     for (const auto& [id, c] : data.conventions.all()) {
         for (const auto& [field, meta] : c.field_meta) check(meta.source.str(), "convention " + id + "." + field);
+        for (const auto& s : c.rebasing_rule.value.switches) {
+            if (s.source) check(s.source->str(), "convention " + id + ".rebasing_rule.switches[" + s.effective_from.to_string() + "]");
+        }
     }
     for (const auto& [id, ins] : data.instruments.all()) {
         for (const auto& b : ins.base_reference_index) {

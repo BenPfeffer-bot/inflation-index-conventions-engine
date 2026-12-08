@@ -83,7 +83,7 @@ note = "The contract names the « indice définitif » (final index), not the fi
 [rebasing_rule]
 value = "published_base_index"
 switches = [
-  { from_base = "1998=100", to_base = "2015=100", effective_from = "2016-03-02" },
+  { from_base = "1998=100", to_base = "2015=100", effective_from = "2016-03-02", source = "aft-oati-histo" },
   { from_base = "2015=100", to_base = "2025=100", effective_from = "2026-03-02" },
 ]
 source = "aft-oati-rebase-2026"
