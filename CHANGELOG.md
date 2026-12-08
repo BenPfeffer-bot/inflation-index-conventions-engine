@@ -95,7 +95,8 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
 - The AFT and DMO golden files are never refreshed. A change in those issuers' figures
   after 2026-12-01 would go unnoticed.
 - The reuse terms of the AFT and DMO golden files are `UNVERIFIED`: both sites refuse automated
-  reads of their legal pages. Those files are not in the wheel ([docs/DATA_LICENCES.md](docs/DATA_LICENCES.md)).
+  reads of their legal pages. Those files, and the MEF golden files, are not in the wheel; they are in
+  the sdist, which the release publishes on TestPyPI and PyPI ([docs/DATA_LICENCES.md](docs/DATA_LICENCES.md)).
 - The BLS API without a key allows a small number of requests per day and per IP address.
   When `iice fetch bls` is refused, set `BLS_API_KEY` to a free BLS registration key.
 - US CPI first publications are attested by Fiscal Data for CPI months from February 2008
