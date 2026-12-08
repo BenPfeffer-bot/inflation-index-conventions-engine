@@ -83,10 +83,12 @@ if(IICE_BUILD_PYTHON)
   target_compile_options(_core PRIVATE ${IICE_WARNINGS})
   if(DEFINED SKBUILD_PROJECT_NAME)
     install(TARGETS _core LIBRARY DESTINATION iice)
-    # Definitions only: fixings and golden files come from `iice fetch all`.
+    # Definitions only: fixings and golden files come from `iice fetch all`. The BTP€i definitions
+    # (instruments/IT*.toml) are MEF data whose reuse is UNVERIFIED: `iice fetch mef` writes them.
     install(DIRECTORY data/indices data/conventions data/instruments data/calendars data/sources
       DESTINATION iice/data
-      PATTERN ".DS_Store" EXCLUDE)
+      PATTERN ".DS_Store" EXCLUDE
+      REGEX "/instruments/IT[^/]*\\.toml$" EXCLUDE)
     install(FILES data/sources.toml DESTINATION iice/data)
   endif()
 endif()

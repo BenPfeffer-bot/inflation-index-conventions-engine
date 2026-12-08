@@ -39,6 +39,10 @@ downloads the fixings of the six indices from Eurostat, INSEE, BLS, ONS, and the
 Bureau of Japan. A source that fails does not stop the others. The command then exits with a
 non-zero code. Run it again later to retry.
 
+The package does not ship the BTP€i instrument definitions, because they are MEF data whose reuse
+is not verified. `iice fetch mef`, which `iice fetch all` runs, writes them from the MEF files.
+Until it has run, a BTP€i query fails with `UnknownInstrument`.
+
 The data directory is `IICE_DATA_DIR` if you set it. In an editable install it is the checkout's
 `data/`. Otherwise it is a directory per operating system.
 

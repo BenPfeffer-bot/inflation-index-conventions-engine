@@ -55,6 +55,22 @@ def test_treasury_leaves_out_tips_without_an_instrument_definition(tmp_path, mon
     assert rows and {r["instrument_id"] for r in rows} == {"US912810FD55"}
 
 
+def test_mef_writes_the_btp_instrument_definitions(tmp_path, monkeypatch):
+    """The wheel does not ship the BTP€i definitions (MEF data, reuse UNVERIFIED): `iice fetch mef`
+    writes them into the data directory, from the same CSV files as the golden data."""
+    from iice.golden import mef
+
+    seen = {}
+
+    def run(out_dir, raw_dir, offline, retrieved_on, instruments_dir):
+        seen["instruments_dir"] = instruments_dir
+        return 1, 1
+
+    monkeypatch.setattr(mef, "run", run)
+    registry.SOURCES["mef"](tmp_path)
+    assert seen["instruments_dir"] == tmp_path / "instruments"
+
+
 def test_mof_reports_issues_without_an_instrument(tmp_path, monkeypatch):
     """The workbooks list issues 20 to 31; the issue table lacks 30 and 31, as for JGBi issued after
     the instrument definitions: their cells stay out of the golden file and they are reported."""
