@@ -1,6 +1,8 @@
 # Bibliography of the reuse conditions of the publishers whose data is in data/ (fixings and golden).
 # Pages read on 2026-12-02 with a plain HTTP client (no browser, generic User-Agent). Quotes are
 # word for word, copied from the page text. Verdicts and attribution wording: docs/DATA_LICENCES.md.
+# licence-bls was read on 2026-12-08 with Claude Code's WebFetch tool (one request, HTTP 200), because
+# www.bls.gov answers HTTP 403 to a plain HTTP client.
 # Not read yet (refused automated reads, to be read by hand): DMO, AFT. MEF and TreasuryDirect read on 2026-12-07, BLS on 2026-12-08.
 
 [licence-eurostat]
@@ -92,4 +94,4 @@ document = "U.S. Bureau of Labor Statistics, BLS Copyright Information"
 url = "https://www.bls.gov/opub/copyright-information.htm"
 section = "« everything that we publish, both in hard copy and electronically, is in the public domain »; « You are free to use our public domain material without specific permission »"
 retrieved_on = "2026-12-08"
-note = "Attribution: « we do ask that you cite the Bureau of Labor Statistics as the source ». Exceptions: « previously copyrighted photographs and illustrations »; the BLS emblem is a registered trademark. Read once with a web reader (HTTP 200); quotes are fragments of at most 125 characters."
+note = "Attribution: « we do ask that you cite the Bureau of Labor Statistics as the source ». Exceptions: « previously copyrighted photographs and illustrations »; the BLS emblem is a registered trademark. Read once with WebFetch (HTTP 200, see header); quotes are fragments of at most 125 characters."
