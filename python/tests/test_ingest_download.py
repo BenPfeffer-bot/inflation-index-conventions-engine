@@ -388,9 +388,27 @@ def test_download_does_not_retry_a_client_error(tmp_path, monkeypatch):
 
     monkeypatch.setattr(common.urllib.request, "urlopen", fake)
     monkeypatch.setattr(common, "RETRY_DELAYS_S", (0, 0))
-    with pytest.raises(urllib.error.HTTPError):
-        common.download("https://x.test/f", tmp_path / "f", lambda p: [1])
+    with pytest.raises(OSError) as e:
+        common.download("https://x.test/f?registrationkey=SECRET", tmp_path / "f", lambda p: [1])
     assert calls == [1]
+    assert str(e.value) == "https://x.test/f?registrationkey=***: HTTP Error 404: Not Found"
+
+
+def test_download_names_the_url_of_a_server_error_that_persists(tmp_path, monkeypatch):
+    import urllib.error
+    from iice.ingest import common
+
+    calls = []
+
+    def fake(req, timeout, context):
+        calls.append(1)
+        raise urllib.error.HTTPError(req.full_url, 500, "Internal Server Error", {}, None)
+
+    monkeypatch.setattr(common.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(common, "RETRY_DELAYS_S", (0, 0))
+    with pytest.raises(OSError, match=r"^https://x\.test/f: HTTP Error 500: Internal Server Error$"):
+        common.download("https://x.test/f", tmp_path / "f", lambda p: [1])
+    assert calls == [1, 1, 1]
 
 
 class _Curl:
