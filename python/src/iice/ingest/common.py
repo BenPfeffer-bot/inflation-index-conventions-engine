@@ -275,8 +275,6 @@ def _fetch(url: str, timeout: float) -> bytes:
             if isinstance(getattr(e, "reason", None), ssl.SSLCertVerificationError) and shutil.which("curl"):
                 return _curl(url, timeout)
             if delay is None or not _transient(e):
-                if isinstance(e, urllib.error.HTTPError):
-                    raise
                 raise OSError(f"{redact(url)}: {e}") from e
         time.sleep(delay)
     raise AssertionError("unreachable")
