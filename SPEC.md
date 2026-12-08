@@ -248,12 +248,12 @@ All endpoints were opened on 2026-11-30. "Key needed" means an API key, not a pa
   header comment line `# coverage: YYYY-MM-DD..YYYY-MM-DD`. Weekends are a calendar attribute.
   A query outside coverage raises `CalendarCoverageError`. Shipped in v1, with coverage as
   published by each source: `TARGET2` (ECB T2 closing days, 2023–2040 from the published rules), `US_FED`
-  (Fed K.8, 2026–2030), `US_SIFMA` (ADR-0008, 2026 only) and `UK_EW` (gov.uk bank holidays,
+  (Fed K.8, 2026–2030), `US_SIFMA` (ADR-0008, 2026 and 1 January 2027) and `UK_EW` (gov.uk bank holidays,
   England and Wales, 2021–2029). No convention references a calendar yet.
 - `data/calendars/publication/<INDEX>.csv`: `index_id,ref_month,release,release_date,release_time,tz,status,source_key`
   with `release` ∈ `flash|provisional|final` and `status` ∈ `scheduled|published`.
   Shipped: `HICPXT_EA` (Eurostat release calendar, final releases only, because the flash does not
-  cover this index), `FRCPI_XT` (three months only, because the full INSEE agenda is served through
+  cover this index), `FRCPI_XT` (two reference months only, because the full INSEE agenda is served through
   an internal API), `UKRPI` and `UKCPIH` (ONS iCal, scheduled releases), `JPCPI_XFF` (Statistics
   Bureau). There is none for `USCPI_U_NSA`, because bls.gov refuses automated clients. A `flash` row is refused for an index
   whose `in_flash` is not true.
@@ -266,8 +266,8 @@ All endpoints were opened on 2026-11-30. "Key needed" means an API key, not a pa
 The wheel ships definitions only. These are `indices/`, `conventions/`, `instruments/`,
 `calendars/` and `sources/`. It ships no fixings and no golden files (ADR-0017). `iice fetch all`
 downloads the fixings of the six indices and the golden files of the Finanzagentur, MEF, Tesoro,
-MoF and Fiscal Data into a user data directory. That directory is `IICE_DATA_DIR` if set, and a
-directory per operating system otherwise. A source that fails does not stop the others, and the
+MoF and Fiscal Data into a user data directory. That directory is `IICE_DATA_DIR` if set, the checkout's `data/` for an editable
+install, and a directory per operating system otherwise. A source that fails does not stop the others, and the
 exit code reports it. `Engine.from_data_dir()` with no path reads that directory.
 
 The AFT and DMO golden files stay in the repository as frozen snapshots of 2026-12-01, because
@@ -487,7 +487,7 @@ blocked sites are listed in §14.
 |---|---|---|---|
 | Finanzagentur | `archiv_referenzindex_bj2015_dt.xlsx`, `archiv_referenzindex_bj2025_dt.xlsx` | yes | daily ref index + index ratio, all ILB since 2006; rebased Basisindex |
 | MEF | monthly CSV per BTP€i (`Coefficienti-di-indicizzazione-…csv`) + archive | yes | daily coefficients, rebased base IR |
-| US Treasury Fiscal Data | API `tips_cpi_data_detail` / `tips_cpi_data_summary` | yes | `ref_cpi` and `index_ratio` (5 dp) since 1998 |
+| US Treasury Fiscal Data | API `tips_cpi_data_detail` / `tips_cpi_data_summary` | yes | `ref_cpi` and `index_ratio` (5 dp) since May 2008 |
 | MoF Japan | `Ekeisuu{YYYYMMDD}.xls` (May 2023 onwards) | yes | Ref Index + coefficients (MoF says "for your information only") |
 | Tesoro Público | indexed issues page, `emisiones-indexadas` | yes | daily coefficients of the SPGB€i |
 | AFT | OAT€i and OATi coefficient files | **no (403)** | daily coefficients; frozen snapshot of 2026-12-01, repository only |
@@ -527,7 +527,7 @@ for the data loaders. The core uses no Boost and no Arrow. ADR-0004.
 | Q2 | Vertical slice | **DBR€i/OBL€i** (fully verified, Finanzagentur golden files downloadable); OAT€i follows once the AFT files are retrieved |
 | Q3 | ZC swap lag/interpolation (2008 ISDA Definitions paywalled) | deferred, then dropped from v1 on 2026-12-01 (ADR-0014) |
 | Q4 | Issuer fallback formulas | ADR-0007: announced substitutes are data; formulas only behind an explicit, separately named call, never automatic |
-| Q5 | "Round to nearest" tie mode | half-up, marked `UNVERIFIED` where the source doesn't define it, settled by golden tests |
+| Q5 | "Round to nearest" tie mode | half-up: stated by the DMO and the MoF, settled by the golden tests elsewhere (with half-even, 12,396 rows differ) |
 | Q6 | Golden data in the repo | normalized rows + manifest (URL, sha256, retrieved_on); no raw files until licences are checked |
 | Q7 | US business calendar | ADR-0008: ship both `US_SIFMA` and `US_FED`; each convention names one, with a source |
 | Q8 | Python | 3.10–3.13; cibuildwheel wheels from 0.1.0 (`release.yml`) |

@@ -53,7 +53,7 @@ note = "link text « Long series of price indexes ... Source : Euroclear ... Dow
 [aft-oatei-coef-2005]
 document = "Agence France Trésor, historical data, base 2005 indexation coefficients from 25 July 2001 to 1 March 2016 (XLS), file coef_oatEi_2001_2016.xls"
 url = "https://www.aft.gouv.fr/en/oateuroi-key-figures"
-section = "whole file (not parsed: base 2005=100 is not a base of HICPXT_EA in data/indices)"
+section = "file title: base 2005 coefficients up to 1 March 2016, so base 2015 from 2 March 2016 (file not parsed: HICPXT_EA names 2005=100 with no series, ADR-0018)"
 retrieved_on = "2026-12-01"
 note = "link text « Historical data - Base 2005 indexation coefficients since 25 July 2001 to 1 March 2016 (XLS - 822 Ko) »; sha256 28a298024bdaf18934a13cb1e0de3259a44c6ec64b974e0e0d3ef733e9a56538"
 

@@ -102,6 +102,25 @@ def test_attestation_errors_on_inconsistent_treasury_data():
     assert any(e.startswith("2026-03: not published by the BLS and no Treasury substitute") for e in bls.attest(s, fiscal).errors)
 
 
+def test_a_substitute_month_missing_from_the_bls_range_is_an_error():
+    """A BLS answer that skips 2025-10 (no "-" either) would silently lose the substitute row."""
+    around = bls.BlsSeries(values={"2025-09": "324.800", "2025-11": "325.031"}, missing={})
+    assert any("2025-10" in e for e in bls.attest(around, {}).errors)
+    before = bls.BlsSeries(values={"2025-08": "323.976", "2025-09": "324.800"}, missing={})
+    assert not any("2025-10" in e for e in bls.attest(before, {}).errors)  # a cache that ends earlier
+
+
+def test_a_substitute_not_checked_against_fiscal_data_is_not_written():
+    """The substitute row cites Fiscal Data, so it needs the Fiscal Data Ref CPI that confirms it."""
+    series = bls.BlsSeries(values={"2025-09": "324.800"}, missing={})
+    snap, _ = bls.build_snapshot(series, bls.Attestation(), retrieved_on="2026-12-07")
+    assert [f.ref_month for f in snap if f.vintage == "substitute"] == []
+    checked = bls.Attestation(substitutes={"2025-10": "325.60400"})
+    snap, _ = bls.build_snapshot(series, checked, retrieved_on="2026-12-07")
+    assert [(f.ref_month, f.value, f.source_key) for f in snap if f.vintage == "substitute"] == [
+        ("2025-10", "325.604", "fiscaldata-tips-detail")]
+
+
 def test_build_writes_first_publications_revisions_and_substitute(tmp_path):
     out = tmp_path / "USCPI_U_NSA.csv"
     st = bls.update_fixings(out, FIXTURES, FIXTURES, retrieved_on="2026-12-01")
@@ -116,7 +135,7 @@ def test_build_writes_first_publications_revisions_and_substitute(tmp_path):
     assert rows[("2006-12", "BLS", 0)].source_key == bls.BLS_SOURCE  # not covered by Fiscal Data
     oct25 = [f for f in read_fixings(out) if f.ref_month == "2025-10"]
     assert [(f.value, f.vintage, f.revision, f.publisher, f.source_key) for f in oct25] == [
-        ("325.604", "substitute", 0, "US_TREASURY", "td-cpi-2601")]
+        ("325.604", "substitute", 0, "US_TREASURY", "fiscaldata-tips-detail")]
     text = out.read_text(encoding="utf-8")
     st2 = bls.update_fixings(out, FIXTURES, FIXTURES, retrieved_on="2026-12-02")
     assert st2["new"] == 0 and st2["revised"] == 0 and out.read_text(encoding="utf-8") == text

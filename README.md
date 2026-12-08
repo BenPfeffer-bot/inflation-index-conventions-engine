@@ -44,6 +44,6 @@ print(r.explain())
 eng.calendar("TARGET2").is_business_day(dt.date(2026, 12, 25))
 ```
 
-`docs/GUIDE.md` takes you from install to an audited index ratio, and every example in it runs in the tests.
+`docs/GUIDE.md` takes you from install to an audited index ratio, and every example in it runs in the tests, except the three that need the network.
 
 License: Apache-2.0.

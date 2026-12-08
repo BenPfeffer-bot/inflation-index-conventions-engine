@@ -61,7 +61,7 @@ ISSUER = "MEF"
 SITE = "https://www.dt.mef.gov.it"
 INDEX_PAGE = SITE + "/it/debito_pubblico/dati_statistici/coefficienti_di_indicizzazione_btpei/"
 ARCHIVE_PAGE = INDEX_PAGE + "archivio_coefficienti_indicizzazione.html"
-LICENCE = "UNVERIFIED"  # no licence statement on the coefficient pages
+LICENCE = "MEF-NoteLegali"  # docs/DATA_LICENCES.md: no explicit grant, profit use needs written permission
 SOURCE_KEYS = {"2015=100": "mef-coefficienti-b2015", "2025=100": "mef-coefficienti-b2025"}
 GOLDEN_HEADER = ["issuer", "instrument_id", "date", "quantity", "expected", "base", "source_key"]
 MANIFEST_HEADER = ["issuer", "file", "url", "retrieved_on", "sha256", "licence"]

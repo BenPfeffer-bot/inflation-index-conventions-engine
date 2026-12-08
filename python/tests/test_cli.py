@@ -91,6 +91,19 @@ def test_data_dir_installed_package_reads_the_user_data_dir(tmp_path: Path, monk
     assert iice._default_data_dir(package_dir=pkg) == str(user)
 
 
+def test_user_data_dir_on_macos_and_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The per-user directory named in docs/GUIDE.md, checked on any host by faking the platform."""
+    monkeypatch.setattr(iice.Path, "home", lambda: tmp_path / "home")
+    monkeypatch.setattr(iice.sys, "platform", "darwin")
+    assert iice._user_data_dir() == tmp_path / "home" / "Library" / "Application Support" / "iice"
+    monkeypatch.setattr(iice.sys, "platform", "win32")
+    # iice's own view of os only: patching os.name itself would make pathlib build WindowsPath here
+    monkeypatch.setattr(iice, "os", SimpleNamespace(name="nt", environ={"LOCALAPPDATA": str(tmp_path / "local")}))
+    assert iice._user_data_dir() == tmp_path / "local" / "iice"
+    monkeypatch.setattr(iice, "os", SimpleNamespace(name="nt", environ={}))
+    assert iice._user_data_dir() == tmp_path / "home" / "AppData" / "Local" / "iice"
+
+
 def test_data_dir_xdg_data_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     if sys.platform == "darwin" or os.name == "nt":
         pytest.skip("XDG_DATA_HOME is read on Linux and other Unix systems only")
@@ -259,6 +272,7 @@ def test_verify_golden_any_difference_fails(tmp_path: Path, capsys: pytest.Captu
     assert "golden rows.csv: 1/2 rows match" in captured.out
     assert "MISMATCH rows.csv:3" in captured.out
     assert "expected 1.09074  got 1.09073" in captured.out
+    assert f"index_ratio({BOND}, 2026-03-02)" in captured.out  # the trace follows the mismatch
     assert "1 golden rows differ" in captured.err
 
 
