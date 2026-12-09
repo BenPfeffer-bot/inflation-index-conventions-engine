@@ -381,12 +381,11 @@ def ratio_inputs_report(data: Path) -> tuple[dict[str, int], list[str]]:
     against T6R5(published reference / référence de base) (rounded_ref) and T6R5(unrounded
     reference recomputed from revision-0 fixings / référence de base) (raw_ref). Same arithmetic as
     iice.golden.ratio_inputs (exact fractions)."""
+    import tomllib
     from fractions import Fraction
 
     from iice.golden.ratio_inputs import raw_ref, t6r5
     from iice.ingest.common import read_fixings
-
-    import tomllib
 
     fix = {(f.ref_month, f.base): f.value
            for f in read_fixings(data / "fixings" / "HICPXT_EA.csv") if f.revision == 0}

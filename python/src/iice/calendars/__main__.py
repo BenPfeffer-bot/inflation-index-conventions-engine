@@ -6,10 +6,9 @@ import argparse
 import datetime as dt
 import sys
 import time
-from typing import Callable
-
 import tomllib
 from pathlib import Path
+from typing import Callable
 
 from ..ingest.common import download, sha256_file
 from . import business as biz
