@@ -394,15 +394,11 @@ def run_golden(out_dir: Path, raw_dir: Path) -> int:
 def ratio_inputs_report(data: Path) -> tuple[dict[str, int], list[str]]:
     """Each golden index_ratio against T6R5(published reference / référence de base) (rounded_ref)
     and T6R5(unrounded reference from FRCPI_XT fixings / référence de base) (raw_ref)."""
+    import tomllib
     from fractions import Fraction
 
     from iice.golden.ratio_inputs import raw_ref, t6r5
     from iice.ingest.common import read_fixings
-
-    try:
-        import tomllib
-    except ModuleNotFoundError:  # Python < 3.11
-        import tomli as tomllib  # type: ignore[no-redef]
 
     fix = {(f.ref_month, f.base): f.value
            for f in read_fixings(data / "fixings" / "FRCPI_XT.csv") if f.revision == 0}

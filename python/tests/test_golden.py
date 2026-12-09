@@ -8,13 +8,8 @@ computation reads an UNVERIFIED convention field (those fields are printed), the
 from __future__ import annotations
 
 import csv
-import sys
+import tomllib
 from pathlib import Path
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib  # type: ignore[no-redef]
 
 import iice
 

@@ -17,7 +17,7 @@ set(FETCHCONTENT_QUIET ON)
 FetchContent_Declare(
   tomlplusplus
   GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
-  GIT_TAG v3.4.0
+  GIT_TAG v3.5.1
   GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(tomlplusplus)
@@ -54,7 +54,7 @@ if(IICE_BUILD_TESTS)
   FetchContent_Declare(
     googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
-    GIT_TAG v1.15.2
+    GIT_TAG v1.18.0
     GIT_SHALLOW TRUE
   )
   set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
@@ -67,13 +67,13 @@ if(IICE_BUILD_PYTHON)
   # scikit-build-core puts the build environment's site-packages on the search
   # path, so the pybind11 from [build-system].requires is found first; a plain
   # CMake build falls back to FetchContent.
-  find_package(Python 3.10 COMPONENTS Interpreter Development.Module REQUIRED)
-  find_package(pybind11 2.13 CONFIG QUIET)
+  find_package(Python 3.11 COMPONENTS Interpreter Development.Module REQUIRED)
+  find_package(pybind11 3.0 CONFIG QUIET)
   if(NOT pybind11_FOUND)
     FetchContent_Declare(
       pybind11
       GIT_REPOSITORY https://github.com/pybind/pybind11.git
-      GIT_TAG v2.13.6
+      GIT_TAG v3.1.0
       GIT_SHALLOW TRUE
     )
     FetchContent_MakeAvailable(pybind11)
