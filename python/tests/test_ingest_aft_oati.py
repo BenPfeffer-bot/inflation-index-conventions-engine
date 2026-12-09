@@ -23,10 +23,7 @@ import pytest
 pytest.importorskip("openpyxl")
 pytest.importorskip("xlrd")
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python < 3.11
-    import tomli as tomllib  # type: ignore[no-redef]
+import tomllib
 
 from iice.golden import aft_oati as m  # noqa: E402
 from iice.ingest import validate  # noqa: E402

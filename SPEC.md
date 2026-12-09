@@ -501,7 +501,7 @@ Basisindex 77.39993, DMO 0⅛% 2031 prospectus index ratio 1.41153.
 Each golden file has a manifest row: `issuer, file, url, retrieved_on, sha256, licence`.
 
 **CI.** A GitHub Actions matrix runs ubuntu-latest / macos-latest / windows-latest with CMake and
-GoogleTest, then `pip install .` and pytest on Python 3.10 and 3.15. A separate scheduled workflow,
+GoogleTest, then `pip install .` and pytest on Python 3.11 and 3.15. A separate scheduled workflow,
 `freshness.yml`, has network access. It runs `iice fetch all`, the tests and `iice status`. It
 opens a pull request when a run only adds new rows. It opens an issue when a value is revised or
 removed, when a test fails or when an index is late. It never runs on PRs.
@@ -531,7 +531,7 @@ for the data loaders. The core uses no Boost and no Arrow. ADR-0004.
 | Q5 | "Round to nearest" tie mode | half-up: stated by the DMO and the MoF, settled by the golden tests elsewhere (with half-even, 12,396 rows differ) |
 | Q6 | Golden data in the repo | normalized rows + manifest (URL, sha256, retrieved_on); no raw files until licences are checked |
 | Q7 | US business calendar | ADR-0008: ship both `US_SIFMA` and `US_FED`; each convention names one, with a source |
-| Q8 | Python | 3.10–3.15; cibuildwheel wheels from 0.1.0 (`release.yml`) |
+| Q8 | Python | 3.11–3.15; cibuildwheel wheels from 0.1.0 (`release.yml`) |
 | Q9 | Visibility | public from the start |
 | Q10 | Blocked downloads | downloaded manually by the maintainer (browser) if they stay blocked. Superseded on 2026-12-03 by ADR-0017, and the release uses automatic sources only |
 

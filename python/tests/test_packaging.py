@@ -20,10 +20,7 @@ NOT_SHIPPED = {"fixings", "golden", "raw"}
 
 @pytest.mark.skipif(not PYPROJECT.is_file(), reason="source checkout not available")
 def test_version_matches_pyproject():
-    try:
-        import tomllib
-    except ModuleNotFoundError:
-        tomllib = pytest.importorskip("tomli")
+    import tomllib
     assert iice.__version__ == tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]["version"]
 
 

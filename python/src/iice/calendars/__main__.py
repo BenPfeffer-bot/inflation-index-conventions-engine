@@ -8,10 +8,7 @@ import sys
 import time
 from typing import Callable
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python < 3.11
-    import tomli as tomllib  # type: ignore[no-redef]
+import tomllib
 from pathlib import Path
 
 from ..ingest.common import download, sha256_file

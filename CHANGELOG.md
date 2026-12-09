@@ -27,6 +27,7 @@ First public release.
     source that can be downloaded automatically;
   - `status`, which gives the last published month and the expected next publication
     of each index.
+- Requires Python 3.11 or later. Wheels are built for CPython 3.11 to 3.15.
 - Wheels ship the definitions only: indices, conventions, instruments, calendars and
   sources. They ship no fixings and no golden files. `iice fetch all` fills the user
   data directory with the definitions, the fixings and the golden files that the
