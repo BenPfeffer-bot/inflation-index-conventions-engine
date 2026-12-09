@@ -40,10 +40,7 @@ import sys
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, localcontext
 from pathlib import Path
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python < 3.11
-    import tomli as tomllib  # type: ignore[no-redef]
+import tomllib
 
 from iice.ingest.common import FIXINGS_HEADER, VINTAGES, Fixing, _chain
 
