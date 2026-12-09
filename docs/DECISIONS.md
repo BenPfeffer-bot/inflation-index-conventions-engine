@@ -224,7 +224,7 @@ Consequences: a user gets an error, not a wrong figure, before 2016. Computing t
 later version.
 
 ## ADR-0019. The wheel does not ship the BTP€i instrument definitions
-Status: Proposed (2026-12-07).
+Status: Accepted (2026-12-09, project owner).
 Context: the 20 `instruments/IT*.toml` hold base references that `iice.golden.mef` transcribes
 from the MEF coefficient CSV files. The MEF page grants no reuse explicitly and asks for written
 permission for profit use, so their reuse is UNVERIFIED (docs/DATA_LICENCES.md). ADR-0017 keeps
