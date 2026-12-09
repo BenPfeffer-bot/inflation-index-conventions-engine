@@ -386,10 +386,7 @@ def ratio_inputs_report(data: Path) -> tuple[dict[str, int], list[str]]:
     from iice.golden.ratio_inputs import raw_ref, t6r5
     from iice.ingest.common import read_fixings
 
-    try:
-        import tomllib
-    except ModuleNotFoundError:  # Python < 3.11
-        import tomli as tomllib  # type: ignore[no-redef]
+    import tomllib
 
     fix = {(f.ref_month, f.base): f.value
            for f in read_fixings(data / "fixings" / "HICPXT_EA.csv") if f.revision == 0}

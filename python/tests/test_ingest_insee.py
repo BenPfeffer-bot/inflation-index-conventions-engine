@@ -12,10 +12,7 @@ from pathlib import Path
 
 import pytest
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python < 3.11
-    tomllib = pytest.importorskip("tomli")
+import tomllib
 
 from iice.ingest import insee
 from iice.ingest.common import read_fixings, write_fixings

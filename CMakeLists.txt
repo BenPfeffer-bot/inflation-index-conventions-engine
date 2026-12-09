@@ -67,7 +67,7 @@ if(IICE_BUILD_PYTHON)
   # scikit-build-core puts the build environment's site-packages on the search
   # path, so the pybind11 from [build-system].requires is found first; a plain
   # CMake build falls back to FetchContent.
-  find_package(Python 3.10 COMPONENTS Interpreter Development.Module REQUIRED)
+  find_package(Python 3.11 COMPONENTS Interpreter Development.Module REQUIRED)
   find_package(pybind11 3.0 CONFIG QUIET)
   if(NOT pybind11_FOUND)
     FetchContent_Declare(

@@ -28,10 +28,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from pathlib import Path
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python < 3.11
-    import tomli as tomllib  # type: ignore[no-redef]
+import tomllib
 
 from iice.golden.crosscheck import INDEX_ID, month_minus
 from iice.ingest.common import read_fixings, repo_root
