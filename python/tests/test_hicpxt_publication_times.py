@@ -14,7 +14,7 @@ import csv
 import datetime as dt
 import re
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pytest
 
@@ -29,7 +29,10 @@ HEADER = ["index_id", "ref_month", "release", "release_date", "release_time", "t
           "source_url"]
 HISTORY = month_range("2017-08", "2025-12")  # the months itm's backtest reads
 INSTANT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-LUXEMBOURG = ZoneInfo("Europe/Luxembourg")
+try:
+    LUXEMBOURG = ZoneInfo("Europe/Luxembourg")
+except ZoneInfoNotFoundError:  # Windows without the tzdata package
+    LUXEMBOURG = None
 ES = "https://ec.europa.eu/eurostat/web/products-euro-indicators/w/"
 
 
@@ -85,6 +88,8 @@ def test_flash_comes_before_final():
 
 def test_every_time_is_11_00_luxembourg_written_in_utc():
     """Every row, feed rows included: tz is UTC and the time is 11:00 in Luxembourg on that day."""
+    if LUXEMBOURG is None:
+        pytest.skip("no time zone database")
     wrong = []
     for r in calendar_rows():
         day = dt.date.fromisoformat(r["release_date"])
@@ -94,10 +99,13 @@ def test_every_time_is_11_00_luxembourg_written_in_utc():
     assert wrong == []
 
 
-def test_history_rows_cite_a_eurostat_page():
+def test_history_rows_cite_their_release_page_or_the_feed():
+    """Rows imported from itm cite their Eurostat release page; rows of the events feed may leave
+    source_url empty, the feed being their source_key."""
     cal = calendar()
     bad = [(m, k) for m in HISTORY for k in ("flash", "final")
-           if not cal.get((m, k), {}).get("source_url", "").startswith("https://ec.europa.eu/eurostat/")]
+           if not (cal.get((m, k), {}).get("source_url", "").startswith(ES)
+                   or cal.get((m, k), {}).get("source_key") == "eurostat-calendar-hicp")]
     assert bad == []
 
 

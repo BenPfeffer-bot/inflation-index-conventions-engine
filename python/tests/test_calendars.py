@@ -59,10 +59,11 @@ def test_publications_by_index_and_month(eng):
     assert {"HICPXT_EA", "FRCPI_XT", "UKRPI", "UKCPIH", "JPCPI_XFF"} <= set(eng.publication_calendars)
     hicp = eng.publications("HICPXT_EA")
     assert hicp.coverage == ("2024-12", "2027-11")
-    assert len(hicp) == 36 == len(list(hicp)) == len(hicp.rows())
-    (final,) = hicp.month("2026-10")  # no flash: HICPXT_EA has in_flash = false
+    assert len(hicp) == 72 == len(list(hicp)) == len(hicp.rows())
+    flash, final = hicp.month("2026-10")  # the euro-area flash release, ADR-0020
+    assert (flash.release, flash.release_date) == ("flash", dt.date(2026, 11, 4))
     assert (final.release, final.release_date) == ("final", dt.date(2026, 11, 18))
-    assert final.release_time is None and final.source_key == "eurostat-calendar-hicp"
+    assert (final.release_time, final.tz, final.source_key) == ("10:00", "UTC", "eurostat-calendar-hicp")
     assert hicp.release(dt.date(2026, 12, 15), "final").release_date == dt.date(2027, 1, 19)  # a date selects its month
 
 
@@ -104,4 +105,4 @@ def test_every_class_of_the_stub_is_the_runtime_type_and_exported(eng):
     assert isinstance(hicp, iice.PublicationCalendar)
     assert all(isinstance(r, iice.Release) for r in hicp.rows() + hicp.month("2026-10"))
     assert isinstance(hicp.release("2026-10", "final"), iice.Release)
-    assert hicp.release("2026-10", "final") == hicp.month("2026-10")[0]  # compared by value, as before
+    assert hicp.release("2026-10", "final") == hicp.month("2026-10")[1]  # compared by value, as before

@@ -1,5 +1,5 @@
 # coverage: 2026-11..2027-01
-index_id,ref_month,release,release_date,release_time,tz,status,source_key
-UKRPI,2026-11,final,2026-12-16,07:00,UTC,scheduled,ons-calendar-cpi
-UKRPI,2026-12,final,2027-01-20,07:00,UTC,scheduled,ons-calendar-cpi
-UKRPI,2027-01,final,2027-02-17,07:00,UTC,scheduled,ons-calendar-cpi
+index_id,ref_month,release,release_date,release_time,tz,status,source_key,source_url
+UKRPI,2026-11,final,2026-12-16,07:00,UTC,scheduled,ons-calendar-cpi,
+UKRPI,2026-12,final,2027-01-20,07:00,UTC,scheduled,ons-calendar-cpi,
+UKRPI,2027-01,final,2027-02-17,07:00,UTC,scheduled,ons-calendar-cpi,

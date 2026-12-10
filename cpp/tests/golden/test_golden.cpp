@@ -221,7 +221,7 @@ TEST(Golden, AnchorDayWithNextFixingUnpublished) {
             EXPECT_TRUE(o.ok) << row.instrument.str() << " " << row.quantity << " expected " << row.expected << " got "
                               << o.got << "\n"
                               << trace_text;
-            EXPECT_EQ(trace_text.find("2026-11"), std::string::npos) << trace_text;
+            EXPECT_EQ(trace_text.find(" 2026-11 ("), std::string::npos) << trace_text;  // no fixing line of 2026-11
         }
     }
     EXPECT_GE(checked, 4U) << "the golden files should contain the 2027-01-01 rows (1 ref_index, 3 index_ratio)";

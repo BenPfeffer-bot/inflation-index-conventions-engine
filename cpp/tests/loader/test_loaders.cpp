@@ -600,7 +600,7 @@ TEST(LoaderFixings, ParsesRowsAndKeepsPublishedString) {
     const std::string text = std::string(kFixHeader) +
                              "HICPXT_EA,2025-12,2015=100,128.89,final,0,EUROSTAT,,fa-archive,2026-11-30\n"
                              "HICPXT_EA,2025-12,2015=100,\"128.91\",revised,1,EUROSTAT,2026-07-17,eurostat-api,2026-11-30\n"
-                             "HICPXT_EA,2026-01,2025=100,100.10,final,0,EUROSTAT,2026-02-25,eurostat-api,\n";
+                             "HICPXT_EA,2026-01,2025=100,100.10,final,0,EUROSTAT,2026-02-25T10:00:00Z,eurostat-api,\n";
     auto rows = parse_fixings_csv(text, "inline.csv");
     ASSERT_TRUE(rows.has_value()) << rows.error().what();
     ASSERT_EQ(rows->size(), 3U);
@@ -610,6 +610,7 @@ TEST(LoaderFixings, ParsesRowsAndKeepsPublishedString) {
     EXPECT_EQ((*rows)[1].revision, 1);
     EXPECT_EQ((*rows)[1].published_on->to_string(), "2026-07-17");
     EXPECT_EQ((*rows)[2].value.to_string(), "100.10");
+    EXPECT_EQ((*rows)[2].published_on->to_string(), "2026-02-25");  // a UTC instant keeps its date (ADR-0020)
     EXPECT_FALSE((*rows)[2].retrieved_on.has_value());
 }
 
@@ -624,6 +625,8 @@ TEST(LoaderFixings, RejectsMalformedRows) {
         {"X,2025-12,B,1.0,prelim,0,P,,s,", "vintage"},
         {"X,2025-12,B,1.0,final,-1,P,,s,", "revision"},
         {"X,2025-12,B,1.0,final,0,P,2025/12/01,s,", "published_on"},
+        {"X,2025-12,B,1.0,final,0,P,2025-12-01T10:00:00+01:00,s,", "published_on"},
+        {"X,2025-12,B,1.0,final,0,P,2025-12-01T25:00:00Z,s,", "published_on"},
         {"X,2025-12,B,1.0,final,0,P,,,", "source_key"},
         {"X,2025-12,,1.0,final,0,P,,s,", "base"},
         {"X,2025-12,B,1.0,final,0,,,s,", "publisher"},

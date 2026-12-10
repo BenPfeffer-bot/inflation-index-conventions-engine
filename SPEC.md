@@ -117,7 +117,7 @@ publisher = "EUROSTAT"
 series = { dataset = "prc_hicp_minr", key = "M.I25.TOT_X_TBC.EA" }   # SDMX 2.1, ECOICOP ver. 2
 published_decimals = 2
 current_base = "2025=100"
-in_flash = false            # the euro-area flash estimate does not include HICPxT
+in_flash = true             # the calendar dates the euro-area flash release, which has no HICPxT figure (ADR-0020)
 [[bases]]
 id = "2015=100"; series_key = "M.I15.TOT_X_TBC.EA"   # still fed in prc_hicp_minr
 [[bases]]
@@ -165,7 +165,8 @@ HICPXT_EA,2026-01,2025=100,"101.23",final,0,EUROSTAT,2026-02-25,eurostat-hicp-ap
   publisher's substitutes it accepts (`accepts_substitutes = ["US_TREASURY"]`). Fallback formulas never run
   automatically (ADR-0007).
 - If nothing matches, the error is `MissingFixing{index, base, month, policy}`.
-- The store has no cut by publication date. `published_on` is kept as data only (§15).
+- The store has no cut by publication date. `published_on` is kept as data only (§15). It is a date
+  or a UTC instant `YYYY-MM-DDTHH:MM:SSZ`; the core keeps the date (ADR-0020).
 
 ### 4.4 Conventions (`data/conventions/*.toml`)
 
@@ -250,10 +251,11 @@ All endpoints were opened on 2026-11-30. "Key needed" means an API key, not a pa
   published by each source: `TARGET2` (ECB T2 closing days, 2023–2040 from the published rules), `US_FED`
   (Fed K.8, 2026–2030), `US_SIFMA` (ADR-0008, 2026 and 1 January 2027) and `UK_EW` (gov.uk bank holidays,
   England and Wales, 2021–2029). No convention references a calendar yet.
-- `data/calendars/publication/<INDEX>.csv`: `index_id,ref_month,release,release_date,release_time,tz,status,source_key`
-  with `release` ∈ `flash|provisional|final` and `status` ∈ `scheduled|published`.
-  Shipped: `HICPXT_EA` (Eurostat release calendar, final releases only, because the flash does not
-  cover this index), `FRCPI_XT` (two reference months only, because the full INSEE agenda is served through
+- `data/calendars/publication/<INDEX>.csv`: `index_id,ref_month,release,release_date,release_time,tz,status,source_key,source_url`
+  with `release` ∈ `flash|provisional|final` and `status` ∈ `scheduled|published`. `source_url` is the
+  page that attests the row, empty when `source_key` alone does. A rebuild keeps the rows its sources no
+  longer serve. Shipped: `HICPXT_EA` (flash and final from 2017-08, times in UTC, ADR-0020: Eurostat
+  release pages before 2024-12, the Eurostat release calendar after), `FRCPI_XT` (two reference months only, because the full INSEE agenda is served through
   an internal API), `UKRPI` and `UKCPIH` (ONS iCal, scheduled releases), `JPCPI_XFF` (Statistics
   Bureau). There is none for `USCPI_U_NSA`, because bls.gov refuses automated clients. A `flash` row is refused for an index
   whose `in_flash` is not true.

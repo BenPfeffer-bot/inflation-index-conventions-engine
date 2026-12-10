@@ -19,7 +19,9 @@ First public release.
   of `iice.Error`.
 - The engine refuses to compute with a convention field marked `UNVERIFIED` unless the
   caller passes `allow_unverified=True`.
-- Business calendars and publication calendars.
+- Business calendars and publication calendars. The HICPxT calendar holds the flash and the
+  final release of every month from 2017-08, in UTC, with the page that attests each row; the
+  HICPxT fixings carry the UTC instant of their final release in `published_on` (ADR-0020).
 - Python bindings (pybind11) and the `iice` command line with four commands:
   - `explain`;
   - `verify-golden`;
@@ -93,6 +95,9 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
   reason. Reference indices on those dates are computed (OAT€i from 2 March 2016).
 - UK gilts: the golden data leaves out 43 index ratios of matured gilts, dated between
   the ex-dividend date and redemption.
+- HICPxT release times are the euro indicators hour, 11:00 Luxembourg time; no row attests its
+  own hour. Revised HICPxT rows and the 2025=100 back-cast of 2017-08 to 2025-12 have no
+  `published_on`, because no verified source dates them (ADR-0020).
 - The AFT and DMO golden files are never refreshed. A change in those issuers' figures
   after 2026-12-01 would go unnoticed.
 - The reuse terms of the AFT and DMO golden files are `UNVERIFIED`: both sites refuse automated
