@@ -35,7 +35,14 @@ document = "Eurostat, Release calendar, Euro indicators (events feed of the page
 url = "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z&end=2027-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator=&authorInclude=&authorExclude="
 section = "events with euroind = true: title « Flash estimate inflation euro area », period « October 2026 », start 2026-11-04 (flash); title « Inflation (HICP) », period « October 2026 », start 2026-11-18 (final)"
 retrieved_on = "2026-12-01"
-note = "Page: https://ec.europa.eu/eurostat/news/release-calendar (ESMS §8.1: « The Euro indicators release schedule is publicly available and published on Eurostat's website each year, around the end of October or early November, for the full following year. »). The events are all-day, with a placeholder time, so release_time is empty. 36 reference months, 2024-12 to 2027-11, final only: the flash estimate is not written because HICPXT_EA has in_flash = false (the Eurostat flash does not cover the HICP excluding tobacco). Raw file data/raw/calendars/eurostat_events.json."
+note = "Page: https://ec.europa.eu/eurostat/news/release-calendar (ESMS §8.1: « The Euro indicators release schedule is publicly available and published on Eurostat's website each year, around the end of October or early November, for the full following year. »). The events are all-day, with a placeholder time, so release_time is the euro indicators hour, 11:00 Luxembourg time written in UTC (ADR-0020). Flash and final from 2024-12: HICPXT_EA has in_flash = true, for the euro-area flash release (it publishes no HICPxT figure, ADR-0020). Rows before the feed window come from eurostat-euro-indicators-hicp and survive a rebuild. Raw file data/raw/calendars/eurostat_events.json."
+
+[eurostat-euro-indicators-hicp]
+document = "Eurostat, Euro indicators news releases, one page per release (URL in the source_url column of each row)"
+url = "https://ec.europa.eu/eurostat/web/products-euro-indicators"
+section = "pages https://ec.europa.eu/eurostat/web/products-euro-indicators/w/2-DDMMYYYY-xx whose title is an HICP release: « Euro area annual inflation ... » (flash), « Annual inflation ... in the euro area » (final)"
+retrieved_on = "2026-12-08"
+note = "Release days of the HICPXT_EA flash and final for reference months 2017-08 to 2024-11, imported from inflation-trading-model data/release_calendar.csv (commit 87de84b, rows country = EA, verified = true; method in its research/release-calendar.md: a page counts only if it exists and carries an HICP release title). The pages give a day, not an hour: release_time is the euro indicators hour, 11:00 Luxembourg time written in UTC, which no row attests (ADR-0020)."
 
 [insee-agenda-ipc]
 document = "INSEE, Informations Rapides n° 271 « En octobre 2026, les prix à la consommation augmentent de 3,4 % sur un an » (IPC, résultats définitifs, octobre 2026)"

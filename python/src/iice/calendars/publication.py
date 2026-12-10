@@ -19,12 +19,26 @@ _ES_FINAL = "Inflation (HICP)"
 _ES_PERIOD = re.compile(r"^(\w+) (\d{4})$")
 
 
+def _last_sunday(year: int, month: int) -> dt.date:
+    d = dt.date(year, month + 1, 1) - dt.timedelta(days=1)
+    return d - dt.timedelta(days=(d.weekday() + 1) % 7)
+
+
+def eurostat_release_time(day: dt.date) -> str:
+    """Euro indicators come out at 11:00 Luxembourg time (ADR-0020), written in UTC: 09:00 under EU
+    summer time (last Sunday of March to last Sunday of October), 10:00 otherwise. No zoneinfo:
+    Windows has no system time zone database."""
+    summer = _last_sunday(day.year, 3) <= day < _last_sunday(day.year, 10)
+    return "09:00" if summer else "10:00"
+
+
 def parse_eurostat_events(raw: str, index_id: str = "HICPXT_EA", flash: bool = False) -> list[Release]:
     """Euro indicators events of the release calendar feed. « Flash estimate » is the flash
     release; « Inflation (HICP) » is the full release (final). The feed gives the title and the
-    reference period as separate fields, and a placeholder time for all-day events, so no time is
-    recorded. The flash estimate is kept only with `flash=True` (index definition `in_flash`): the
-    Eurostat flash does not cover every HICP aggregate (not the HICP excluding tobacco)."""
+    reference period as separate fields, and a placeholder time for all-day events, so the time is
+    Eurostat's euro indicators hour (`eurostat_release_time`). The flash estimate is kept only with
+    `flash=True` (index definition `in_flash`): HICPXT_EA records the euro-area flash release,
+    which publishes no HICPxT figure but is the event HICPxT trades on (ADR-0020)."""
     out: list[Release] = []
     for e in json.loads(raw):
         if not e.get("euroind"):
@@ -37,9 +51,9 @@ def parse_eurostat_events(raw: str, index_id: str = "HICPXT_EA", flash: bool = F
                 raise ValueError(f"Eurostat: cannot read period {e.get('period')!r} of {title}")
             month = MONTHS[m.group(1).lower()]
             ref = f"{int(m.group(2)):04d}-{month:02d}"
-            time = "" if e.get("allDay") else e["start"][11:16]
-            out.append(Release(index_id, ref, kind, dt.date.fromisoformat(e["start"][:10]), time,
-                               "Europe/Luxembourg", EUROSTAT_KEY))
+            day = dt.date.fromisoformat(e["start"][:10])
+            time = eurostat_release_time(day) if e.get("allDay") else e["start"][11:16]  # the feed asks for UTC
+            out.append(Release(index_id, ref, kind, day, time, "UTC", EUROSTAT_KEY))
     kinds: dict[str, set[str]] = {}
     for r in out:
         kinds.setdefault(r.ref_month, set()).add(r.release)

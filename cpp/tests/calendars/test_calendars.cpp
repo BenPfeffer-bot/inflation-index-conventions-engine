@@ -127,14 +127,16 @@ TEST(PublicationCalendar, EnginePublicationsByIndex) {
 
 // ---- shipped publication calendars -----------------------------------------------------
 
-TEST(ShippedPublication, HicpFinalOnly) {
+TEST(ShippedPublication, HicpFlashAndFinal) {
     const auto cal = load_publication("HICPXT_EA");
-    EXPECT_EQ(cal.coverage_from(), M("2024-12"));
+    EXPECT_EQ(cal.coverage_from(), M("2017-08"));
     EXPECT_EQ(cal.coverage_to(), M("2027-11"));
-    EXPECT_EQ(cal.size(), 36U);
-    // Eurostat release calendar: « Inflation (HICP) », October 2026. No flash row: in_flash = false.
-    EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Flash).error().code, ErrorCode::InvalidArgument);
+    EXPECT_EQ(cal.size(), 248U);  // flash and final of 124 months (ADR-0020)
+    // Eurostat release calendar: « Flash estimate inflation euro area » and « Inflation (HICP) », October 2026.
+    EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Flash)->release_date, D("2026-11-04"));
     EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Final)->release_date, D("2026-11-18"));
+    EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Final)->release_time, "10:00");
+    EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Final)->tz, "UTC");
     EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Final)->status, ReleaseStatus::Published);
     EXPECT_EQ(cal.release(M("2026-12"), ReleaseKind::Final)->release_date, D("2027-01-19"));
     EXPECT_EQ(cal.release(M("2026-12"), ReleaseKind::Final)->status, ReleaseStatus::Scheduled);

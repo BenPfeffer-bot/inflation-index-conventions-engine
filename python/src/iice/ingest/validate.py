@@ -77,10 +77,12 @@ GOLDEN_HEADER = ["issuer", "instrument_id", "date", "quantity", "expected", "bas
 MANIFEST_HEADER = ["issuer", "file", "url", "retrieved_on", "sha256", "licence"]
 BUSINESS_HEADER = ["date", "name", "source_key"]
 PUBLICATION_HEADER = ["index_id", "ref_month", "release", "release_date", "release_time", "tz", "status",
-                      "source_key"]
+                      "source_key", "source_url"]
 RELEASES = ("flash", "provisional", "final")
 RELEASE_STATUSES = ("scheduled", "published")
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+# published_on: a date, or a UTC instant (ADR-0020).
+_INSTANT = re.compile(r"^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\dZ$")
 _COVERAGE = re.compile(r"^# coverage: (\S+)\.\.(\S+)$")
 _DEC = re.compile(r"^-?\d+(\.\d+)?$")
 _MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -481,7 +483,8 @@ def validate(data: Path) -> Report:
                     seen.add(rev)
                     if row["vintage"] == "revised" and rev == 0:
                         rep.err(where, "vintage revised at revision 0")
-                if row["published_on"] and not _is_date(row["published_on"]):
+                instant = _INSTANT.match(row["published_on"])
+                if row["published_on"] and not _is_date(instant.group(1) if instant else row["published_on"]):
                     rep.err(where, "bad published_on")
                 if not _is_date(row["retrieved_on"]):
                     rep.err(where, "bad retrieved_on")

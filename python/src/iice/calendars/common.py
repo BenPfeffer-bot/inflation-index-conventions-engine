@@ -9,7 +9,7 @@ from pathlib import Path
 
 BUSINESS_HEADER = ["date", "name", "source_key"]
 PUBLICATION_HEADER = [
-    "index_id", "ref_month", "release", "release_date", "release_time", "tz", "status", "source_key",
+    "index_id", "ref_month", "release", "release_date", "release_time", "tz", "status", "source_key", "source_url",
 ]
 
 MONTHS = {
@@ -44,6 +44,7 @@ class Release:
     release_time: str  # HH:MM or ""
     tz: str
     source_key: str
+    source_url: str = ""  # the page that attests this row; empty when source_key alone does
 
     def status(self, as_of: dt.date) -> str:
         """A date strictly before `as_of` has passed (published); otherwise it is scheduled."""
@@ -79,8 +80,20 @@ def month_range(lo: str, hi: str) -> list[str]:
     return out
 
 
+def read_publication(path: Path) -> list[Release]:
+    lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln and not ln.startswith("#")]
+    return [Release(r["index_id"], r["ref_month"], r["release"], dt.date.fromisoformat(r["release_date"]),
+                    r["release_time"], r["tz"], r["source_key"], r.get("source_url") or "")
+            for r in csv.DictReader(lines)]
+
+
 def write_publication(path: Path, rows: list[Release], as_of: dt.date) -> tuple[str, str]:
-    """Writes the file; the coverage is the span of reference months, which must have no gap."""
+    """Writes the file; the coverage is the span of reference months, which must have no gap.
+    Rows of an existing file that `rows` does not replace (same ref_month and release) are kept:
+    the sources serve a moving window, and history older than it must survive a rebuild (ADR-0020)."""
+    if path.exists():
+        new = {(r.ref_month, r.release) for r in rows}
+        rows = [r for r in read_publication(path) if (r.ref_month, r.release) not in new] + list(rows)
     if not rows:
         raise ValueError(f"{path.name}: no rows")
     months = sorted({r.ref_month for r in rows})
@@ -99,5 +112,5 @@ def write_publication(path: Path, rows: list[Release], as_of: dt.date) -> tuple[
         w.writerow(PUBLICATION_HEADER)
         for r in sorted(rows, key=lambda r: (r.ref_month, order[r.release])):
             w.writerow([r.index_id, r.ref_month, r.release, r.release_date.isoformat(), r.release_time,
-                        r.tz, r.status(as_of), r.source_key])
+                        r.tz, r.status(as_of), r.source_key, r.source_url])
     return lo, hi
