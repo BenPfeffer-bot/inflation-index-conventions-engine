@@ -121,7 +121,7 @@ def build(data: Path, as_of: dt.date) -> int:
     }
     for index, rows in sorted(releases.items()):
         lo, hi = write_publication(data / "calendars" / "publication" / f"{index}.csv", rows, as_of)
-        print(f"publication {index}: {len(rows)} rows, reference months {lo}..{hi}")
+        print(f"publication {index}: {len(rows)} rows from the source, reference months {lo}..{hi}")
     for index, why in PUBLICATION_INDICES_BLOCKED.items():
         print(f"publication {index}: no file ({why})")
     return 0

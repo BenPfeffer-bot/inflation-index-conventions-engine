@@ -77,7 +77,7 @@ index_ratio(DE0001030559, 2026-03-15)  convention DBR_EI
   rebase      2015=100 -> 2025=100  rule published_base_index, effective 2026-03-02   [bund-ilb-page]
   fixing      HICPXT_EA 2025-12 (2025=100) = 100.61  (final rev 0, EUROSTAT, published unknown)   [eurostat-hicp-api]
   weight      14/31  (14 days from 2026-03-01 to 2026-03-15 / 31 days from 2026-03-01 to 2026-04-01)
-  fixing      HICPXT_EA 2026-01 (2025=100) = 100.01  (final rev 0, EUROSTAT, published unknown)   [finanzagentur-archiv-bj2025]
+  fixing      HICPXT_EA 2026-01 (2025=100) = 100.01  (final rev 0, EUROSTAT, published 2026-02-25)   [finanzagentur-archiv-bj2025]
   raw         100.61 + 14/31 x (100.01 - 100.61) = 311051/3100
   round       ref_index  311051/3100  6 dp Truncate -> 100.339032
   round       ref_index  12542379/125000  5 dp HalfUp -> 100.33903

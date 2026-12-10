@@ -1,14 +1,15 @@
 # HICP all-items excluding tobacco, euro area. Schema: SPEC §4.2.
 # Sources: eurostat-hicp-api (series keys), eurostat-hicp-info (base 2025=100 from the January 2026
 # data: « With the release of 2026 data, the indices have been re-referenced to the common index
-# reference period 2025 »; the flash estimate list does not include all-items excluding tobacco).
+# reference period 2025 »; the flash estimate list does not include all-items excluding tobacco,
+# so in_flash below only dates the euro-area flash release, ADR-0020).
 id = "HICPXT_EA"
 name = "HICP all-items excluding tobacco, euro area (changing composition)"
 publisher = "EUROSTAT"
 series = { dataset = "prc_hicp_minr", key = "M.I25.TOT_X_TBC.EA" }   # SDMX 2.1, ECOICOP ver. 2
 published_decimals = 2
 current_base = "2025=100"
-in_flash = false
+in_flash = true   # the calendar records the euro-area flash release, which has no HICPxT figure (ADR-0020)
 
 # The issuers computed on 2005=100 until their 2016 switch (conventions DBR_EI, BTP_EI, SPGB_EI).
 # The store holds no 2005=100 series: the base is named so that those dates are refused with
