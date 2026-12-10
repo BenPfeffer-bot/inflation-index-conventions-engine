@@ -277,6 +277,17 @@ Expected<std::string> read_file(const std::filesystem::path& path) {
     return ss.str();
 }
 
+// published_on is a date or a UTC instant YYYY-MM-DDTHH:MM:SSZ (ADR-0020); the store keeps the date.
+// Anything else is returned whole, so that Date::parse rejects it.
+static std::string utc_instant_date(const std::string& s) {
+    if (s.size() != 20 || s[10] != 'T' || s[13] != ':' || s[16] != ':' || s[19] != 'Z') return s;
+    for (int i : {11, 12, 14, 15, 17, 18}) {
+        if (!std::isdigit(static_cast<unsigned char>(s[static_cast<std::size_t>(i)]))) return s;
+    }
+    if (s.substr(11, 2) > "23" || s.substr(14, 2) > "59" || s.substr(17, 2) > "59") return s;
+    return s.substr(0, 10);
+}
+
 Expected<std::vector<Fixing>> parse_fixings_csv(std::string_view text, std::string_view origin) {
     IICE_TRY(const CsvTable t, parse_csv(text, origin));
     static const char* const cols[] = {"index_id", "ref_month", "base", "value", "vintage",
@@ -326,7 +337,7 @@ Expected<std::vector<Fixing>> parse_fixings_csv(std::string_view text, std::stri
         f.publisher = cell(6);
         if (f.publisher.empty()) return err("publisher", "empty publisher");
         if (!cell(7).empty()) {
-            auto d = Date::parse(cell(7));
+            auto d = Date::parse(utc_instant_date(cell(7)));
             if (!d) return err("published_on", "invalid published_on: " + cell(7));
             f.published_on = *d;
         }

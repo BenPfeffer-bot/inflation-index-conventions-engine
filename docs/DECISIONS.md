@@ -238,7 +238,7 @@ Dipartimento del Tesoro grants written permission, the definitions can ship agai
 
 
 ## ADR-0020. The HICPxT release calendar and fixing publication times live in iice
-Status: Proposed (2026-12-10).
+Status: Accepted (2026-12-10, project owner).
 Context: inflation-trading-model (itm) and hicp-swap-commodities each keep their own HICPxT release
 calendar. itm's `data/release_calendar.csv` holds verified euro-area flash and final dates for
 2017-08..2025-11, by day only, with the Eurostat release page of each row; itm adds 11:00 Paris time

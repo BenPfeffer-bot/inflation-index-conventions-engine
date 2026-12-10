@@ -90,7 +90,7 @@ def test_eurostat_events_flash_only_when_the_index_has_one():
     by = {(r.ref_month, r.release): r.release_date for r in rows}
     assert by[("2026-10", "flash")] == dt.date(2026, 11, 4)
     assert by[("2026-10", "final")] == dt.date(2026, 11, 18)
-    assert len(rows) == 72 and all(r.release_time == "" for r in rows)
+    assert len(rows) == 72 and {(r.release_time, r.tz) for r in rows} == {("09:00", "UTC"), ("10:00", "UTC")}
     final_only = parse_eurostat_events(raw("eurostat_events.json"))
     assert len(final_only) == 36 and {r.release for r in final_only} == {"final"}
 
@@ -230,8 +230,8 @@ def test_validate_refuses_flash_for_an_index_without_in_flash(tmp_path):
     pub.mkdir(parents=True)
     (pub / "X.csv").write_text(
         "# coverage: 2026-01..2026-01\n"
-        "index_id,ref_month,release,release_date,release_time,tz,status,source_key\n"
-        "X,2026-01,flash,2026-02-03,,UTC,published,k\n"
+        "index_id,ref_month,release,release_date,release_time,tz,status,source_key,source_url\n"
+        "X,2026-01,flash,2026-02-03,,UTC,published,k,\n"
     )
     rep = Report()
     check_calendars(tmp_path, rep, {"X": {"id": "X"}})
