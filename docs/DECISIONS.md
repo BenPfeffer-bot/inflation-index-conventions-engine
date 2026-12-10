@@ -236,3 +236,38 @@ Consequences: after `pip install`, BTP€i queries fail with `UnknownInstrument`
 (or `fetch all`) has run. A new BTP€i reaches users with the next fetch, without a release. If the
 Dipartimento del Tesoro grants written permission, the definitions can ship again.
 
+
+## ADR-0020. The HICPxT release calendar and fixing publication times live in iice
+Status: Proposed (2026-12-10).
+Context: inflation-trading-model (itm) and hicp-swap-commodities each keep their own HICPxT release
+calendar. itm's `data/release_calendar.csv` holds verified euro-area flash and final dates for
+2017-08..2025-11, by day only, with the Eurostat release page of each row; itm adds 11:00 Paris time
+in code. Here, `calendars/publication/HICPXT_EA.csv` holds finals only, 2024-12..2027-11, with no
+time, and `published_on` is empty in every fixings file (ADR-0017). Where both calendars date a
+final (2024-12..2025-11), they agree.
+Decision:
+- `calendars/publication/HICPXT_EA.csv` is the HICPxT release calendar for every consumer. It has
+  one row per (ref_month, release), release `flash` or `final`, from 2017-08. Rows 2017-08..2024-11
+  come from itm's verified EA rows; rows from 2024-12 come from the Eurostat events feed, which
+  also dates the 2025-12 flash that itm lacks.
+- `in_flash = true` on HICPXT_EA. The flag now means that the calendar records Eurostat's
+  euro-area flash release for the month. That release publishes no HICPxT figure, but HICPxT
+  products trade on it.
+- Times are UTC: `release_time` is HH:MM in UTC and `tz` is `UTC`. Eurostat releases euro
+  indicators at 11:00 Luxembourg time, which is 10:00 UTC in winter and 09:00 UTC in summer. The
+  rule is itm's. The Eurostat API confirms it on one release day (`LAST UPDATE` 18/11/26 11:00:00,
+  `iice.ingest.eurostat`). No row attests its own time.
+- Every publication calendar gets a last column, `source_url`, for the page that attests the
+  row. It may be empty when the feed in `source_key` is the only source.
+- `write_publication` merges with the file it replaces. A (ref_month, release) that the build does
+  not produce keeps its row, so the weekly rebuild from the feed window never drops history.
+- `published_on` in a fixings file is a date or a UTC instant `YYYY-MM-DDTHH:MM:SSZ`. On a
+  HICPXT_EA row from 2017-08, it is the instant of the month's final release, when the row holds
+  the value that release published: vintage `final`, revision 0, in the base in force at the
+  release. Revised rows and the 2025=100 back-cast of 2017-08..2025-12 stay empty: no verified
+  source gives their publication date, and the final's instant would date them too early. For a
+  backtest, a wrong date is worse than an empty one. The back-cast may get its own date in
+  February 2026 once a verifiable source states it. The engine keeps the date part.
+Consequences: other repositories read one versioned file, with no calendar of their own. The time
+is a rule, not a per-row fact. A release Eurostat moves to another hour would be wrong until a
+source per row exists.
