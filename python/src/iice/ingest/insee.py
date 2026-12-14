@@ -54,6 +54,8 @@ BDM_API = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/{idbank}"
 BDM_HISTORY = BDM_API + "?includeHistory=true"
 RELEASE_TIME = "08:45"  # INSEE releases the CPI « à 8h45 »; other stamps are BDM reloads
 UNDATED = {"000641194"}  # the BDM keeps no version history of the base 1998 series
+# shortcut: a new base whose history holds only its bulk load dates no month, so `download` refuses
+# its history file (no record) and `fetch` stops; add its idbank to UNDATED until its first release.
 LEGACY_KEY = "aft-oati-ipc"  # source key of the stores written before ADR-0017
 
 # base id -> idbank of the France series (same as data/indices/FRCPI_XT.toml [[bases]] series_key)

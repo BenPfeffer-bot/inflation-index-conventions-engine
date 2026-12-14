@@ -119,6 +119,21 @@ def test_a_version_off_8_45_dates_nothing(tmp_path):
     assert "2026-02" not in insee.load_history(tmp_path / "raw", "011814056")
 
 
+def test_a_version_appending_two_months_or_a_provisional_one_dates_nothing(tmp_path):
+    shutil.copytree(FIXTURES, tmp_path / "raw")
+    p = tmp_path / "raw" / "011814056_history.xml"
+    good = p.read_text(encoding="utf-8")
+    # 2026-01 also missing from the 2026-02-18 and 2026-02-27 versions: 2026-03-13 appends two months
+    no_jan = re.sub(r'(validFromDate="2026-02-(18|27)T08:45:00".*?)<Obs TIME_PERIOD="2026-01"[^>]*/>', r"\1", good)
+    assert no_jan.count('TIME_PERIOD="2026-01"') == 1
+    p.write_text(no_jan, encoding="utf-8")
+    assert insee.load_history(tmp_path / "raw", "011814056") == {}
+    feb = 'TIME_PERIOD="2026-02" OBS_VALUE="100.2" OBS_STATUS="A" OBS_QUAL="DEF"'
+    assert feb in good
+    p.write_text(good.replace(feb, feb.replace("DEF", "PROV")), encoding="utf-8")
+    assert "2026-02" not in insee.load_history(tmp_path / "raw", "011814056")
+
+
 def test_build_dates_first_publications_only(tmp_path):
     out = tmp_path / "FRCPI_XT.csv"
     insee.update_fixings(out, FIXTURES, retrieved_on="2026-12-14")

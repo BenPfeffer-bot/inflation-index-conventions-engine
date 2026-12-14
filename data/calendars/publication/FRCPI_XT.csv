@@ -1,5 +1,7 @@
-# coverage: 2026-10..2026-11
+# coverage: 2026-10..2026-12
 index_id,ref_month,release,release_date,release_time,tz,status,source_key,source_url
 FRCPI_XT,2026-10,final,2026-11-13,,Europe/Paris,published,insee-agenda-ipc,
 FRCPI_XT,2026-11,provisional,2026-11-27,08:45,Europe/Paris,published,insee-agenda-ipc,
-FRCPI_XT,2026-11,final,2026-12-11,08:45,Europe/Paris,scheduled,insee-agenda-ipc,
+FRCPI_XT,2026-11,final,2026-12-11,,Europe/Paris,published,insee-agenda-ipc,
+FRCPI_XT,2026-12,provisional,2027-01-05,08:45,Europe/Paris,scheduled,insee-agenda-ipc,
+FRCPI_XT,2026-12,final,2027-01-15,08:45,Europe/Paris,scheduled,insee-agenda-ipc,

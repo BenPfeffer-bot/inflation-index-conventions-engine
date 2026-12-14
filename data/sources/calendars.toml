@@ -34,7 +34,7 @@ note = "Coverage 2021-01-01..2029-12-31: the years the feed publishes in full (n
 document = "Eurostat, Release calendar, Euro indicators (events feed of the page, read with a plain GET)"
 url = "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z&end=2027-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator=&authorInclude=&authorExclude="
 section = "events with euroind = true: title « Flash estimate inflation euro area », period « October 2026 », start 2026-11-04 (flash); title « Inflation (HICP) », period « October 2026 », start 2026-11-18 (final)"
-retrieved_on = "2026-12-01"
+retrieved_on = "2026-12-14"
 note = "Page: https://ec.europa.eu/eurostat/news/release-calendar (ESMS §8.1: « The Euro indicators release schedule is publicly available and published on Eurostat's website each year, around the end of October or early November, for the full following year. »). The events are all-day, with a placeholder time, so release_time is the euro indicators hour, 11:00 Luxembourg time written in UTC (ADR-0020). Flash and final from 2024-12: HICPXT_EA has in_flash = true, for the euro-area flash release (it publishes no HICPxT figure, ADR-0020). Rows before the feed window come from eurostat-euro-indicators-hicp and survive a rebuild. Raw file data/raw/calendars/eurostat_events.json."
 
 [eurostat-euro-indicators-hicp]
@@ -45,11 +45,11 @@ retrieved_on = "2026-12-08"
 note = "Release days of the HICPXT_EA flash and final for reference months 2017-08 to 2024-11, imported from inflation-trading-model data/release_calendar.csv (commit 87de84b, rows country = EA, verified = true; method in its research/release-calendar.md: a page counts only if it exists and carries an HICP release title). The pages give a day, not an hour: release_time is the euro indicators hour, 11:00 Luxembourg time written in UTC, which no row attests (ADR-0020)."
 
 [insee-agenda-ipc]
-document = "INSEE, Informations Rapides n° 271 « En octobre 2026, les prix à la consommation augmentent de 3,4 % sur un an » (IPC, résultats définitifs, octobre 2026)"
-url = "https://www.insee.fr/fr/statistiques/9131332"
-section = "« Paru le : Paru le 13/11/2026 » ; « Prochaine publication des résultats provisoires (sur le mois de novembre) : le 27 novembre 2026, à 8h45. Prochaine publication des résultats définitifs (sur le mois de novembre) : le 11 décembre 2026, à 8h45. »"
-retrieved_on = "2026-12-01"
-note = "The agenda de diffusion (https://www.insee.fr/fr/information/1405540) is a script-driven search whose results come from a POST request to an internal endpoint; it was not queried, so FRCPI_XT has only the three dates of this page (2026-10 final, 2026-11 provisional and final). Raw file data/raw/calendars/insee_ir_ipc.html. `iice fetch calendars` finds the latest definitive IPC bulletin through the INSEE « Publications conjoncturelles » RSS feed (https://www.insee.fr/fr/flux/3), so this page is replaced at each new bulletin."
+document = "INSEE, Informations Rapides n° 297 « En novembre 2026, les prix à la consommation augmentent de 2,8 % sur un an » (IPC, résultats définitifs, novembre 2026)"
+url = "https://www.insee.fr/fr/statistiques/9189458"
+section = "« Paru le : Paru le 11/12/2026 » ; « Prochaine publication des résultats provisoires (sur le mois de décembre) : le 5 janvier 2027, à 8h45. Prochaine publication des résultats définitifs (sur le mois de décembre) : le 15 janvier 2027, à 8h45. »"
+retrieved_on = "2026-12-14"
+note = "The agenda de diffusion (https://www.insee.fr/fr/information/1405540) is a script-driven search whose results come from a POST request to an internal endpoint; it was not queried, so FRCPI_XT has only the dates of the bulletins read: this page (2026-11 final, 2026-12 provisional and final) and, kept by the rebuild, n° 271 of 13/11/2026 (https://www.insee.fr/fr/statistiques/9131332, read 2026-12-01: 2026-10 final, 2026-11 provisional). Raw file data/raw/calendars/insee_ir_ipc.html. `iice fetch calendars` finds the latest definitive IPC bulletin through the INSEE « Publications conjoncturelles » RSS feed (https://www.insee.fr/fr/flux/3), so this page is replaced at each new bulletin."
 
 [ons-calendar-cpi]
 document = "Office for National Statistics, release calendar (iCal), events « Consumer price inflation, UK: <month> <year> »"
