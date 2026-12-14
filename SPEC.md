@@ -254,7 +254,7 @@ All endpoints were opened on 2026-11-30. "Key needed" means an API key, not a pa
 - `data/calendars/publication/<INDEX>.csv`: `index_id,ref_month,release,release_date,release_time,tz,status,source_key,source_url`
   with `release` ∈ `flash|provisional|final` and `status` ∈ `scheduled|published`. `source_url` is the
   page that attests the row, empty when `source_key` alone does. A rebuild keeps the rows its sources no
-  longer serve. Shipped: `HICPXT_EA` (flash and final from 2017-08, times in UTC, ADR-0020: Eurostat
+  longer serve. Shipped: `HICPXT_EA` (flash and final from 2016-01, times in UTC, ADR-0020, ADR-0022: Eurostat
   release pages before 2024-12, the Eurostat release calendar after), `FRCPI_XT` (two reference months only, because the full INSEE agenda is served through
   an internal API), `UKRPI` and `UKCPIH` (ONS iCal, scheduled releases), `JPCPI_XFF` (Statistics
   Bureau). There is none for `USCPI_U_NSA`, because bls.gov refuses automated clients. A `flash` row is refused for an index

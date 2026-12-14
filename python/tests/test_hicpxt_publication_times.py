@@ -116,6 +116,11 @@ def test_history_rows_cite_their_release_page_or_the_feed():
 # Copied from inflation-trading-model data/release_calendar.csv (verified=true, country EA); the
 # time is 11:00 Luxembourg in UTC.
 SPOT = [
+    # 2016-01..2017-07: found with itm's method (ADR-0022).
+    ("2016-01", "flash", "2016-01-29", "10:00", ES + "2-29012016-ap"),
+    ("2016-01", "final", "2016-02-25", "10:00", ES + "2-25022016-ap"),
+    ("2016-03", "final", "2016-04-14", "09:00", ES + "2-14042016-ap"),  # « Annual inflation up to 0.0% in both euro area and EU »
+    ("2017-07", "flash", "2017-07-31", "09:00", ES + "2-31072017-bp"),
     ("2017-08", "flash", "2017-08-31", "09:00", ES + "2-31082017-bp"),  # summer time: 09:00 UTC
     ("2017-08", "final", "2017-09-18", "09:00", ES + "2-18092017-ap"),
     ("2018-10", "flash", "2018-10-31", "10:00", ES + "2-31102018-ap"),  # 3 days after the switch to winter time
@@ -196,6 +201,10 @@ def test_spot_check_fixing_published_on():
     assert (row["value"], row["published_on"]) == ("101.60", "2017-09-18T09:00:00Z")
     row = next(r for r in fixings() if (r["ref_month"], r["base"], r["vintage"]) == ("2018-10", "2015=100", "final"))
     assert row["published_on"] == "2018-11-16T10:00:00Z"
+    row = next(r for r in fixings() if (r["ref_month"], r["base"], r["vintage"]) == ("2016-01", "2015=100", "final"))
+    assert (row["value"], row["published_on"]) == ("98.67", "2016-02-25T10:00:00Z")
+    before = [r["ref_month"] for r in fixings() if r["ref_month"] < FIRST and r["published_on"]]
+    assert before == []  # the 2015=100 back-cast, released in February 2016 (ADR-0022)
 
 
 def test_engine_keeps_the_utc_date_of_published_on():

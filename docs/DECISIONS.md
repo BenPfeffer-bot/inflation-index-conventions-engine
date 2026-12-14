@@ -305,8 +305,10 @@ February 2016, and their `eurostat-hicp-api` values are today's vintage, not the
 Decision:
 - `calendars/publication/HICPXT_EA.csv` starts at 2016-01. Each flash and final of 2016-01..2017-07
   cites its Eurostat release page, found with itm's method (`scripts/build_release_calendar.py`,
-  `find_release`): the page `2-DDMMYYYY-xx` exists and its title is an HICP release title. The time
-  is ADR-0020's rule, 11:00 Luxembourg time written in UTC.
+  `find_release`): the page `2-DDMMYYYY-xx` exists and its title is an HICP release title. In 2016
+  Eurostat titled the final « Annual inflation ... in both euro area and EU » (2-14042016-ap), which
+  itm's pattern « Annual inflation ... in the euro area » misses, so that title counts as a final
+  too. The time is ADR-0020's rule, 11:00 Luxembourg time written in UTC.
 - `published_on` of the base 2015 first publications of 2016-01..2017-07 (vintage `final`,
   revision 0, `finanzagentur-archiv-bj2015`) is the instant of the month's final, as in ADR-0020.
 - The base in force before 2016-01 is 2005=100, so no stored row before 2016-01 is a first
