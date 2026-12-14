@@ -14,16 +14,16 @@
 [insee-bdm-011814056]
 document = "INSEE, Banque de données macro-économiques, série 011814056 « Indice des prix à la consommation - Base 2025 - Ensemble des ménages - France - Ensemble hors Tabac », SDMX 2.1"
 url = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/011814056"
-section = "Series attributes (TITLE_FR, DECIMALS=2, LAST_UPDATE 2026-11-13); Obs TIME_PERIOD, OBS_VALUE (string as served, a trailing zero dropped), OBS_QUAL DEF; 1996-01..2026-10"
-retrieved_on = "2026-12-01"
-note = "Current values only. Months before 2025-12 are back-calculations in base 2025. Metropolitan France series 011814062 also fetched for the series choice and not used"
+section = "Series attributes (TITLE_FR, DECIMALS=2, LAST_UPDATE 2026-12-11); Obs TIME_PERIOD, OBS_VALUE (string as served, a trailing zero dropped), OBS_QUAL DEF; 1996-01..2026-11. With ?includeHistory=true: 14 DataSets, validFromDate 2026-02-03T08:45:00 (bulk, 1996-01..2025-12) to 2026-12-11T08:45:00 (appends 2026-11)"
+retrieved_on = "2026-12-14"
+note = "Months before 2025-12 are back-calculations in base 2025, loaded in one version and left undated. published_on of 2026-01.. is the validFromDate (Paris time) of the 08:45 version that appended the month, in UTC (ADR-0021). Metropolitan France series 011814062 also fetched for the series choice and not used"
 
 [insee-bdm-001763852]
 document = "INSEE, Banque de données macro-économiques, série 001763852 « Indice des prix à la consommation - Base 2015 - Ensemble des ménages - France - Ensemble hors tabac - Séries arrêtées », SDMX 2.1"
 url = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001763852"
-section = "Obs TIME_PERIOD, OBS_VALUE, OBS_QUAL DEF; 1990-01..2025-12 (LAST_UPDATE 2026-01-15); December 2025 = 119.76"
-retrieved_on = "2026-12-01"
-note = "Discontinued series. Metropolitan France series 001764305 also fetched for the series choice and not used"
+section = "Obs TIME_PERIOD, OBS_VALUE, OBS_QUAL DEF; 1990-01..2025-12 (LAST_UPDATE 2026-01-15); December 2025 = 119.76. With ?includeHistory=true: 108 DataSets, validFromDate 2017-05-16T00:00:00 (bulk load, 1990-01..2017-04), 2017-06-19T14:27:00 (2017-05), then one 08:45 version per month from 2017-07-13 (2017-06) to 2026-01-15 (2025-12)"
+retrieved_on = "2026-12-14"
+note = "Discontinued series. published_on of 2017-06..2025-12 is the validFromDate (Paris time) of the 08:45 version that appended the month, in UTC; the bulk load and the 14:27 reload date nothing (ADR-0021). Metropolitan France series 001764305 also fetched for the series choice and not used"
 
 [insee-bdm-000641194]
 document = "INSEE, Banque de données macro-économiques, série 000641194 « Indice mensuel des prix à la consommation - Base 1998 - Secteurs conjoncturels - Ensemble des ménages - France entière - Ensemble hors tabac - Série arrêtée », SDMX 2.1"

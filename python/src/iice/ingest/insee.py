@@ -24,8 +24,10 @@ fetched automatically).
 Precision: the BDM drops a trailing zero (2026-02 is served as « 100.2 ») although the series says
 DECIMALS="2"; base 1998 has 1 decimal up to 2005-12 and 2 from 2006-01. Strings are stored as
 served, never padded; revisions compare the numbers, so « 100.2 » and « 100.20 » are one value.
-`published_on` stays empty: `DATE_JO` is a date per observation but the base 2025 values before
-2026 are back-calculations published later, so it is not used as the publication date.
+`DATE_JO` (Journal officiel date) is not the publication date. `published_on` comes from the version
+history (`?includeHistory=true`, raw file `<idbank>_history.xml`): one DataSet per version, stamped
+`validFromDate` in Paris time. A first publication (final, revision 0) is dated by the 08:45 version
+that appended its month with the same value (ADR-0021); the base 1998 series has no history.
 
 Usage:
     python -m iice.ingest.insee fetch [--raw data/raw/insee] [--report PATH]
@@ -35,6 +37,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -42,11 +45,15 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
 
+from iice.calendars.publication import eu_summer_time
 from iice.ingest.common import Fixing, download, merge_fixings, read_fixings, repo_root, today, write_fixings
 
 INDEX_ID = "FRCPI_XT"
 PUBLISHER = "INSEE"
 BDM_API = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/{idbank}"
+BDM_HISTORY = BDM_API + "?includeHistory=true"
+RELEASE_TIME = "08:45"  # INSEE releases the CPI « à 8h45 »; other stamps are BDM reloads
+UNDATED = {"000641194"}  # the BDM keeps no version history of the base 1998 series
 LEGACY_KEY = "aft-oati-ipc"  # source key of the stores written before ADR-0017
 
 # base id -> idbank of the France series (same as data/indices/FRCPI_XT.toml [[bases]] series_key)
@@ -87,13 +94,17 @@ def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def parse_sdmx(text: str | bytes, idbank: str) -> Series:
-    """Parse one BDM SDMX 2.1 structure-specific response holding exactly one series `idbank`."""
+def _root(text: str | bytes, idbank: str) -> ET.Element:
     root = ET.fromstring(text)
     if _local(root.tag) == "Error":
         msg = " ".join(t.text or "" for t in root.iter() if _local(t.tag) == "Text")
         raise ValueError(f"BDM error for {idbank}: {msg.strip()}")
-    series = [e for e in root.iter() if _local(e.tag) == "Series"]
+    return root
+
+
+def parse_sdmx(text: str | bytes, idbank: str) -> Series:
+    """Parse one BDM SDMX 2.1 structure-specific response holding exactly one series `idbank`."""
+    series = [e for e in _root(text, idbank).iter() if _local(e.tag) == "Series"]
     if len(series) != 1 or series[0].get("IDBANK") != idbank:
         raise ValueError(f"BDM: expected one series {idbank}, got {[s.get('IDBANK') for s in series]}")
     s = series[0]
@@ -118,8 +129,52 @@ def parse_sdmx(text: str | bytes, idbank: str) -> Series:
     return out
 
 
+def _next_month(month: str) -> str:
+    y, m = int(month[:4]), int(month[5:])
+    return f"{y + m // 12}-{m % 12 + 1:02d}"
+
+
+def parse_history(text: str | bytes, idbank: str) -> dict[str, tuple[str, str]]:
+    """Month -> (value, UTC instant) of the release that first published it, from an
+    `includeHistory=true` response: a version dates a month when it is stamped 08:45 Paris time and
+    appends that month only, right after the previous version's last month, as DEF (ADR-0021)."""
+    versions = []
+    for d in _root(text, idbank).iter():
+        if _local(d.tag) != "DataSet":
+            continue
+        series = [s for s in d if _local(s.tag) == "Series"]
+        if len(series) != 1 or series[0].get("IDBANK") != idbank:
+            raise ValueError(f"BDM history: expected one series {idbank} per version")
+        obs = {o.get("TIME_PERIOD", ""): (o.get("OBS_VALUE", ""), o.get("OBS_QUAL", ""))
+               for o in series[0] if _local(o.tag) == "Obs"}
+        versions.append((d.get("validFromDate", ""), obs))
+    versions.sort(key=lambda v: v[0])
+    out = {}
+    for (_, prev), (stamp, obs) in zip(versions, versions[1:]):
+        new = set(obs) - set(prev)
+        if len(new) != 1 or stamp[11:16] != RELEASE_TIME or not prev:
+            continue
+        month = new.pop()
+        if month == _next_month(max(prev)) and obs[month][1] == "DEF":
+            paris = dt.datetime.fromisoformat(stamp)  # Paris time, no offset given
+            utc = paris - dt.timedelta(hours=2 if eu_summer_time(paris.date()) else 1)
+            out[month] = (obs[month][0], utc.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    return out
+
+
 def raw_path(raw_dir: Path, idbank: str) -> Path:
     return Path(raw_dir) / f"{idbank}.xml"
+
+
+def history_path(raw_dir: Path, idbank: str) -> Path:
+    return Path(raw_dir) / f"{idbank}_history.xml"
+
+
+def load_history(raw_dir: Path, idbank: str) -> dict[str, tuple[str, str]]:
+    p = history_path(raw_dir, idbank)
+    if not p.exists():
+        raise FileNotFoundError(f"{p} missing (run `fetch` first)")
+    return parse_history(p.read_bytes(), idbank)
 
 
 def load_series(raw_dir: Path, idbank: str) -> Series:
@@ -144,6 +199,9 @@ def fetch(raw_dir: Path) -> list[Series]:
         download(BDM_API.format(idbank=idbank), raw_path(raw_dir, idbank),
                  lambda p, i=idbank, b=base: _records(p, i, b))
         out.append(load_series(raw_dir, idbank))
+        if idbank not in UNDATED:
+            download(BDM_HISTORY.format(idbank=idbank), history_path(raw_dir, idbank),
+                     lambda p, i=idbank: parse_history(p.read_bytes(), i))
     return out
 
 
@@ -194,10 +252,26 @@ def migrate_legacy(rows: list[Fixing], raw_dir: Path) -> tuple[list[Fixing], int
     return [replace(f, source_key=source_key(SERIES[f.base])) if is_legacy(f) else f for f in rows], len(legacy)
 
 
+def date_first_publications(rows: list[Fixing], raw_dir: Path) -> list[Fixing]:
+    """Fill an empty published_on of a first publication (final, revision 0) with the instant of the
+    release that published its value (ADR-0021); every other row is left as it is."""
+    dates = {base: load_history(raw_dir, idbank) for base, idbank in SERIES.items() if idbank not in UNDATED}
+
+    def dated(f: Fixing) -> Fixing:
+        hit = dates.get(f.base, {}).get(f.ref_month)
+        if (f.index_id == INDEX_ID and not f.published_on and f.vintage == "final" and f.revision == 0
+                and hit and Decimal(hit[0]) == Decimal(f.value)):
+            return replace(f, published_on=hit[1])
+        return f
+
+    return [dated(f) for f in rows]
+
+
 def update_fixings(out: Path, raw_dir: Path, retrieved_on: str | None = None) -> dict:
     snapshot, pending = build_snapshot(raw_dir, retrieved_on or today())
     existing, migrated = migrate_legacy(read_fixings(Path(out)), raw_dir)
     merged, stats = merge_fixings(existing, snapshot)
+    merged = date_first_publications(merged, raw_dir)
     write_fixings(Path(out), merged)
     counts: dict[tuple[str, str], int] = {}
     for f in merged:

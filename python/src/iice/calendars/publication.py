@@ -24,12 +24,16 @@ def _last_sunday(year: int, month: int) -> dt.date:
     return d - dt.timedelta(days=(d.weekday() + 1) % 7)
 
 
+def eu_summer_time(day: dt.date) -> bool:
+    """EU summer time, last Sunday of March to last Sunday of October, for a daytime hour of `day`.
+    No zoneinfo: Windows has no system time zone database."""
+    return _last_sunday(day.year, 3) <= day < _last_sunday(day.year, 10)
+
+
 def eurostat_release_time(day: dt.date) -> str:
     """Euro indicators come out at 11:00 Luxembourg time (ADR-0020), written in UTC: 09:00 under EU
-    summer time (last Sunday of March to last Sunday of October), 10:00 otherwise. No zoneinfo:
-    Windows has no system time zone database."""
-    summer = _last_sunday(day.year, 3) <= day < _last_sunday(day.year, 10)
-    return "09:00" if summer else "10:00"
+    summer time, 10:00 otherwise."""
+    return "09:00" if eu_summer_time(day) else "10:00"
 
 
 def parse_eurostat_events(raw: str, index_id: str = "HICPXT_EA", flash: bool = False) -> list[Release]:
