@@ -296,7 +296,7 @@ Consequences: each FRCPI_XT date has its own official source, unlike the HICPxT 
 Months before 2017-06 stay empty until another verifiable source dates them (plan item K2).
 
 ## ADR-0022. HICPxT release calendar and publication times from 2016-01
-Status: Proposed (2026-12-14).
+Status: Accepted (2026-12-14).
 Context: ADR-0020 dated HICPxT first publications from 2017-08 only, the months itm's verified
 calendar covers, which leaves hsc's long backtests without point-in-time dates. Eurostat published
 HICP in base 2015=100 from the January 2016 data on (link month 2015-12, `mef-rebase-2015`); the
@@ -313,5 +313,9 @@ Decision:
   revision 0, `finanzagentur-archiv-bj2015`) is the instant of the month's final, as in ADR-0020.
 - The base in force before 2016-01 is 2005=100, so no stored row before 2016-01 is a first
   publication: they all stay empty, as do revisions and the 2025=100 back-cast.
+- The one row before 2016-01 that could be dated is 2015-12 in base 2015, `finanzagentur-archiv-bj2015`:
+  100.16, the first base-2015 value of the rebasing link month (Eurostat serves 100.01 today). It
+  would carry 2016-02-25T10:00:00Z if a Eurostat page attested that the back-cast came out with the
+  January 2016 final. No such page has been found, so it stays empty.
 Consequences: every first publication the store holds is dated. Older months need a 2005=100
 series, or a dated vintage of the back-cast, before they can carry a date.
