@@ -154,7 +154,8 @@ def test_a_store_written_before_adr17_is_migrated_to_the_bdm_keys(tmp_path):
     write_fixings(store, rows)
 
     stats = insee.update_fixings(store, FIXTURES, retrieved_on="2026-12-04")
-    expected = [replace(r, source_key=f"insee-bdm-{insee.SERIES[r.base]}") for r in rows]
+    expected = insee.date_first_publications(  # ADR-0021, tested in test_frcpi_publication_times.py
+        [replace(r, source_key=f"insee-bdm-{insee.SERIES[r.base]}") for r in rows], FIXTURES)
     assert sorted(read_fixings(store), key=str) == sorted(expected, key=str)
     assert stats["migrated_from_aft"] == 13
     assert (stats["new"], stats["revised"], stats["unchanged"]) == (0, 0, len(legacy))

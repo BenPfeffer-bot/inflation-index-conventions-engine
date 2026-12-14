@@ -141,6 +141,13 @@ def test_shrink_ok_accepts_a_rolling_page(tmp_path, serve):
     assert dest.read_bytes() == shorter
 
 
+def _insee_bodies() -> dict[str, bytes]:
+    """The stored INSEE responses by URL part, the history URLs first (they contain the idbank too)."""
+    hist = {f"{i}?includeHistory": p.read_bytes() for i in insee.SERIES.values()
+            if (p := insee.history_path(FIX / "insee", i)).exists()}
+    return hist | {i: insee.raw_path(FIX / "insee", i).read_bytes() for i in insee.SERIES.values()}
+
+
 def test_insee_quality_change_alone_replaces_the_stored_file(tmp_path, serve):
     """PROV to DEF with the same value: the build reads OBS_QUAL, so the stored PROV file must go."""
     raw = tmp_path / "insee"
@@ -149,7 +156,7 @@ def test_insee_quality_change_alone_replaces_the_stored_file(tmp_path, serve):
     served = dest.read_bytes()
     feb = b'OBS_VALUE="100.2" OBS_STATUS="A" OBS_QUAL='
     dest.write_bytes(served.replace(feb + b'"DEF"', feb + b'"PROV"'))
-    serve({i: (FIX / "insee" / f"{i}.xml").read_bytes() for i in insee.SERIES.values()})
+    serve(_insee_bodies())
     insee.fetch(raw)
     assert dest.read_bytes() == served
 
@@ -159,7 +166,7 @@ def test_insee_series_with_another_base_never_replaces_the_stored_file(tmp_path,
     shutil.copytree(FIX / "insee", raw)
     dest = raw / "011814056.xml"
     before = dest.read_bytes()
-    bodies = {i: (FIX / "insee" / f"{i}.xml").read_bytes() for i in insee.SERIES.values()}
+    bodies = _insee_bodies()
     bodies["011814056"] = before.replace(b"Base 2025", b"Base 2030")
     serve(bodies)
     with pytest.raises(ValueError, match="title says base 2030=100, expected 2025=100") as err:

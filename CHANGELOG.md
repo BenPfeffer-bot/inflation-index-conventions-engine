@@ -22,6 +22,8 @@ First public release.
 - Business calendars and publication calendars. The HICPxT calendar holds the flash and the
   final release of every month from 2017-08, in UTC, with the page that attests each row; the
   HICPxT fixings carry the UTC instant of their final release in `published_on` (ADR-0020).
+  FRCPI_XT first publications from 2017-06 carry the UTC instant of the INSEE release that
+  published them, read from the BDM version history (ADR-0021).
 - Python bindings (pybind11) and the `iice` command line with four commands:
   - `explain`;
   - `verify-golden`;
@@ -97,7 +99,9 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
   the ex-dividend date and redemption.
 - HICPxT release times are the euro indicators hour, 11:00 Luxembourg time; no row attests its
   own hour. Revised HICPxT rows and the 2025=100 back-cast of 2017-08 to 2025-12 have no
-  `published_on`, because no verified source dates them (ADR-0020).
+  `published_on`, because no verified source dates them (ADR-0020). FRCPI_XT rows before 2017-06,
+  revisions and the 2025=100 back-cast have none either: the BDM history does not date them
+  (ADR-0021).
 - The AFT and DMO golden files are never refreshed. A change in those issuers' figures
   after 2026-12-01 would go unnoticed.
 - The reuse terms of the AFT and DMO golden files are `UNVERIFIED`: both sites refuse automated
