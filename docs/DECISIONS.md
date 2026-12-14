@@ -294,3 +294,22 @@ Decision:
   date.
 Consequences: each FRCPI_XT date has its own official source, unlike the HICPxT rule of ADR-0020.
 Months before 2017-06 stay empty until another verifiable source dates them (plan item K2).
+
+## ADR-0022. HICPxT release calendar and publication times from 2016-01
+Status: Proposed (2026-12-14).
+Context: ADR-0020 dated HICPxT first publications from 2017-08 only, the months itm's verified
+calendar covers, which leaves hsc's long backtests without point-in-time dates. Eurostat published
+HICP in base 2015=100 from the January 2016 data on (link month 2015-12, `mef-rebase-2015`); the
+store has no 2005=100 series. So the rows of 1999-12..2015-12 are a base-2015 back-cast, released in
+February 2016, and their `eurostat-hicp-api` values are today's vintage, not the 2016 one.
+Decision:
+- `calendars/publication/HICPXT_EA.csv` starts at 2016-01. Each flash and final of 2016-01..2017-07
+  cites its Eurostat release page, found with itm's method (`scripts/build_release_calendar.py`,
+  `find_release`): the page `2-DDMMYYYY-xx` exists and its title is an HICP release title. The time
+  is ADR-0020's rule, 11:00 Luxembourg time written in UTC.
+- `published_on` of the base 2015 first publications of 2016-01..2017-07 (vintage `final`,
+  revision 0, `finanzagentur-archiv-bj2015`) is the instant of the month's final, as in ADR-0020.
+- The base in force before 2016-01 is 2005=100, so no stored row before 2016-01 is a first
+  publication: they all stay empty, as do revisions and the 2025=100 back-cast.
+Consequences: every first publication the store holds is dated. Older months need a 2005=100
+series, or a dated vintage of the back-cast, before they can carry a date.
