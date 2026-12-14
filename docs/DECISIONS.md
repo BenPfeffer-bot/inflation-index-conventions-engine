@@ -271,3 +271,26 @@ Decision:
 Consequences: other repositories read one versioned file, with no calendar of their own. The time
 is a rule, not a per-row fact. A release Eurostat moves to another hour would be wrong until a
 source per row exists.
+
+## ADR-0021. FRCPI_XT fixings carry the instant of the INSEE release that first published them
+Status: Proposed (2026-12-14).
+Context: OAT€i are indexed on FRCPI_XT (ADR-0017), and a French linker curve or backtest needs to
+know when each value became public. `published_on` was empty on every FRCPI_XT row: `DATE_JO` is the
+Journal officiel date, two days or so after the INSEE release. The INSEE BDM SDMX service, read with
+`?includeHistory=true`, returns one DataSet per version of a series, stamped `validFromDate` in
+Paris time with no offset: « 2026-11-13T08:45:00 » for October 2026, which bulletin IR n° 271 says
+« Paru le 13/11/2026 », and INSEE announces its CPI releases « à 8h45 ».
+Decision:
+- `iice.ingest.insee` also fetches `<idbank>_history.xml` (the same URL with `includeHistory=true`)
+  for the base 2015 and base 2025 series. The base 1998 series has no version history.
+- A month is dated by the version that appended it, when that version is stamped 08:45, adds that
+  month only, as the month after the previous version's last, with OBS_QUAL DEF. `published_on` is
+  that instant in UTC, `YYYY-MM-DDTHH:MM:SSZ` (ADR-0020), on the row that holds the value the
+  version served: vintage `final`, revision 0, equal value. Any other row stays empty.
+- So every first publication from 2017-06 is dated. Base 2015 history starts with a bulk load on
+  2017-05-16 and May 2017 loaded on 2017-06-19 at 14:27, which is not a release time. The 2025=100
+  back-cast came in one bulk version on 2026-02-03 and stays empty, like the HICPxT back-cast.
+- The build fills an empty `published_on` of a stored row; it never changes a value or a filled
+  date.
+Consequences: each FRCPI_XT date has its own official source, unlike the HICPxT rule of ADR-0020.
+Months before 2017-06 stay empty until another verifiable source dates them (plan item K2).
