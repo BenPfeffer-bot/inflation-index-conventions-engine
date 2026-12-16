@@ -321,7 +321,7 @@ Consequences: every first publication the store holds is dated. Older months nee
 series, or a dated vintage of the back-cast, before they can carry a date.
 
 ## ADR-0023. A desk's own swap curve projects index levels, and a projected level is not a fixing
-Status: Proposed (2026-12-15).
+Status: Accepted (2026-12-16).
 Context: the engine stops at the last published fixing and raises `MissingFixing` after it. A desk that
 owns zero-coupon inflation swap quotes wants the same computation on later dates. Its quotes are
 confidential and this repository holds none. The 2008 ISDA definitions are still paywalled, so iice still
