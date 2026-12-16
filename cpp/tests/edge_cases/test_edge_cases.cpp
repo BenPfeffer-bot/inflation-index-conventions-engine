@@ -111,6 +111,58 @@ TEST(EdgeCases, AnchorDayWithNextFixingUnpublished) {
     EXPECT_EQ(next.error().get("month"), "2024-02");
 }
 
+Projection two_months_from(const char* first_month, const char* base = "B") {
+    return Projection{IndexId("TESTIDX"), BaseId(base), M(first_month), {Dec("104.000000"), Dec("106.500000")}, "test curve"};
+}
+
+TEST(EdgeCases, ProjectionFillsTheMonthsTheStoreLacks) {
+    const Engine eng = series_engine().with_projection(two_months_from("2024-03"));
+    auto mixed = eng.reference_index_for_convention(ConventionId("TEST_EI"), D("2024-05-16"), traced());
+    ASSERT_TRUE(mixed.has_value()) << mixed.error().what();
+    EXPECT_EQ(mixed->value.value.to_string(), "103.48387");
+    EXPECT_TRUE(mixed->projected);
+    std::vector<std::string> vintages;
+    for (const auto& s : mixed->trace->steps()) {
+        if (s.kind == "fixing") vintages.push_back(s.get("vintage"));
+    }
+    EXPECT_EQ(vintages, (std::vector<std::string>{"final", "projected"}));
+    const std::string line = "fixing      TESTIDX 2024-03 (B) = 104.000000  (projected, no published fixing in the data directory)   [test curve]";
+    EXPECT_NE(mixed->trace->explain().find(line), std::string::npos) << mixed->trace->explain();
+    EXPECT_EQ(str(eng.reference_index_for_convention(ConventionId("TEST_EI"), D("2024-07-01"))), "106.50000");
+}
+
+TEST(EdgeCases, PublishedFixingWinsOverTheProjection) {
+    const Engine eng = series_engine().with_projection(two_months_from("2024-01"));
+    auto r = eng.index_ratio(InstrumentId("TEST_BOND"), D("2024-04-30"), traced());
+    ASSERT_TRUE(r.has_value()) << r.error().what();
+    EXPECT_EQ(r->value.value.to_string(), "1.02900");
+    EXPECT_FALSE(r->projected);
+}
+
+TEST(EdgeCases, ProjectionStopsAtItsEndsAndItsBase) {
+    const auto missing = [](const Engine& eng, const char* date) {
+        auto r = eng.reference_index_for_convention(ConventionId("TEST_EI"), D(date));
+        EXPECT_FALSE(r.has_value());
+        return r.has_value() ? std::string() : r.error().what();
+    };
+    const Engine plain = series_engine();
+    const Engine eng = plain.with_projection(two_months_from("2024-03"));
+    EXPECT_NE(missing(eng, "2024-08-01").find("2024-05 (B): no row in the fixing store, and the swap curve projects "
+                                              "nothing after 2024-04"),
+              std::string::npos);
+    EXPECT_EQ(missing(eng, "2023-06-01"), missing(plain, "2023-06-01"));
+    EXPECT_EQ(missing(plain.with_projection(two_months_from("2024-03", "OTHER")), "2024-06-01"), missing(plain, "2024-06-01"));
+}
+
+TEST(EdgeCases, ProjectionMarksTheFlatMonthlyResultToo) {
+    ConvSpec spec;
+    spec.interpolation = "flat_monthly";
+    const Engine eng = series_engine(spec).with_projection(two_months_from("2024-03"));
+    const auto at = [&](const char* date) { return eng.reference_index_for_convention(ConventionId("TEST_EI"), D(date)); };
+    EXPECT_FALSE(at("2024-05-16")->projected);
+    EXPECT_TRUE(at("2024-06-16")->projected);
+}
+
 TEST(EdgeCases, RatioInputsRawVersusRounded) {
     ConvSpec rounded;
     ConvSpec raw;

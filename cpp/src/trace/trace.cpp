@@ -52,10 +52,13 @@ std::string render(const TraceStep& s) {
         return "unverified  computed with allow_unverified: " + g("fields");
     }
     if (s.kind == "fixing") {
+        const std::string level = "fixing      " + g("index") + " " + g("ref_month") + " (" + g("base") + ") = " + g("value");
+        if (g("vintage") == "projected") {
+            return level + "  (projected, no published fixing in the data directory)" + bracket(s, "source");
+        }
         std::string pub = g("published_on");
         if (pub.empty()) pub = "unknown";
-        return "fixing      " + g("index") + " " + g("ref_month") + " (" + g("base") + ") = " + g("value") + "  (" +
-               g("vintage") + " rev " + g("revision") + ", " + g("publisher") + ", published " + pub + ")" +
+        return level + "  (" + g("vintage") + " rev " + g("revision") + ", " + g("publisher") + ", published " + pub + ")" +
                bracket(s, "source");
     }
     if (s.kind == "weight") {

@@ -47,6 +47,8 @@ class Result:
     def base(self) -> Optional[str]: ...
     @property
     def trace(self) -> Optional[Trace]: ...
+    @property
+    def projected(self) -> bool: ...
     def explain(self) -> str: ...
 
 class Fixing:
@@ -130,7 +132,11 @@ class PublicationCalendar:
 
 class Engine:
     @staticmethod
-    def from_data_dir(path: Optional[Union[str, os.PathLike[str]]] = None) -> Engine: ...
+    def from_data_dir(
+        path: Optional[Union[str, os.PathLike[str]]] = None,
+        *,
+        swap_curve: Optional[Union[str, os.PathLike[str]]] = None,
+    ) -> Engine: ...
     def reference_index(
         self,
         instrument_id: str,

@@ -154,6 +154,7 @@ struct Result {
     std::optional<std::string> index;
     std::optional<std::string> base;
     std::optional<Trace> trace;
+    bool projected;
 
     [[nodiscard]] std::string explain() const {
         if (!trace) {
@@ -164,10 +165,12 @@ struct Result {
 };
 
 Result from(Computed<IndexValue> c) {
-    return Result{c.value.value, c.value.index.str(), c.value.base.str(), std::move(c.trace)};
+    return Result{c.value.value, c.value.index.str(), c.value.base.str(), std::move(c.trace), c.projected};
 }
 
-Result from(Computed<IndexRatio> c) { return Result{c.value.value, std::nullopt, std::nullopt, std::move(c.trace)}; }
+Result from(Computed<IndexRatio> c) {
+    return Result{c.value.value, std::nullopt, std::nullopt, std::move(c.trace), c.projected};
+}
 
 // Engine.fixings: the fixing store plus the index registry, so a query without a base
 // uses the index's current base (SPEC §6.2).
@@ -185,6 +188,16 @@ struct EngineFixings {
 
 // Default data directory, resolved by the Python package.
 std::string default_data_dir() { return py::module_::import("iice").attr("_default_data_dir")().cast<std::string>(); }
+
+Projection projection_of(const py::object& engine, const py::object& swap_curve) {
+    const py::object read = py::module_::import("iice.swap_curve").attr("project")(engine, swap_curve);
+    const auto text = [&](const char* field) { return read.attr(field).cast<std::string>(); };
+    Projection p{IndexId(text("index")), BaseId(text("base")), unwrap(Month::parse(text("first_month"))), {}, text("source")};
+    for (const auto& level : read.attr("levels").cast<std::vector<std::string>>()) {
+        p.levels.push_back(unwrap(Decimal::parse(level)));
+    }
+    return p;
+}
 
 }  // namespace
 
@@ -222,11 +235,14 @@ PYBIND11_MODULE(_core, m) {
         .def_property_readonly("index", [](const Result& r) { return r.index; })
         .def_property_readonly("base", [](const Result& r) { return r.base; })
         .def_property_readonly("trace", [](const Result& r) { return r.trace; })
+        .def_property_readonly("projected", [](const Result& r) { return r.projected; },
+                               "True when the value uses at least one fixing projected from a swap curve.")
         .def("explain", &Result::explain)
         .def("__str__", [](const Result& r) { return r.value.to_string(); })
         .def("__repr__", [](const Result& r) {
             std::string s = "<iice.Result " + r.value.to_string();
             if (r.base) s += " (" + *r.base + ")";
+            if (r.projected) s += " projected";
             return s + ">";
         });
 
@@ -341,13 +357,16 @@ PYBIND11_MODULE(_core, m) {
     py::class_<Engine>(m, "Engine")
         .def_static(
             "from_data_dir",
-            [](const std::optional<std::filesystem::path>& path) {
+            [](const std::optional<std::filesystem::path>& path, const py::object& swap_curve) {
                 const std::filesystem::path dir = path ? *path : std::filesystem::path(default_data_dir());
-                return std::make_unique<Engine>(unwrap(Engine::from_data_dir(dir)));
+                const py::object engine = py::cast(unwrap(Engine::from_data_dir(dir)));
+                if (swap_curve.is_none()) return engine;
+                return py::cast(engine.cast<const Engine&>().with_projection(projection_of(engine, swap_curve)));
             },
-            py::arg("path") = py::none(),
+            py::arg("path") = py::none(), py::kw_only(), py::arg("swap_curve") = py::none(),
             "Load a data directory (SPEC §3). Without a path: IICE_DATA_DIR, else the data/ directory of an "
-            "editable checkout, else the per-user directory filled by `iice fetch all`.")
+            "editable checkout, else the per-user directory filled by `iice fetch all`. swap_curve: your own "
+            "zero-coupon swap curve (CSV), which projects the fixings missing after the last one in the directory (ADR-0023).")
         .def(
             "reference_index",
             [](const Engine& e, const std::string& id, const py::object& date, bool allow_unverified, bool trace, const std::optional<std::string>& base) {

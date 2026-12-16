@@ -23,6 +23,8 @@ dist/
 .DS_Store
 # raw downloads (official sources are fetched locally, normalized fixtures are committed)
 data/raw/
+# a desk's own files, such as its swap curve: never committed, and left out of the sdist
+/desk/
 # held by a running `iice fetch` (one writer per data directory)
 data/.fetch.lock
 
