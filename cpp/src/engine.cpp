@@ -116,6 +116,12 @@ Engine::Engine(IndexRegistry indices, FixingStore fixings, ConventionRegistry co
       calendars_(std::move(calendars)),
       publications_(std::move(publications)) {}
 
+Engine Engine::with_projection(Projection projection) const {
+    Engine e = *this;
+    e.projection_ = std::move(projection);
+    return e;
+}
+
 Expected<const BusinessCalendar*> Engine::calendar(const CalendarId& id) const {
     if (const auto* c = calendars_.find(id)) return c;
     return make_error(Error(ErrorCode::UnknownCalendar, "unknown calendar " + id.str()).with("calendar", id.str()));
@@ -180,10 +186,31 @@ Expected<BaseId> Engine::resolve_base(const Convention& c, const Instrument* ins
     return def->current_base;
 }
 
-Expected<Fixing> Engine::fixing(const Convention& c, const BaseId& base, const Month& m, Trace* trace) const {
+Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, const Month& m, Trace* trace) const {
     FixingQuery q{c.index.value, base, m, c.fixing_policy.value, {}};
     if (c.accepts_substitutes) q.accepted_substitutes = c.accepts_substitutes->value;
-    IICE_TRY(Fixing f, fixings_.get(q));
+    auto found = fixings_.get(q);
+    if (!found && projection_ && projection_->index == q.index && projection_->base == base && projection_->first_month <= m) {
+        const auto i = static_cast<std::size_t>((m.ym() - projection_->first_month.ym()).count());
+        const std::size_t n = projection_->levels.size();
+        if (i >= n) {
+            Error e = found.error();
+            e.message += ", and the swap curve projects nothing after " +
+                         projection_->first_month.plus_months(static_cast<int>(n) - 1).to_string();
+            return make_error(std::move(e));
+        }
+        const Decimal& value = projection_->levels[i];
+        if (trace) {
+            trace->add("fixing", {{"index", q.index.str()},
+                                  {"ref_month", m.to_string()},
+                                  {"base", base.str()},
+                                  {"value", value.to_string()},
+                                  {"vintage", "projected"},
+                                  {"source", projection_->source}});
+        }
+        return Level{value, value.to_string(), true};
+    }
+    IICE_TRY(const Fixing f, std::move(found));
     if (trace) {
         trace->add("fixing", {{"index", f.index.str()},
                               {"ref_month", f.ref_month.to_string()},
@@ -195,17 +222,17 @@ Expected<Fixing> Engine::fixing(const Convention& c, const BaseId& base, const M
                               {"published_on", f.published_on ? f.published_on->to_string() : std::string()},
                               {"source", f.source.str()}});
     }
-    return f;
+    return Level{f.value, f.published, false};
 }
 
 Expected<Engine::RefResult> Engine::compute_ref(const Convention& c, const BaseId& base, const Date& date,
                                                 Trace* trace) const {
     const MonthLag lag{c.lag_months.value};
     if (c.interpolation.value == Interpolation::FlatMonthly) {
-        IICE_TRY(const Fixing f, fixing(c, base, Month::of(date) - lag, trace));
+        IICE_TRY(const Level f, fixing(c, base, Month::of(date) - lag, trace));
         IICE_TRY(const Rational raw, f.value.to_rational());
         IICE_TRY(const Decimal rounded, apply(raw, c.ref_index_rounding.value, "ref_index", trace));
-        return RefResult{rounded, raw, base};
+        return RefResult{rounded, raw, base, f.projected};
     }
 
     const auto a = static_cast<unsigned>(c.anchor_day.value);
@@ -217,7 +244,7 @@ Expected<Engine::RefResult> Engine::compute_ref(const Convention& c, const BaseI
     const std::int64_t den = days_between(anchor0, anchor1);
     IICE_TRY(const Rational w, Rational::make(num, den));
 
-    IICE_TRY(const Fixing f0, fixing(c, base, mk - lag, trace));
+    IICE_TRY(const Level f0, fixing(c, base, mk - lag, trace));
     IICE_TRY(const Rational r0, f0.value.to_rational());
     if (trace) {
         trace->add("weight", {{"weight", std::to_string(num) + "/" + std::to_string(den)},
@@ -229,23 +256,25 @@ Expected<Engine::RefResult> Engine::compute_ref(const Convention& c, const BaseI
                               {"daycount", c.interpolation_daycount.value}});
     }
     Rational raw = r0;
+    bool projected = f0.projected;
     if (num == 0) {
-        if (trace) trace->add("interpolate", {{"formula", f0.published + " (weight 0)"}, {"result", raw.to_string()}});
+        if (trace) trace->add("interpolate", {{"formula", f0.text + " (weight 0)"}, {"result", raw.to_string()}});
     } else {
-        IICE_TRY(const Fixing f1, fixing(c, base, mk.plus_months(1) - lag, trace));
+        IICE_TRY(const Level f1, fixing(c, base, mk.plus_months(1) - lag, trace));
+        projected = projected || f1.projected;
         IICE_TRY(const Rational r1, f1.value.to_rational());
         IICE_TRY(const Rational diff, r1.sub(r0));
         IICE_TRY(const Rational step, w.mul(diff));
         IICE_TRY(raw, r0.add(step));
         if (trace) {
             trace->add("interpolate",
-                       {{"formula", f0.published + " + " + std::to_string(num) + "/" + std::to_string(den) + " x (" +
-                                        f1.published + " - " + f0.published + ")"},
+                       {{"formula", f0.text + " + " + std::to_string(num) + "/" + std::to_string(den) + " x (" +
+                                        f1.text + " - " + f0.text + ")"},
                         {"result", raw.to_string()}});
         }
     }
     IICE_TRY(const Decimal rounded, apply(raw, c.ref_index_rounding.value, "ref_index", trace));
-    return RefResult{rounded, raw, base};
+    return RefResult{rounded, raw, base, projected};
 }
 
 Expected<Computed<IndexValue>> Engine::reference_index(const InstrumentId& id, const Date& date,
@@ -263,7 +292,7 @@ Expected<Computed<IndexValue>> Engine::reference_index(const InstrumentId& id, c
     IICE_TRY_VOID(check_verified(*c, fields_used_by_reference_index(*c), opts, trace_ptr(trace)));
     IICE_TRY(const BaseId base, resolve_base(*c, ins, date, opts, trace_ptr(trace)));
     IICE_TRY(const RefResult ref, compute_ref(*c, base, date, trace_ptr(trace)));
-    return Computed<IndexValue>{IndexValue{ref.rounded, c->index.value, ref.base}, std::move(trace)};
+    return Computed<IndexValue>{IndexValue{ref.rounded, c->index.value, ref.base}, std::move(trace), ref.projected};
 }
 
 Expected<std::optional<Rational>> Engine::rescale_by_link_month(const Convention& c, const Instrument& ins,
@@ -368,7 +397,7 @@ Expected<Computed<IndexRatio>> Engine::ratio_impl(const Instrument& ins, const C
                              {"inputs", std::string(to_string(c.ratio_inputs.value))}});
     }
     IICE_TRY(const Decimal rounded, apply(raw, c.index_ratio_rounding.value, "index_ratio", trace));
-    return Computed<IndexRatio>{IndexRatio{rounded}, std::nullopt};
+    return Computed<IndexRatio>{IndexRatio{rounded}, std::nullopt, ref.projected};
 }
 
 Expected<Computed<IndexRatio>> Engine::index_ratio(const InstrumentId& id, const Date& settlement,
@@ -434,7 +463,7 @@ Expected<Computed<IndexValue>> Engine::reference_index_for_convention(const Conv
     IICE_TRY_VOID(check_verified(*c, fields_used_by_reference_index(*c), opts, trace_ptr(trace)));
     IICE_TRY(const BaseId base, resolve_base(*c, nullptr, date, opts, trace_ptr(trace)));
     IICE_TRY(const RefResult ref, compute_ref(*c, base, date, trace_ptr(trace)));
-    return Computed<IndexValue>{IndexValue{ref.rounded, c->index.value, ref.base}, std::move(trace)};
+    return Computed<IndexValue>{IndexValue{ref.rounded, c->index.value, ref.base}, std::move(trace), ref.projected};
 }
 
 }  // namespace iice

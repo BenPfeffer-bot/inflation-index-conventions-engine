@@ -11,13 +11,14 @@ the data, such as the latest published month. The examples show `...` in their p
 
 ## 1. Install iice and download the data
 
-Install the package.
+iice is not on PyPI yet, so you install it from a checkout. You need Python 3.11 or later, git and a C++20
+compiler.
 
 ```console network-only
-$ pip install iice
+$ git clone https://github.com/BenPfeffer-bot/inflation-index-conventions-engine
+$ cd inflation-index-conventions-engine
+$ pip install .
 ```
-
-From a source checkout, run `pip install .` instead.
 
 Check the installed version.
 
@@ -241,6 +242,9 @@ iice never extrapolates an index. A settlement in December 2029 needs the fixing
 ...     print(e.index, e.month, e.base)
 HICPXT_EA 2029-09 2025=100
 ```
+
+If you have your own zero-coupon inflation swap quotes, iice can project the missing fixings from them.
+The README section « Plug in your desk's swap curve » gives the file format and the limits.
 
 BLS never published the US CPI for October 2025. The US Treasury announced a substitute value,
 which iice stores as a fixing with vintage `substitute`. The fixing store returns it only when you

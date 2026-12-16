@@ -2,7 +2,7 @@
 
 ::
 
-    iice explain DE0001030559 2026-03-15 [--quantity ref_index|index_ratio] [--data DIR]
+    iice explain DE0001030559 2026-03-15 [--quantity ref_index|index_ratio] [--data DIR] [--curve FILE]
     iice verify-golden [ISSUER] [--data DIR]
     iice fetch all|SOURCE [--data DIR]
     iice status [--data DIR] [--today YYYY-MM-DD] [--json]
@@ -73,7 +73,7 @@ def _data_root(data: Optional[str]) -> Path:
 
 def cmd_explain(args: argparse.Namespace) -> int:
     try:
-        eng = _engine(args.data)
+        eng = iice.Engine.from_data_dir(args.data, swap_curve=args.curve)
         compute = eng.reference_index if args.quantity == "ref_index" else eng.index_ratio
         result = compute(args.instrument, args.date, trace=True, allow_unverified=args.allow_unverified)
     except iice.UnverifiedConvention as e:  # the core's hint names the API option, not this command's flag
@@ -83,7 +83,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
     except iice.Error as e:
         _error(f"error: {e}")
         return 1
-    print(f"{args.quantity} = {result.value}")
+    print(f"{args.quantity} = {result.value}" + (" (projected)" if result.projected else ""))
     print(result.explain())
     return 0
 
@@ -378,6 +378,8 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--allow-unverified", action="store_true", help="accept UNVERIFIED convention fields")
     e.add_argument("--data", default=None,
                    help="data directory (default: IICE_DATA_DIR, working copy, user data directory)")
+    e.add_argument("--curve", default=None, metavar="FILE",
+                   help="your own zero-coupon swap curve (CSV): projects the fixings missing from the data directory")
     e.set_defaults(func=cmd_explain)
 
     g = sub.add_parser("verify-golden", help="replay the golden rows and count exact matches per file")

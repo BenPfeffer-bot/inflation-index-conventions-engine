@@ -623,6 +623,7 @@ TEST(LoaderFixings, RejectsMalformedRows) {
         {"X,2025-13,B,1.0,final,0,P,,s,", "ref_month"},
         {"X,2025-12,B,1.0e2,final,0,P,,s,", "value"},
         {"X,2025-12,B,1.0,prelim,0,P,,s,", "vintage"},
+        {"X,2025-12,B,1.0,projected,0,P,,s,", "vintage"},  // a projection is never published (ADR-0023)
         {"X,2025-12,B,1.0,final,-1,P,,s,", "revision"},
         {"X,2025-12,B,1.0,final,0,P,2025/12/01,s,", "published_on"},
         {"X,2025-12,B,1.0,final,0,P,2025-12-01T10:00:00+01:00,s,", "published_on"},

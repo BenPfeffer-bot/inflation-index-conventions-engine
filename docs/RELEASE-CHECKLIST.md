@@ -37,9 +37,10 @@ check them. A required reviewer on `pypi` is optional, and it adds a manual gate
    ```
 3. Commit the release date on `main`, through a pull request:
    - `CHANGELOG.md`: `## [0.1.0] - unreleased` → `## [0.1.0] - YYYY-MM-DD`.
-   - `README.md`: replace `Status: v0.1.0 is in preparation.` with the released status, and
-     `pip install .` with `pip install iice`. The README is the PyPI page, so this change must be in
-     the commit that is tagged.
+   - `README.md`: replace `Status: v0.1.0 is in preparation.` with the released status. In its Install
+     section, replace the sentences on the checkout, and `git clone`, `cd` and `pip install .`, with
+     `pip install iice`. The README is the PyPI page, so this change must be in the commit that is tagged.
+   - `docs/GUIDE.md`: make the same replacement in section 1.
 4. Tag the merge commit of that pull request, not the local HEAD:
    `git fetch origin && git tag v0.1.0 origin/main && git push origin v0.1.0`. `release.yml` checks
    only that the tag equals `v` + the version in `pyproject.toml`, which is already `0.1.0`. An older

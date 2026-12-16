@@ -31,6 +31,17 @@ template <class T>
 struct Computed {
     T value;
     std::optional<Trace> trace;
+    bool projected = false;  // at least one value read came from a Projection, not from a published fixing
+};
+
+// Monthly index levels that the caller derived from its own swap curve (ADR-0023), one per month from
+// `first_month`. They are not published values, so they are not Fixings and never enter the FixingStore.
+struct Projection {
+    IndexId index;
+    BaseId base;
+    Month first_month;
+    std::vector<Decimal> levels;
+    std::string source;
 };
 
 // Single entry point (SPEC §6.1). Stateless after construction; every method
@@ -41,6 +52,9 @@ public:
 
     Engine(IndexRegistry indices, FixingStore fixings, ConventionRegistry conventions, InstrumentRegistry instruments,
            CalendarSet calendars = {}, PublicationSet publications = {});
+
+    // A copy of this engine that reads `projection` for the months without a published fixing.
+    [[nodiscard]] Engine with_projection(Projection projection) const;
 
     // Reference index for an instrument at a date (SPEC §5.1).
     [[nodiscard]] Expected<Computed<IndexValue>> reference_index(const InstrumentId& id, const Date& date,
@@ -72,13 +86,19 @@ private:
         Decimal rounded;
         Rational raw;
         BaseId base;
+        bool projected;
+    };
+    struct Level {
+        Decimal value;
+        std::string text;
+        bool projected;
     };
 
     Expected<const Convention*> convention_of(const Instrument& ins) const;
     Expected<BaseId> resolve_base(const Convention& c, const Instrument* ins, const Date& date,
                                   const QueryOptions& opts, Trace* trace) const;
     Expected<RefResult> compute_ref(const Convention& c, const BaseId& base, const Date& date, Trace* trace) const;
-    Expected<Fixing> fixing(const Convention& c, const BaseId& base, const Month& m, Trace* trace) const;
+    Expected<Level> fixing(const Convention& c, const BaseId& base, const Month& m, Trace* trace) const;
     Expected<Computed<IndexRatio>> ratio_impl(const Instrument& ins, const Convention& c, const Date& date,
                                               const QueryOptions& opts, Trace* trace) const;
     // rebasing_rule "rescale_by_link_month" (ADR-0015): base reference in `base` computed from a
@@ -93,6 +113,7 @@ private:
     InstrumentRegistry instruments_;
     CalendarSet calendars_;
     PublicationSet publications_;
+    std::optional<Projection> projection_;
 };
 
 // Convention fields read by each computation, in trace order.

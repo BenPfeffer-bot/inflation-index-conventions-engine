@@ -14,11 +14,13 @@ trace of every fixing, weight and rounding step that was applied.
 In scope for v0.1.0: index registry, fixing store with vintages, data-driven conventions engine
 for inflation-linked bonds, business and publication calendars as data, trace mode, Python
 bindings, a command line that downloads the data from official sources, golden tests against
-official publications.
+official publications, and index levels projected from a zero-coupon swap curve that the user supplies
+(§5.5, ADR-0023).
 
-Out of scope for v0.1.0, by design: pricing, yields, cash-flow PV, curve building, market quotes,
-network code in the core, proprietary or employer data of any kind, zero-coupon swap
-conventions (ADR-0014), and the C ABI. The design keeps the C ABI possible (§9).
+Out of scope for v0.1.0, by design: pricing, yields, cash-flow PV, building a curve, shipping market
+quotes, network code in the core, proprietary or employer data of any kind, zero-coupon swap
+conventions (ADR-0014), and the C ABI. The design keeps the C ABI possible (§9). iice reads the user's
+swap curve, ships none, and prices nothing with it.
 
 ## 2. Principles
 
@@ -28,7 +30,8 @@ conventions (ADR-0014), and the C ABI. The design keeps the C ABI possible (§9)
 2. **Exact arithmetic.** No binary floating point is used anywhere in the computation path. Index
    values are fixed-point decimals carried at their published precision. Interpolation is computed
    as an exact rational. The only loss of precision is an explicit rounding step taken from the
-   convention (§5.3). ADR-0002.
+   convention (§5.3). ADR-0002. A projected level is the one exception: it is rounded to 6 decimals
+   before it enters the core, and the result is marked (§5.5).
 3. **Data, not code.** Indices, conventions, instruments, calendars and fixings are data files
    with a schema. Adding a bond means adding a row, not writing C++.
 4. **Every convention is sourced.** Each convention field has a source reference: document,
@@ -37,6 +40,7 @@ conventions (ADR-0014), and the C ABI. The design keeps the C ABI possible (§9)
    unless the caller passes `allow_unverified=True`. The trace then records that it did.
 5. **No silent fallback.** A missing fixing, a missing vintage, a date outside calendar coverage,
    a date outside the instrument life, or an ambiguous rebasing each raises a typed error that names exactly what is missing.
+   A projected level is read only by an engine that was given a swap curve.
 6. **Auditability.** Every public computation can return a trace (§7).
 
 ## 3. Repository layout
@@ -64,6 +68,7 @@ python/
     ingest/             eurostat.py  insee.py  bls.py  ons.py  statjp.py  common.py  validate.py
     golden/             issuer loaders: aft.py  aft_oati.py  dmo.py  treasury.py  mef.py  finanzagentur.py  tesoro.py  mof.py
     calendars/          generators that build holiday/publication CSVs from official sources
+    swap_curve.py       reads a user's swap curve and projects index levels from it (§5.5)
     cli.py              `iice explain`, `iice verify-golden`, `iice fetch`, `iice status`
   tests/                pytest; ingestion tested against stored sample responses, no network
 bindings/
@@ -78,6 +83,8 @@ data/
   calendars/business/<CAL>.csv
   calendars/publication/<INDEX>.csv
   golden/<issuer>/*.csv normalized golden rows + manifest of the raw official files
+examples/
+  desk_curve.csv        a swap curve with invented figures, read by the README and the tests
 docs/
   CONVENTIONS.md        convention table with sources
   DECISIONS.md          short ADRs
@@ -157,6 +164,7 @@ HICPXT_EA,2026-01,2025=100,"101.23",final,0,EUROSTAT,2026-02-25,eurostat-hicp-ap
   - `Final`: the first value tagged final, or an error if it is not yet final.
   - `LatestIncludingFlash`: the latest value, flash values included.
 - Flash values are never returned unless the policy names them explicitly.
+- The store holds published values only. A level projected from a swap curve never enters it (§5.5).
 - **Issuer substitutes are data, never computed silently.** When an index is not published,
   issuers announce a contractual substitute. For example, US CPI-U was not published for October
   2025, and TreasuryDirect published 325.604, final, not replaced later. It is stored as a row with
@@ -327,6 +335,41 @@ half-up. The mode names in the data are explicit (`HalfUp`, `HalfEven`, `Truncat
 principal_at_maturity`. Otherwise it is the plain ratio. Coupon floors, where an issuer has them, are a
 separate convention value.
 
+### 5.5 Index levels projected from a user's swap curve
+
+A user who has zero-coupon inflation swap quotes may give them as one CSV file (ADR-0023). The file has two
+columns, separated by `,` or `;`:
+
+```
+index_id,HICPXT_EA
+curve_date,20261201
+base_month,202609
+maturity_years,zc_rate_percent
+1,1.00
+2,1.50
+```
+
+- `base_month` is the reference month of the index at the start of the swaps. The user declares it, because
+  iice states no swap convention (ADR-0014). `I(base_month)` is the first publication of that month in the
+  current base of the index. Without one, the file is refused.
+- `maturity_years` is a whole number of years, from 1 to 100, once per file. `zc_rate_percent` is a percent
+  rate between -100 and 100, with a decimal point or a decimal comma. Dates and months are written with or
+  without dashes. Empty lines and lines that start with `#` are skipped.
+- `I(base_month + 12n) = I(base_month) x (1 + rate_n)^n`. The projected months start after the last month
+  with a published value that is not a flash. From that value to the first later point, and between points,
+  the index is log-linear in the number of months. Levels are computed in `Decimal` and rounded to
+  6 decimals, half-even. They are in the current base of the index. A level under 10^-6 or
+  above 10^9 is refused.
+- There is no seasonality and no extrapolation. A month after the last maturity raises `MissingFixing`.
+- The engine reads a projected level only when the store answers `MissingFixing`, so a published fixing
+  always wins. Published means held by the store: a fixing that is out but missing from the data directory is
+  projected too, and the trace says « no published fixing in the data directory ».
+- `Result.projected` carries the mark. `str(result)` and `result.value` are the number alone.
+- Swaps that start from an index interpolated between two months are not covered. A full date in
+  `base_month` and a `USCPI_U_NSA` curve are refused.
+- A file that breaks a rule raises `DataFormat` with `file`, `line` and `column`. The message never repeats
+  the content of a cell. iice only reads the file: it writes, logs and sends nothing from it.
+
 ## 6. Public API
 
 ### 6.1 C++
@@ -340,12 +383,15 @@ struct QueryOptions {
     std::optional<BaseId> base;         // forces the index base, to reproduce a publication made in it
 };
 
-template <class T> struct Computed { T value; std::optional<Trace> trace; };
+template <class T> struct Computed { T value; std::optional<Trace> trace; bool projected; };
+
+struct Projection { IndexId index; BaseId base; Month first_month; std::vector<Decimal> levels; std::string source; };  // §5.5
 
 class Engine {
 public:
     static Expected<Engine> from_data_dir(const std::filesystem::path&);
     Engine(IndexRegistry, FixingStore, ConventionRegistry, InstrumentRegistry, CalendarSet = {}, PublicationSet = {});
+    Engine with_projection(Projection) const;
 
     Expected<Computed<IndexValue>> reference_index(const InstrumentId&, const Date&, const QueryOptions& = {}) const;
     Expected<Computed<IndexRatio>> index_ratio(const InstrumentId&, const Date& settlement, const QueryOptions& = {}) const;
@@ -382,6 +428,9 @@ eng.index_ratio("FR00XXXXXXXX", dt.date(2026, 3, 17))
 eng.redemption_ratio("FR00XXXXXXXX")
 eng.fixings.get("HICPXT_EA", "2026-01", policy="first_publication")
 
+eng = iice.Engine.from_data_dir(swap_curve="my_curve.csv")   # the user's own curve (§5.5)
+eng.index_ratio("FR00XXXXXXXX", dt.date(2029, 3, 15)).projected   # True when a projected level was read
+
 # ingestion (network lives here only)
 iice.ingest.eurostat.update_fixings("data/fixings")   # writes normalized CSV, never overwrites a published vintage
 ```
@@ -391,7 +440,8 @@ C++ errors become Python exceptions with the same names (`iice.MissingFixing`, �
 
 CLI:
 
-- `iice explain FR00XXXXXXXX 2026-03-15` prints a value and its trace.
+- `iice explain FR00XXXXXXXX 2026-03-15` prints a value and its trace. `--curve my_curve.csv` reads the user's
+  swap curve (§5.5), and the first line then ends with `(projected)` when a projected level was read.
 - `iice verify-golden finanzagentur` replays the golden rows of one issuer, or of all of them.
 - `iice fetch eurostat` updates one source, and `iice fetch all` updates every automatic source (§4.8).
 - `iice status` prints, for each index, the last published month, the next publication expected
@@ -405,7 +455,7 @@ A `Trace` is an ordered list of steps. Each step has a kind and data:
 | Step | Content |
 |---|---|
 | `convention` | convention id, each field used with its value, source key and status |
-| `fixing` | index, ref month, base, value, vintage, revision, published_on, source key |
+| `fixing` | index, ref month, base, value, vintage, revision, published_on, source key. For a projected level (§5.5): index, ref month, base, value, vintage `projected`, and a source that names the curve date, the base month and the absence of seasonality |
 | `weight` | numerator/denominator and the day count that produced them |
 | `interpolate` | raw rational result |
 | `round` | quantity, raw value, rule, result |
@@ -481,7 +531,9 @@ Fields per family are those in §4.4.
 - missing fixing: typed error with the exact month;
 - calendar query outside coverage;
 - date before the dated date or after the maturity date: `OutsideInstrumentLife`;
-- unverified convention without `allow_unverified`: error.
+- unverified convention without `allow_unverified`: error;
+- projected levels (§5.5): one published and one projected fixing, a published fixing that the curve also
+  covers, a month after the last maturity, a curve in another base.
 
 **Golden sources.** Automated downloads were tested on 2026-11-30 and again on 2026-12-03. The
 blocked sites are listed in §14.

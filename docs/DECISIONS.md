@@ -319,3 +319,43 @@ Decision:
   January 2016 final. No such page has been found, so it stays empty.
 Consequences: every first publication the store holds is dated. Older months need a 2005=100
 series, or a dated vintage of the back-cast, before they can carry a date.
+
+## ADR-0023. A desk's own swap curve projects index levels, and a projected level is not a fixing
+Status: Proposed (2026-12-15).
+Context: the engine stops at the last published fixing and raises `MissingFixing` after it. A desk that
+owns zero-coupon inflation swap quotes wants the same computation on later dates. Its quotes are
+confidential and this repository holds none. The 2008 ISDA definitions are still paywalled, so iice still
+states no swap lag or interpolation (ADR-0014). The projection needs powers, ln and exp, and the core has
+exact rationals only (ADR-0002).
+Two shapes were compared for the place where a projected level lives.
+- A. A row with a new vintage `projected` in the `FixingStore`, which Python injects, and a flag in
+  `FixingQuery` to ask for it. It changes the vintages, the query, every policy of `get`, `rows` and the
+  size of the store. One reader that forgets the flag returns a projection as a first publication.
+- B. A `Projection` beside the store: index, base, first month, one decimal per month, and a text for the
+  trace. Only `Engine::fixing` reads it, after the store has answered `MissingFixing`.
+
+Writing the rows into a temporary data directory was rejected at once. It copies the desk's data to disk,
+and the rows would need a published vintage.
+Decision: B, the smaller one. The store, its policies and the fixings schema do not change.
+- `Engine.from_data_dir(swap_curve=...)` and `iice explain --curve` read one local CSV. `verify-golden`,
+  `fetch` and `status` take no curve.
+- `iice.swap_curve` computes in `Decimal` and hands the core one value per month, rounded to 6 decimals.
+  I(base + 12n) = I(base) x (1 + s_n)^n, where I(base) is the first publication in the current base of the
+  index. The index is log-linear in months between points. The first segment starts at the last published
+  month, flash excluded, so the series has no jump there.
+- A published fixing always wins. Published means held by the store: with old data the curve also replaces
+  a fixing that is already out, and iice cannot see it. The trace therefore says « no published fixing in
+  the data directory », and the README asks the desk to fetch first. A month after the last maturity is a
+  `MissingFixing` that names the last projected month. There is no seasonality, so a month that is not on
+  a curve point is off by the seasonal pattern of the index. The trace says so on each projected line.
+- `Result.projected`, the vintage `projected` in the trace and « (projected) » on the first line of
+  `iice explain` mark a value that reads at least one projected level.
+- The desk declares its base month. A start that is interpolated between two months cannot be written as a
+  base month, so a full date there is refused. A `USCPI_U_NSA` curve is refused too, because US CPI swaps
+  usually have such a start. That refusal is a precaution of the project owner, not a sourced convention. For
+  any other index iice cannot check the terms of the swaps, and the README asks the desk to.
+- The file is only read. An error names the file, the line and the column, and never repeats a cell.
+Consequences: `eng.fixings` never returns a projection, and no data directory can hold one, because the CSV
+loader refuses the vintage `projected`. hicp-swap-commodities, which copies the fixings file and keeps its
+`final` rows, can never read one. One engine holds one curve, so one index. Seasonality, several curves and
+interpolated starts need a new decision.

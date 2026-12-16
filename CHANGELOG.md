@@ -10,7 +10,7 @@ First public release.
 
 ### Engine
 
-- The C++20 core is pure and deterministic. It uses no network and no market data.
+- The C++20 core is pure and deterministic. It uses no network and ships no market data.
   Values are exact decimals, `decimal.Decimal` in Python and never `float`.
 - Reference index and index ratio for each supported family. An optional audit trace,
   `Result.explain()`, shows every fixing, interpolation weight and rounding step.
@@ -25,6 +25,12 @@ First public release.
   ADR-0022: from 2016-01, the first month published in base 2015).
   FRCPI_XT first publications from 2017-06 carry the UTC instant of the INSEE release that
   published them, read from the BDM version history (ADR-0021).
+- Index levels projected from your own zero-coupon swap curve, a local CSV file:
+  `iice explain ... --curve my_curve.csv` and `Engine.from_data_dir(swap_curve=...)`. A value that reads a
+  projected level is marked in `Result.projected`, in the trace and in the command output. A published
+  fixing always wins. iice ships no curve and only reads yours (ADR-0023).
+- In C++, `Computed` goes from two fields to three: `projected` comes after `value` and `trace`. A structured
+  binding on two names no longer compiles.
 - Python bindings (pybind11) and the `iice` command line with four commands:
   - `explain`;
   - `verify-golden`;
@@ -75,7 +81,7 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
   No automatic source gives the date on which a fixing was published.
 - `fixing_for_swap` and zero-coupon inflation swap conventions. The 2008 ISDA Inflation
   Derivatives Definitions are paywalled, so lag and interpolation are `UNVERIFIED`
-  (ADR-0014).
+  (ADR-0014). With your own curve, you state the base month of the swaps.
 - UK index-linked gilts with an 8-month lag, the 4⅛% IL 2030 and the 2% IL 2035. No
   automatic source gives their ISINs, and no golden data covers them.
 - The AFT file as a source of `FRCPI_XT` fixings. INSEE BDM alone feeds `FRCPI_XT`, with
@@ -122,6 +128,9 @@ ADR-0017 sets the scope of this release. Every item below is left out on purpose
   Otherwise keep the row as it is: its value was not checked against Fiscal Data. Do not
   delete the file to rebuild it: a new fetch cannot restore the earlier `retrieved_on`
   dates or the BLS revisions observed in between.
-- Out of scope: pricing, curve building, market quotes.
+- Levels projected from a swap curve have no seasonality, so a month that is not on a curve point is
+  off by the seasonal pattern of the index. Swaps that start from an index interpolated between two
+  months are not covered, and a US CPI curve is refused (ADR-0023).
+- Out of scope: pricing, building a curve, shipping market quotes. iice reads the swap curve you supply.
 
 [0.1.0]: https://github.com/BenPfeffer-bot/inflation-index-conventions-engine/releases/tag/v0.1.0

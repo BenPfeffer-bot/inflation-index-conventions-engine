@@ -1,0 +1,10 @@
+# Invented round figures that show the format. These are not market quotes.
+index_id,HICPXT_EA
+curve_date,20261201
+base_month,202609
+maturity_years,zc_rate_percent
+1,1.00
+2,1.50
+3,2.00
+5,2.50
+10,3.00
