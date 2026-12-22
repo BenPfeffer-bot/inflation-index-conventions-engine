@@ -1,7 +1,8 @@
 name: Freshness
 
 # Weekly: fetch every automatic source into data/, then either open (or update) one pull request
-# with the new fixings, or open (or comment on) one issue when something needs a human.
+# with the new fixings and calendars, or open (or comment on) one issue when something needs a human.
+# The run is red when it needs a human, and its last step says the decision.
 # The decision table and the body text live in python/src/iice/ingest/diff_fixings.py (tested).
 # Needs Settings -> Actions -> General -> "Allow GitHub Actions to create and approve pull requests".
 # A pull request opened with GITHUB_TOKEN does not start CI; its body says to close and reopen it.
@@ -26,7 +27,7 @@ defaults:
 
 env:
   BRANCH: data/freshness
-  PR_TITLE: "chore(data): new fixings from the weekly fetch"
+  PR_TITLE: "chore(data): new data from the weekly fetch"
   ISSUE_TITLE: "Weekly data fetch needs a human"
 
 jobs:
@@ -110,18 +111,19 @@ jobs:
           TESTS_CODE: ${{ steps.tests.outputs.code }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          git status --porcelain -- data/calendars > "$RUNNER_TEMP/calendars.log"
           action=$(python -m iice.ingest.diff_fixings "$RUNNER_TEMP/fixings-before" data/fixings \
             --fetch-code "$FETCH_CODE" --fetch-log "$RUNNER_TEMP/fetch.log" \
             --validate-code "$VALIDATE_CODE" --validate-log "$RUNNER_TEMP/validate.log" \
             --status-code "$STATUS_CODE" --status-json "$RUNNER_TEMP/status.json" \
             --golden-code "$GOLDEN_CODE" --golden-log "$RUNNER_TEMP/golden.log" \
             --tests-code "$TESTS_CODE" --tests-log "$RUNNER_TEMP/tests.log" \
-            --branch-log "$RUNNER_TEMP/branch.log" \
+            --branch-log "$RUNNER_TEMP/branch.log" --calendars-log "$RUNNER_TEMP/calendars.log" \
             --run-url "$RUN_URL" --body "$RUNNER_TEMP/body.md")
           echo "action=$action" >> "$GITHUB_OUTPUT"
           { echo "decision: $action"; echo; cat "$RUNNER_TEMP/body.md"; } >> "$GITHUB_STEP_SUMMARY"
 
-      # Only data/fixings goes into the pull request; the branch is rebuilt from the base on every run.
+      # Only data/fixings and data/calendars go into the pull request; the branch is rebuilt from the base on every run.
       # decide routes to the issue when the branch holds a commit not authored by the bot.
       - name: Open or update the pull request
         if: steps.decide.outputs.action == 'pr'
@@ -133,8 +135,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git switch -C "$BRANCH"
-          git add data/fixings
-          git commit -m "Add new fixings from the weekly fetch"
+          git add data/fixings data/calendars
+          git commit -m "Add new data from the weekly fetch"
           git push --force-with-lease="refs/heads/$BRANCH:$LEASE" origin "$BRANCH"
           pr=$(gh pr list --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[0].number // empty')
           if [ -n "$pr" ]; then
@@ -154,3 +156,14 @@ jobs:
           else
             gh issue create --title "$ISSUE_TITLE" --body-file "$RUNNER_TEMP/body.md"
           fi
+      # Last, so that the issue is open before the run turns red.
+      - name: Conclude
+        env:
+          ACTION: ${{ steps.decide.outputs.action }}
+        run: |
+          if [ "$ACTION" = issue ]; then
+            why=$(sed -n '/^## Needs a human/,/^## Fixings diff/s/^- //p' "$RUNNER_TEMP/body.md" | paste -sd' ' -)
+            echo "::error::decision: issue. $why"
+            exit 1
+          fi
+          echo "::notice::decision: $ACTION"

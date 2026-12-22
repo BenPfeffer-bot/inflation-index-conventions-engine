@@ -557,8 +557,9 @@ Each golden file has a manifest row: `issuer, file, url, retrieved_on, sha256, l
 **CI.** A GitHub Actions matrix runs ubuntu-latest / macos-latest / windows-latest with CMake and
 GoogleTest, then `pip install .` and pytest on Python 3.11 and 3.15. A separate scheduled workflow,
 `freshness.yml`, has network access. It runs `iice fetch all`, the tests and `iice status`. It
-opens a pull request when a run only adds new rows. It opens an issue when a value is revised or
-removed, when a test fails or when an index is late. It never runs on PRs.
+opens a pull request when a run only adds new rows or changes calendar files. It opens an issue, and
+the run fails, when a source fails, when a value is revised or removed, when a test fails, when an
+index is late or when its calendar gives no next release. It never runs on PRs.
 
 ## 11. Delivery plan
 
