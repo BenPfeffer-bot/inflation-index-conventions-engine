@@ -1,5 +1,7 @@
 """Eurostat SDMX-CSV parser and append-only fixings store (stored sample responses, no network)."""
 
+import json
+import os
 import sys
 from pathlib import Path
 
@@ -10,7 +12,7 @@ except ImportError:  # running from a checkout without the package installed
 
 import pytest
 
-from iice.ingest import eurostat
+from iice.ingest import common, eurostat
 from iice.ingest.common import FIXINGS_HEADER, Fixing, merge_fixings, read_fixings
 
 FIXTURES = Path(__file__).parent / "fixtures" / "eurostat"
@@ -199,3 +201,251 @@ def test_archive_bounds_meet_at_the_rebasing_link_month():
     link = links[-1]  # 2015=100 -> 2025=100; the 2005=100 link only names the era the engine refuses
     assert links == ["2015-12", link]
     assert eurostat.ARCHIVE_FIXINGS["2015=100"][1] == link == eurostat.ARCHIVE_FIXINGS["2025=100"][0]
+
+
+# ---- publication dates: written by an online fetch only, from what that fetch received --------
+
+FEB_FLASH, FEB_FINAL = "22486538", "22486657"  # the February 2026 events of the saved feed
+MOVED = "2026-03-19T10:00:00Z"
+RAW = [eurostat.raw_filename(key) for key in eurostat.SERIES]
+
+
+def _feed(day="2026-03-19", lost=()) -> str:
+    """The saved events feed with the February 2026 final on `day` (planned on 18 March), without `lost`."""
+    events = json.loads((FIXTURES.parent / "calendars" / "eurostat_events.json").read_text(encoding="utf-8"))
+    final = next(e for e in events if e["recordid"] == FEB_FINAL)
+    assert final["start"] == "2026-03-18T11:00Z"
+    final["start"] = f"{day}T11:00Z"
+    return json.dumps([e for e in events if e["recordid"] not in lost])
+
+
+def _served(updated="19/03/26 11:00:00", row="2026-02,100.66,,") -> dict[str, str]:
+    """Both series as Eurostat serves them at `updated`, the 2025=100 one with `row` for its last month."""
+    month = row[:7]
+    return {name: _text(key).replace("18/11/26 11:00:00", updated).replace("2026-02,100.66,,", row)
+            .replace("2026-02,128.98", f"{month},128.98") for name, key in zip(RAW, eurostat.SERIES)}
+
+
+def _before_february() -> dict[str, str]:
+    return {name: "".join(ln for ln in text.splitlines(keepends=True) if ",2026-02," not in ln)
+            for name, text in _served("25/02/26 11:00:00").items()}
+
+
+class _Desk:
+    def __init__(self, tmp_path, monkeypatch):
+        self.tmp, self.golden, self.monkeypatch = tmp_path, _archives(tmp_path), monkeypatch
+        self.raw, self.out = tmp_path / "raw", tmp_path / "fixings"
+        monkeypatch.setattr(common, "_pace", lambda url: None)
+
+    def online(self, series, feed, down="") -> dict[tuple[str, str, int], str]:
+        """One fetch through the real `download`, the file `down` failing: every date in the store."""
+        def fetch(url, timeout):
+            name = next((n for n, key in zip(RAW, eurostat.SERIES) if key in url), "feed")
+            if name == down:
+                raise OSError(f"HTTP 503 {name}")
+            return (feed if name == "feed" else series[name]).encode()
+
+        self.monkeypatch.setattr(common, "_fetch", fetch)
+        eurostat.update_fixings(self.out, self.raw, golden_dir=self.golden)
+        return self.dates()
+
+    def offline(self) -> dict[tuple[str, str, int], str]:
+        self.monkeypatch.setattr(common, "_fetch", lambda *a: pytest.fail("offline run on the network"))
+        eurostat.update_fixings(self.out, self.raw, offline=True, golden_dir=self.golden)
+        return self.dates()
+
+    def rows(self):
+        return read_fixings(self.out / "HICPXT_EA.csv")
+
+    def dates(self):
+        return {(f.ref_month, f.base, f.revision): f.published_on for f in self.rows() if f.published_on}
+
+
+@pytest.fixture
+def desk(tmp_path, monkeypatch):
+    return _Desk(tmp_path, monkeypatch)
+
+
+FEB = {("2026-02", "2025=100", 0): MOVED}
+
+
+def test_the_november_2026_final_enters_with_its_release_instant(desk):
+    """Only the month just released, in the base in force: not its 2015=100 twin, not an older month."""
+    assert desk.online(_served("17/12/26 11:00:00", "2026-11,104.09,,"), _feed()) == {
+        ("2026-11", "2025=100", 0): "2026-12-17T10:00:00Z"}
+
+
+@pytest.mark.parametrize("lost, first", [
+    ((), FEB), ((FEB_FLASH,), FEB), ((FEB_FINAL,), {}), ((FEB_FLASH, FEB_FINAL), {}),
+], ids=["whole", "no-flash", "no-final", "no-month"])
+def test_a_final_moved_from_18_to_19_march_is_never_dated_the_18th(desk, lost, first):
+    assert desk.online(_before_february(), _feed("2026-03-18")) == {}
+    assert desk.online(_served(), _feed(lost=lost)) == first
+    assert desk.online(_served(), _feed()) == FEB  # the undated row gets its date from a whole feed
+
+
+def test_a_feed_that_still_gives_the_old_day_dates_nothing(desk):
+    assert desk.online(_served(), _feed("2026-03-18")) == {}
+
+
+def test_offline_never_writes_nor_changes_a_date(desk):
+    """Between two fetches, the second without the final: the raw files on disk would date February."""
+    assert desk.online(_before_february(), _feed("2026-03-18")) == {}
+    assert desk.offline() == {}
+    assert desk.online(_served(), _feed(lost=(FEB_FINAL,))) == {}
+    (desk.raw / "eurostat_events.json").write_text(_feed(), encoding="utf-8")
+    assert desk.offline() == {}
+    assert desk.online(_served(), _feed()) == FEB
+    before = (desk.out / "HICPXT_EA.csv").read_bytes()
+    assert desk.offline() == FEB
+    assert (desk.out / "HICPXT_EA.csv").read_bytes() == before
+
+
+@pytest.mark.parametrize("newer", RAW)
+def test_raw_files_of_two_fetches_mixed_on_disk_date_nothing(desk, newer):
+    desk.online(_before_february(), _feed("2026-03-18"))
+    (desk.raw / newer).write_text(_served()[newer], encoding="utf-8")
+    assert desk.offline() == {}
+    assert desk.online(_served(), _feed()) == FEB
+
+
+def test_series_of_two_updates_in_one_fetch_date_nothing(desk):
+    assert desk.online({**_served(), RAW[0]: _before_february()[RAW[0]]}, _feed()) == {}
+
+
+@pytest.mark.parametrize("down", [*RAW, "feed"])
+def test_a_failed_download_writes_no_fixing(desk, down):
+    desk.online(_before_february(), _feed("2026-03-18"))
+    before = (desk.out / "HICPXT_EA.csv").read_bytes()
+    with pytest.raises(OSError, match="503"):
+        desk.online(_served(), _feed(), down)
+    assert (desk.out / "HICPXT_EA.csv").read_bytes() == before
+    assert desk.offline() == {}  # whatever raw files the failed fetch left
+    assert desk.online(_served(), _feed()) == FEB
+
+
+@pytest.mark.parametrize("name", RAW)
+def test_a_raw_file_that_cannot_be_written_writes_no_fixing(desk, name):
+    desk.online(_before_february(), _feed("2026-03-18"))
+    before, replace = (desk.out / "HICPXT_EA.csv").read_bytes(), os.replace
+
+    def full(src, dst):
+        if Path(dst).name == name:
+            raise OSError("disk full")
+        replace(src, dst)
+
+    with desk.monkeypatch.context() as m:
+        m.setattr(common.os, "replace", full)
+        with pytest.raises(OSError, match="disk full"):
+            desk.online(_served(), _feed())
+    assert (desk.out / "HICPXT_EA.csv").read_bytes() == before
+    assert desk.offline() == {}
+    assert desk.online(_served(), _feed()) == FEB
+
+
+@pytest.mark.parametrize("flag", ["e", "f", "i", "p", "dep"])
+def test_an_estimate_is_not_stored_as_a_final(desk, flag):
+    """Same amount, flagged and then not: the final replaces the estimate in the raw file as well."""
+    assert desk.online(_served(row=f"2026-02,100.66,{flag},"), _feed()) == {}
+    assert ("2026-02", "2025=100") not in {(f.ref_month, f.base) for f in desk.rows()}
+    assert desk.online(_served(), _feed()) == FEB
+    assert "2026-02,100.66,," in (desk.raw / RAW[1]).read_text(encoding="utf-8")
+
+
+def test_a_response_without_flags_is_refused():
+    with pytest.raises(ValueError, match="header"):
+        eurostat.parse_sdmx_csv(_text("M.I25.TOT_X_TBC.EA").replace("OBS_FLAG", "OTHER"), "M.I25.TOT_X_TBC.EA", "d")
+
+
+def test_estimate_then_value_then_revision_at_the_estimates_amount(desk):
+    """100.66 estimated, 100.60 published on 19 March, 100.66 again as a revision in April. Seen only
+    after the revision, 100.66 is not what came out on the 19th."""
+    april = _served("16/04/26 11:00:00")
+    assert desk.online(_served("03/03/26 11:00:00", "2026-02,100.66,e,"), _feed()) == {}
+    assert desk.online(april, _feed()) == {}
+
+
+def test_a_stored_row_with_a_later_revision_is_not_dated(desk):
+    """100.66 stored undated, then 100.60: the release may serve 100.66 again, revision 0 stays undated."""
+    early = "10/03/26 11:00:00"
+    for value in ("100.66", "100.60"):
+        assert desk.online(_served(early, f"2026-02,{value},,"), _feed()) == {}
+    assert desk.online(_served(), _feed()) == {}
+    assert [(f.value, f.revision) for f in desk.rows() if (f.ref_month, f.base) == ("2026-02", "2025=100")] == [
+        ("100.66", 0), ("100.60", 1), ("100.66", 2)]
+
+
+def test_a_final_still_to_come_is_not_dated(desk):
+    feed = _feed("2099-03-18").replace("February 2026", "February 2099")
+    assert desk.online(_served("18/03/99 11:00:00", "2099-02,100.66,,"), feed) == {}
+
+
+def test_a_date_already_stored_is_never_rewritten(desk):
+    desk.online(_served(), _feed())
+    path = desk.out / "HICPXT_EA.csv"
+    path.write_text(path.read_text(encoding="utf-8").replace(MOVED, "2026-03-18T10:00:00Z"), encoding="utf-8")
+    assert desk.online(_served(), _feed()) == {("2026-02", "2025=100", 0): "2026-03-18T10:00:00Z"}
+
+
+def test_a_feed_hour_that_is_not_the_release_hour_dates_nothing(desk):
+    feed = json.loads(_feed())
+    next(e for e in feed if e["recordid"] == FEB_FINAL).update(start="2026-03-19T08:00Z", allDay=False)
+    assert desk.online(_served(), json.dumps(feed)) == {}
+
+
+# ---- a feed that contradicts itself or the series --------
+
+MARCH = {("2026-03", "2025=100", 0): "2026-04-16T09:00:00Z"}
+
+
+def _march(row="2026-03,100.90,,") -> dict[str, str]:
+    """Both series after the March 2026 final of 16 April; `row` is March in base 2025=100."""
+    feb = _served("16/04/26 11:00:00")
+    lines = [feb[name].splitlines()[-1] for name in RAW]
+    return {RAW[0]: feb[RAW[0]] + lines[0].replace("2026-02,128.98", "2026-03,129.30") + "\n",
+            RAW[1]: feb[RAW[1]] + lines[1].replace("2026-02,100.66,,", row) + "\n"}
+
+
+def _attest_february(desk):
+    _archives(desk.tmp, bj2025=FULL_2025 + LINK_2025.replace("2026-03-01", "2026-05-01").replace("100.61", "100.66"))
+
+
+def _is_final(event, period) -> bool:
+    return bool(event.get("euroind")) and event["title"] == "Inflation (HICP)" and event["period"] == period
+
+
+@pytest.mark.parametrize("keep", [False, True], ids=["mislabelled", "added"])
+def test_the_march_final_labelled_february_dates_neither(desk, keep):
+    """LAST UPDATE is the whole dataset's: it matches the event of 16 April whatever month that names."""
+    _attest_february(desk)
+    feed = json.loads(_feed("2026-03-18"))
+    march = next(e for e in feed if _is_final(e, "March 2026"))
+    assert march["start"] == "2026-04-16T11:00Z"
+    wrong = [e for e in feed if keep or e is not march] + [{**march, "period": "February 2026"}]
+    assert desk.online(_march(), json.dumps(wrong)) == {}
+    assert desk.online(_march(), json.dumps(feed)) == MARCH
+
+
+def test_series_that_end_in_different_months_date_nothing(desk):
+    _attest_february(desk)
+    short = _served("16/04/26 11:00:00")
+    assert desk.online({RAW[0]: short[RAW[0]], RAW[1]: _march()[RAW[1]]}, _feed()) == {}
+    assert desk.online(_march(), _feed()) == MARCH
+
+
+def test_two_finals_for_the_newest_month_date_nothing(desk):
+    feed = json.loads(_feed())
+    old = next(e for e in json.loads(_feed("2026-03-18")) if e["recordid"] == FEB_FINAL)
+    assert desk.online(_served(), json.dumps([*feed, old])) == {}
+
+
+@pytest.mark.parametrize("march", ["2026-03,,,", "2026-03,100.90,e,"], ids=["missing", "estimated"])
+def test_a_feed_one_month_behind_does_not_date_february_in_april(desk, march):
+    """Every final named after the month before, and March not served as a final: February is then the
+    newest month and has one event, on 16 April. A final comes out in the month after its own."""
+    feed = json.loads(_feed("2026-03-18"))
+    feed = [e for e in feed if not _is_final(e, "February 2026")]
+    next(e for e in feed if _is_final(e, "March 2026"))["period"] = "February 2026"
+    series = _march(march)
+    series[RAW[0]] = _served("16/04/26 11:00:00")[RAW[0]]
+    assert desk.online(series, json.dumps(feed)) == {}

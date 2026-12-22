@@ -177,11 +177,13 @@ def test_published_on_is_a_utc_instant_or_empty():
 
 def test_first_publications_since_2016_01_carry_their_final_release():
     """Every row whose value the final release published, from 2016-01 to the last released final,
-    has published_on = that release's UTC instant (2017-08 before ADR-0022)."""
+    has published_on = that release's UTC instant (2017-08 before ADR-0022). The instant decides, not
+    the calendar's status, which dates from the last calendar build."""
     cal = calendar()
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     wrong = [(r["ref_month"], r["base"], r["source_key"], r["published_on"]) for r in fixings()
              if is_first_publication(r)
-             and (r["ref_month"], "final") in cal and cal[r["ref_month"], "final"]["status"] == "published"
+             and (r["ref_month"], "final") in cal and instant(cal[r["ref_month"], "final"]) <= now
              and r["published_on"] != instant(cal[r["ref_month"], "final"])]
     assert wrong == []
     months = {r["ref_month"] for r in fixings() if r["published_on"]}

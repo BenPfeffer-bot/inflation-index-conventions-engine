@@ -359,3 +359,21 @@ Consequences: `eng.fixings` never returns a projection, and no data directory ca
 loader refuses the vintage `projected`. hicp-swap-commodities, which copies the fixings file and keeps its
 `final` rows, can never read one. One engine holds one curve, so one index. Seasonality, several curves and
 interpolated starts need a new decision.
+
+## ADR-0024. An online fetch dates the HICPxT final just released, and nothing else does
+Status: Accepted (2026-12-22).
+Context: ADR-0020 says what `published_on` means on a HICPXT_EA row, but the ingestion never filled it,
+so each new final entered undated. A stored date is never corrected, and Eurostat may move a release:
+a planned date read from a file on disk can be wrong.
+Decision:
+- `iice.ingest.eurostat` dates a row only during an online fetch, from the two series and the events
+  feed that this fetch received. `--offline` neither writes nor changes a date.
+- The proof is `LAST UPDATE`: both series must have been last updated at the exact release of the
+  month's final in the feed (17/12/26 11:00:00 for November 2026). The values served are then those the
+  release published. The row must hold that value, in the base in force, with no revision stored since.
+  `LAST UPDATE` names no month, so only the newest month can be dated, when it is the same in both
+  series and the feed has exactly one final for it, alone on its day, in the following month.
+- A value flagged estimated, forecast, imputed or provisional is not stored as a final.
+Consequences: only the newest final can be dated, until Eurostat next updates the dataset. A final first
+fetched later stays empty, and the publication time test reports it. A store built from nothing has at
+most its newest final dated; the dates of 2016-01..2026-10 come with the shipped file.
