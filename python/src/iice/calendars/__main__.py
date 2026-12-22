@@ -90,6 +90,16 @@ def in_flash(data: Path, index: str) -> bool:
         return tomllib.load(fh).get("in_flash") is True
 
 
+def refresh_hicpxt(data: Path, raw: Path) -> None:
+    """Rebuild publication/HICPXT_EA.csv alone from the feed, downloaded into `raw`: the Eurostat
+    ingestion dates fixings from it. Raises, the calendar unchanged, when the download fails."""
+    dest = raw / "eurostat_events.json"
+    url, check = RAW_FILES[dest.name]
+    download(url, dest, check, shrink_ok=True)
+    rows = pub.parse_eurostat_events(dest.read_text(encoding="utf-8"), flash=in_flash(data, "HICPXT_EA"))
+    write_publication(data / "calendars" / "publication" / "HICPXT_EA.csv", rows, dt.date.today())
+
+
 def build(data: Path, as_of: dt.date) -> int:
     raw = data / "raw" / "calendars"
 

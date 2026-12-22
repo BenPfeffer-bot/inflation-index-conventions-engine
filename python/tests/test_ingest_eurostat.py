@@ -1,5 +1,6 @@
 """Eurostat SDMX-CSV parser and append-only fixings store (stored sample responses, no network)."""
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -10,7 +11,10 @@ except ImportError:  # running from a checkout without the package installed
 
 import pytest
 
-from iice.ingest import eurostat
+from iice import cli
+from iice.calendars import __main__ as calendars_main
+from iice.golden import finanzagentur
+from iice.ingest import eurostat, registry
 from iice.ingest.common import FIXINGS_HEADER, Fixing, merge_fixings, read_fixings
 
 FIXTURES = Path(__file__).parent / "fixtures" / "eurostat"
@@ -214,6 +218,49 @@ def test_update_dates_first_publications_whose_final_release_has_passed(tmp_path
     stats = update()
     assert (stats["new"], stats["revised"]) == (0, 0)
     assert _published_on(store) == {**dated, ("2025-12", "2015=100", 0): "2026-01-19T09:00:00Z"}
+
+
+@pytest.mark.parametrize("refresh_fails", [False, True])
+def test_fetch_dates_from_the_calendar_refreshed_in_the_same_run(tmp_path, monkeypatch, refresh_fails):
+    """The February 2026 final moves from 18 to 19 March, and the stored calendar still says the 18th.
+    A date is never rewritten, so the first fetch must already read the refreshed calendar; when the
+    refresh fails, no date is written."""
+    data = tmp_path / "data"
+    calendar = data / "calendars" / "publication" / "HICPXT_EA.csv"
+    calendar.parent.mkdir(parents=True)
+    stale = (FIXTURES.parent / "calendars_snapshot" / "publication" / "HICPXT_EA.csv").read_text(encoding="utf-8")
+    assert "2026-02,final,2026-03-18,10:00" in stale
+    calendar.write_text(stale, encoding="utf-8")
+
+    def finanzagentur_run(out, *args):
+        out.mkdir(parents=True, exist_ok=True)
+        _archives(tmp_path)
+        for name in (BJ2015, BJ2025):
+            shutil.copy(tmp_path / "golden" / name, out / name)
+        return {k: 1 for f, (csv_name, _, _) in eurostat.ARCHIVES.items() for k in (f, csv_name)}
+
+    def download(url, dest, check):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(FIXTURES / dest.name, dest)
+
+    def events_download(url, dest, check, shrink_ok):
+        if refresh_fails:
+            raise ValueError("HTTP 503")
+        events = (FIXTURES.parent / "calendars" / "eurostat_events.json").read_text(encoding="utf-8")
+        assert "2026-03-18T" in events
+        dest.write_text(events.replace("2026-03-18T", "2026-03-19T"), encoding="utf-8")
+
+    monkeypatch.setattr(finanzagentur, "run", finanzagentur_run)
+    monkeypatch.setattr(eurostat, "download", download)
+    monkeypatch.setattr(calendars_main, "download", events_download)
+    monkeypatch.setattr(registry, "SOURCES", {n: registry.SOURCES[n] for n in ("finanzagentur", "eurostat")})
+    store = data / "fixings" / "HICPXT_EA.csv"
+    for _ in range(2):
+        assert cli._fetch(data, "all") == (1 if refresh_fails else 0)
+        if refresh_fails:
+            assert not store.exists()
+        else:
+            assert _published_on(store)["2026-02", "2025=100", 0] == "2026-03-19T10:00:00Z"
 
 
 def test_merge_revision_counter_follows_latest_value():
