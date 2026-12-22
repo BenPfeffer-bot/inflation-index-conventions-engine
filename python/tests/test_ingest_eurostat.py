@@ -181,6 +181,39 @@ def test_changed_value_appends_revision_and_never_overwrites(tmp_path):
     ]
 
 
+def _published_on(path: Path) -> dict[tuple[str, str, int], str]:
+    return {(f.ref_month, f.base, f.revision): f.published_on for f in read_fixings(path) if f.published_on}
+
+
+def test_update_dates_first_publications_whose_final_release_has_passed(tmp_path):
+    """ADR-0020: the instant of the month's final, on the base in force, never on a revision, the
+    2025=100 back-cast or a final still to come, whatever the calendar's status says."""
+    calendar = tmp_path / "calendar.csv"
+    calendar.write_text(
+        "index_id,ref_month,release,release_date,release_time,tz,status,source_key,source_url\n"
+        "HICPXT_EA,2025-12,flash,2026-01-07,10:00,UTC,published,k,\n"
+        "HICPXT_EA,2025-12,final,2026-01-19,10:00,UTC,published,k,\n"
+        "HICPXT_EA,2026-01,final,2026-02-25,10:00,UTC,scheduled,k,\n"  # a calendar built before the release
+        "HICPXT_EA,2026-02,final,2999-03-18,10:00,UTC,scheduled,k,\n", encoding="utf-8")
+    store = tmp_path / "HICPXT_EA.csv"
+
+    def update():
+        return eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30",
+                                       golden_dir=_archives(tmp_path), calendar=calendar)
+
+    update()
+    dated = {("2025-12", "2015=100", 0): "2026-01-19T10:00:00Z", ("2026-01", "2025=100", 0): "2026-02-25T10:00:00Z"}
+    assert _published_on(store) == dated
+    text = store.read_text(encoding="utf-8")
+    update()
+    assert store.read_text(encoding="utf-8") == text
+    # a stored row without its date gets it; a date already there stays
+    store.write_text(text.replace("2026-02-25T10:00:00Z", "").replace("2026-01-19T10", "2026-01-19T09"), encoding="utf-8")
+    stats = update()
+    assert (stats["new"], stats["revised"]) == (0, 0)
+    assert _published_on(store) == {**dated, ("2025-12", "2015=100", 0): "2026-01-19T09:00:00Z"}
+
+
 def test_merge_revision_counter_follows_latest_value():
     a = Fixing("X", "2026-01", "b", "1.0", "final", 0, "P", "", "k", "d1")
     b = Fixing("X", "2026-01", "b", "1.1", "final", 0, "P", "", "k", "d2")

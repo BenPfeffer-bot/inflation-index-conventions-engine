@@ -29,7 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from contextlib import contextmanager
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from decimal import Decimal
 from typing import IO, Callable, Iterable, Iterator, Sized
@@ -433,3 +433,11 @@ def merge_fixings(existing: list[Fixing], snapshot: list[Fixing],
             stats["revised"] += 1
     out.sort(key=_sort_key)
     return out, stats
+
+
+def fill_published_on(rows: list[Fixing], instant: Callable[[Fixing], str]) -> list[Fixing]:
+    """Fill an empty published_on of a first publication (final, revision 0) with `instant(row)`, the
+    UTC instant of the release that published its value, or "" when unknown (ADR-0020, ADR-0021).
+    Every other row is left as it is."""
+    return [replace(f, published_on=instant(f))
+            if not f.published_on and f.vintage == "final" and f.revision == 0 else f for f in rows]

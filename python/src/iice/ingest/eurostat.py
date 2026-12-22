@@ -11,7 +11,9 @@ Response layout (header + one line per month), as observed on 2026-11-30:
 
 `OBS_VALUE` is kept as the published string. `OBS_FLAG` (`b` = break in series, `d` = definition
 differs) has no column in the fixings contract and is not stored. `LAST UPDATE` is the dataset
-update time, not the publication date of a month, so `published_on` stays empty.
+update time, not the publication date of a month: `published_on` comes from the release calendar
+(data/calendars/publication/HICPXT_EA.csv), the UTC instant of the month's final release once it has
+passed. Only first publications get it; revisions and the back-casts stay empty (ADR-0020, ADR-0022).
 
 First publications (ADR-0010). The API serves current values only. For DBR€i/OBL€i the
 Finanzagentur reference index on the 1st of month M *is* the fixing of M-3 as first published
@@ -40,10 +42,12 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
+from iice.calendars.common import read_publication
 from iice.golden.finanzagentur import ARCHIVES
 from iice.ingest.common import (
     Fixing,
     download,
+    fill_published_on,
     merge_fixings,
     read_fixings,
     repo_root,
@@ -233,10 +237,28 @@ def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixi
     return snap, att_keys, not_attested
 
 
+def date_first_publications(rows: list[Fixing], calendar: Path) -> list[Fixing]:
+    """Fill an empty published_on of a first publication with the instant of the month's final release,
+    once it has passed (ADR-0020). The calendar's `status` is not read: it dates from the last build."""
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    finals = {r.ref_month: f"{r.release_date}T{r.release_time}:00Z"
+              for r in read_publication(calendar) if r.release == "final"}
+
+    def instant(f: Fixing) -> str:
+        # Base in force: a base's first month here is the link month, first published in the base before.
+        link, last = ARCHIVE_FIXINGS[f.base]
+        at = finals.get(f.ref_month, "")
+        return at if link < f.ref_month <= (last or "9999-99") and at <= now else ""
+
+    return fill_published_on(rows, instant)
+
+
 def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offline: bool = False,
-                   retrieved_on: str | None = None, golden_dir: str | Path | None = None) -> dict:
+                   retrieved_on: str | None = None, golden_dir: str | Path | None = None,
+                   calendar: str | Path | None = None) -> dict:
     """Fetch both bases (unless `offline`), add attested first publications from `golden_dir`
-    (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv`.
+    (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv` and date the first
+    publications from `calendar` (default data/calendars/publication/HICPXT_EA.csv).
 
     Every golden file of the Finanzagentur archives must be there and cover its base (see
     `attested_first_publications`), otherwise nothing is fetched or written: a month its archive
@@ -244,6 +266,7 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
     out_dir = Path(out_dir)
     raw_dir = Path(raw_dir) if raw_dir else repo_root() / "data" / "raw" / "eurostat"
     golden_dir = Path(golden_dir) if golden_dir else repo_root() / "data" / "golden" / "finanzagentur"
+    calendar = Path(calendar) if calendar else repo_root() / "data" / "calendars" / "publication" / f"{INDEX_ID}.csv"
     missing = [csv_name for csv_name, _, _ in ARCHIVES.values() if not (golden_dir / csv_name).is_file()]
     if missing:
         raise FileNotFoundError(f"{golden_dir} lacks {missing}: run finanzagentur first (first publications)")
@@ -262,6 +285,7 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
     check_attested_through_api(api, not_attested)
     path = out_dir / f"{INDEX_ID}.csv"
     merged, stats = merge_fixings(read_fixings(path), snapshot, first_publication_keys=att_keys)
+    merged = date_first_publications(merged, calendar)
     write_fixings(path, merged)
     stats["rows"] = len(merged)
     stats["snapshot"] = api_count

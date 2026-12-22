@@ -46,7 +46,16 @@ from decimal import Decimal
 from pathlib import Path
 
 from iice.calendars.publication import eu_summer_time
-from iice.ingest.common import Fixing, download, merge_fixings, read_fixings, repo_root, today, write_fixings
+from iice.ingest.common import (
+    Fixing,
+    download,
+    fill_published_on,
+    merge_fixings,
+    read_fixings,
+    repo_root,
+    today,
+    write_fixings,
+)
 
 INDEX_ID = "FRCPI_XT"
 PUBLISHER = "INSEE"
@@ -259,14 +268,11 @@ def date_first_publications(rows: list[Fixing], raw_dir: Path) -> list[Fixing]:
     release that published its value (ADR-0021); every other row is left as it is."""
     dates = {base: load_history(raw_dir, idbank) for base, idbank in SERIES.items() if idbank not in UNDATED}
 
-    def dated(f: Fixing) -> Fixing:
+    def instant(f: Fixing) -> str:
         hit = dates.get(f.base, {}).get(f.ref_month)
-        if (f.index_id == INDEX_ID and not f.published_on and f.vintage == "final" and f.revision == 0
-                and hit and Decimal(hit[0]) == Decimal(f.value)):
-            return replace(f, published_on=hit[1])
-        return f
+        return hit[1] if f.index_id == INDEX_ID and hit and Decimal(hit[0]) == Decimal(f.value) else ""
 
-    return [dated(f) for f in rows]
+    return fill_published_on(rows, instant)
 
 
 def update_fixings(out: Path, raw_dir: Path, retrieved_on: str | None = None) -> dict:
