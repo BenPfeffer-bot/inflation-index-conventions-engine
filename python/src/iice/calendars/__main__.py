@@ -13,7 +13,7 @@ from typing import Callable
 from ..ingest.common import download, sha256_file
 from . import business as biz
 from . import publication as pub
-from .common import write_business, write_publication
+from .common import Release, read_publication, write_business, write_publication
 
 def _ok(check: Callable[[str], object]) -> Callable[[Path], list]:
     """Validator for `download`: the records the build reads from the page. Calendar pages roll
@@ -90,14 +90,21 @@ def in_flash(data: Path, index: str) -> bool:
         return tomllib.load(fh).get("in_flash") is True
 
 
-def refresh_hicpxt(data: Path, raw: Path) -> None:
-    """Rebuild publication/HICPXT_EA.csv alone from the feed, downloaded into `raw`: the Eurostat
-    ingestion dates fixings from it. Raises, the calendar unchanged, when the download fails."""
+def refresh_hicpxt(data: Path, raw: Path) -> list[Release]:
+    """Rebuild publication/HICPXT_EA.csv alone from the feed, downloaded into `raw`, and return its
+    finals the Eurostat ingestion may date fixings from: a final that came from the feed counts only
+    when this download serves it, since Eurostat may have moved a release the feed lacks. A final
+    served without its flash counts too. Raises, the calendar unchanged, when the download fails."""
     dest = raw / "eurostat_events.json"
     url, check = RAW_FILES[dest.name]
     download(url, dest, check, shrink_ok=True)
-    rows = pub.parse_eurostat_events(dest.read_text(encoding="utf-8"), flash=in_flash(data, "HICPXT_EA"))
-    write_publication(data / "calendars" / "publication" / "HICPXT_EA.csv", rows, dt.date.today())
+    text = dest.read_text(encoding="utf-8")
+    rows = pub.parse_eurostat_events(text, flash=in_flash(data, "HICPXT_EA"))  # drops a month lacking a release
+    finals = pub.parse_eurostat_events(text)
+    path = data / "calendars" / "publication" / "HICPXT_EA.csv"
+    write_publication(path, rows + [r for r in finals if r not in rows], dt.date.today())
+    return [r for r in read_publication(path)
+            if r.release == "final" and (r in finals or r.source_key != pub.EUROSTAT_KEY)]
 
 
 def build(data: Path, as_of: dt.date) -> int:

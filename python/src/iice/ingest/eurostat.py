@@ -43,7 +43,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from iice.calendars.__main__ import refresh_hicpxt
-from iice.calendars.common import read_publication
+from iice.calendars.common import Release, read_publication
 from iice.golden.finanzagentur import ARCHIVES
 from iice.ingest.common import (
     Fixing,
@@ -238,12 +238,12 @@ def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixi
     return snap, att_keys, not_attested
 
 
-def date_first_publications(rows: list[Fixing], calendar: Path) -> list[Fixing]:
+def date_first_publications(rows: list[Fixing], releases: list[Release]) -> list[Fixing]:
     """Fill an empty published_on of a first publication with the instant of the month's final release,
     once it has passed (ADR-0020). The calendar's `status` is not read: it dates from the last build."""
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     finals = {r.ref_month: f"{r.release_date}T{r.release_time}:00Z"
-              for r in read_publication(calendar) if r.release == "final"}
+              for r in releases if r.release == "final"}
 
     def instant(f: Fixing) -> str:
         # Base in force: a base's first month here is the link month, first published in the base before.
@@ -260,7 +260,8 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
     (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv` and date the first
     publications from the calendar of the same data directory, `<out_dir>/../calendars/publication`.
     That calendar is refreshed first (unless `offline`): a stored date is never rewritten, so a release
-    Eurostat moved must not be read at its old date. A failed refresh raises and writes no fixing.
+    Eurostat moved must not be read at its old date. A failed refresh raises and writes no fixing; a
+    final the feed does not serve leaves its month undated until a later run.
 
     Every golden file of the Finanzagentur archives must be there and cover its base (see
     `attested_first_publications`), otherwise nothing is fetched or written: a month its archive
@@ -288,9 +289,8 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
     merged, stats = merge_fixings(read_fixings(path), snapshot, first_publication_keys=att_keys)
     calendar = out_dir.parent / "calendars" / "publication" / f"{INDEX_ID}.csv"
     if calendar.exists():  # without one the dates stay empty, and a later run fills them
-        if not offline:
-            refresh_hicpxt(out_dir.parent, raw_dir)
-        merged = date_first_publications(merged, calendar)
+        releases = read_publication(calendar) if offline else refresh_hicpxt(out_dir.parent, raw_dir)
+        merged = date_first_publications(merged, releases)
     write_fixings(path, merged)
     stats["rows"] = len(merged)
     stats["snapshot"] = api_count
