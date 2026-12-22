@@ -10,8 +10,10 @@ Response layout (header + one line per month), as observed on 2026-11-30:
     ESTAT:PRC_HICP_MINR(1.0),18/11/26 11:00:00,M,I25,TOT_X_TBC,EA,2026-10,104.78,,
 
 `OBS_VALUE` is kept as the published string. `OBS_FLAG` (`b` = break in series, `d` = definition
-differs) has no column in the fixings contract and is not stored. `LAST UPDATE` is the dataset
-update time, not the publication date of a month, so `published_on` stays empty.
+differs) has no column in the fixings contract and is not stored; a value flagged estimated, forecast,
+imputed or provisional is not a final and is left out. `LAST UPDATE` is the dataset update time in
+Luxembourg: it is the release of the newest month only until the next update. An online fetch uses it
+to date that month (`date_new_final`); `--offline` writes no `published_on`.
 
 First publications (ADR-0010). The API serves current values only. For DBR€i/OBL€i the
 Finanzagentur reference index on the 1st of month M *is* the fixing of M-3 as first published
@@ -37,9 +39,13 @@ import datetime as dt
 import io
 import re
 import sys
+import tempfile
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
+from iice.calendars.__main__ import RAW_FILES
+from iice.calendars.publication import eurostat_release_time, parse_eurostat_events
 from iice.golden.finanzagentur import ARCHIVES
 from iice.ingest.common import (
     Fixing,
@@ -65,7 +71,8 @@ SERIES = {
 
 _MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 _VALUE = re.compile(r"^-?\d+(\.\d+)?$")
-EXPECTED_HEADER = ["DATAFLOW", "LAST UPDATE", "freq", "unit", "coicop18", "geo", "TIME_PERIOD", "OBS_VALUE"]
+EXPECTED_HEADER = ["DATAFLOW", "LAST UPDATE", "freq", "unit", "coicop18", "geo", "TIME_PERIOD", "OBS_VALUE",
+                   "OBS_FLAG"]
 
 
 def raw_filename(key: str) -> str:
@@ -99,6 +106,8 @@ def parse_sdmx_csv(text: str, key: str, retrieved_on: str) -> list[Fixing]:
         if month in seen:
             raise ValueError(f"duplicate month {month} in {key}")
         seen.add(month)
+        if set(row[col["OBS_FLAG"]]) & set("efip"):
+            continue  # estimated, forecast, imputed or provisional: not a final
         out.append(Fixing(INDEX_ID, month, base, value, "final", 0, PUBLISHER, "", SOURCE_KEY, retrieved_on))
     out.sort(key=lambda f: f.ref_month)
     return out
@@ -233,10 +242,37 @@ def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixi
     return snap, att_keys, not_attested
 
 
+def date_new_final(rows: list[Fixing], responses: dict[str, str], feed: str, now: str) -> list[Fixing]:
+    """Fill the empty published_on of the final just released, from what one online fetch received: the
+    series `responses` (key -> text) and the release calendar `feed` (ADR-0024). `now` is the UTC
+    instant the fetch started.
+
+    A stored date is never rewritten, so one is written only when both series were last updated at the
+    very release the feed gives: the values received are then the ones it published. After the next
+    update nothing tells a first publication from a revision, and the row stays empty."""
+    base = "2025=100"  # in force since the January 2026 data, the month after the link month
+    link = ARCHIVE_FIXINGS[base][0]
+    updates = {r["LAST UPDATE"] for text in responses.values() for r in csv.DictReader(io.StringIO(text))}
+    instants = {r.ref_month: f"{r.release_date}T{r.release_time}:00Z" for r in parse_eurostat_events(feed)
+                if r.ref_month > link and updates == {f"{r.release_date:%d/%m/%y} 11:00:00"}
+                and r.release_time == eurostat_release_time(r.release_date)}
+    served = {(f.ref_month, f.base): Decimal(f.value)
+              for key, text in responses.items() for f in parse_sdmx_csv(text, key, "")}
+    revised = {(f.ref_month, f.base) for f in rows if f.revision > 0}
+
+    def dated(f: Fixing) -> bool:
+        k = (f.ref_month, f.base)
+        return (f.base == base and f.vintage == "final" and not f.published_on and k not in revised
+                and instants.get(f.ref_month, "9999") <= now and served.get(k) == Decimal(f.value))
+
+    return [replace(f, published_on=instants[f.ref_month]) if dated(f) else f for f in rows]
+
+
 def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offline: bool = False,
                    retrieved_on: str | None = None, golden_dir: str | Path | None = None) -> dict:
     """Fetch both bases (unless `offline`), add attested first publications from `golden_dir`
-    (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv`.
+    (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv`. A fetch
+    also dates the final just released (`date_new_final`); `offline` neither writes nor changes a date.
 
     Every golden file of the Finanzagentur archives must be there and cover its base (see
     `attested_first_publications`), otherwise nothing is fetched or written: a month its archive
@@ -249,19 +285,29 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
         raise FileNotFoundError(f"{golden_dir} lacks {missing}: run finanzagentur first (first publications)")
     retrieved_on = retrieved_on or today()
     attested = attested_first_publications(golden_dir, retrieved_on)
-    snapshot: list[Fixing] = []
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    responses: dict[str, str] = {}
     for key in SERIES:
         raw = raw_dir / raw_filename(key)
-        if not offline:
-            download(API.format(dataset=DATASET, key=key), raw,
-                     lambda p, key=key: parse_sdmx_csv(p.read_text(encoding="utf-8"), key, retrieved_on))
-        snapshot += parse_sdmx_csv(raw.read_text(encoding="utf-8"), key, retrieved_on)
+        if offline:
+            responses[key] = raw.read_text(encoding="utf-8")
+        else:
+            responses[key] = download(
+                API.format(dataset=DATASET, key=key), raw,
+                lambda p, key=key: parse_sdmx_csv(p.read_text(encoding="utf-8"), key, retrieved_on)).decode("utf-8")
+    if not offline:  # after the series, so that it is never older than they are
+        url, check = RAW_FILES["eurostat_events.json"]
+        with tempfile.TemporaryDirectory() as tmp:
+            feed = download(url, Path(tmp) / "events.json", check).decode("utf-8")
+    snapshot = [f for key, text in responses.items() for f in parse_sdmx_csv(text, key, retrieved_on)]
     api_count = len(snapshot)
     api = snapshot
     snapshot, att_keys, not_attested = build_snapshot(api, attested)
     check_attested_through_api(api, not_attested)
     path = out_dir / f"{INDEX_ID}.csv"
     merged, stats = merge_fixings(read_fixings(path), snapshot, first_publication_keys=att_keys)
+    if not offline:
+        merged = date_new_final(merged, responses, feed, now)
     write_fixings(path, merged)
     stats["rows"] = len(merged)
     stats["snapshot"] = api_count
