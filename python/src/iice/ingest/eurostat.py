@@ -11,9 +11,10 @@ Response layout (header + one line per month), as observed on 2026-11-30:
 
 `OBS_VALUE` is kept as the published string. `OBS_FLAG` (`b` = break in series, `d` = definition
 differs) has no column in the fixings contract and is not stored. `LAST UPDATE` is the dataset
-update time, not the publication date of a month: `published_on` comes from the release calendar
-(data/calendars/publication/HICPXT_EA.csv), the UTC instant of the month's final release once it has
-passed. Only first publications get it; revisions and the back-casts stay empty (ADR-0020, ADR-0022).
+update time, not the publication date of a month: `published_on` is the UTC instant of the month's
+final release, read from the Eurostat events feed fetched with the series (raw file
+`eurostat_events.json`). Only first publications get it; revisions and the back-casts stay empty
+(ADR-0020, ADR-0022). See `date_first_publications` for what proves a date.
 
 First publications (ADR-0010). The API serves current values only. For DBR€i/OBL€i the
 Finanzagentur reference index on the 1st of month M *is* the fixing of M-3 as first published
@@ -37,13 +38,17 @@ import argparse
 import csv
 import datetime as dt
 import io
+import os
 import re
+import shutil
 import sys
+import tempfile
 from decimal import Decimal
 from pathlib import Path
 
-from iice.calendars.__main__ import refresh_hicpxt
+from iice.calendars.__main__ import RAW_FILES
 from iice.calendars.common import Release, read_publication
+from iice.calendars.publication import eu_summer_time, parse_eurostat_events
 from iice.golden.finanzagentur import ARCHIVES
 from iice.ingest.common import (
     Fixing,
@@ -54,6 +59,7 @@ from iice.ingest.common import (
     repo_root,
     today,
     write_fixings,
+    writer_lock,
 )
 
 API = "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/{dataset}/{key}?format=SDMX-CSV"
@@ -61,6 +67,8 @@ DATASET = "prc_hicp_minr"
 INDEX_ID = "HICPXT_EA"
 PUBLISHER = "EUROSTAT"
 SOURCE_KEY = "eurostat-hicp-api"
+EVENTS = "eurostat_events.json"  # the release calendar feed, a key of calendars RAW_FILES
+RELEASE_PAGES = "https://ec.europa.eu/eurostat/"  # source_url of a calendar row its own page attests
 
 # unit code -> base id used in the fixings store and data/indices/HICPXT_EA.toml
 SERIES = {
@@ -238,18 +246,73 @@ def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixi
     return snap, att_keys, not_attested
 
 
-def date_first_publications(rows: list[Fixing], releases: list[Release]) -> list[Fixing]:
-    """Fill an empty published_on of a first publication with the instant of the month's final release,
-    once it has passed (ADR-0020). The calendar's `status` is not read: it dates from the last build."""
+def observations(text: str, key: str) -> dict[str, tuple[str, str | None, str]]:
+    """Month -> (value, OBS_FLAG, UTC instant of LAST UPDATE) of one checked SDMX-CSV response."""
+    parse_sdmx_csv(text, key, "")
+    out = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        if row["OBS_VALUE"]:
+            updated = dt.datetime.strptime(row["LAST UPDATE"], "%d/%m/%y %H:%M:%S")  # Luxembourg time
+            updated -= dt.timedelta(hours=2 if eu_summer_time(updated.date()) else 1)
+            out[row["TIME_PERIOD"]] = (row["OBS_VALUE"], row.get("OBS_FLAG"), updated.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    return out
+
+
+def fetch_raw(raw_dir: Path) -> None:
+    """Download the events feed and both series, and replace the raw files only once all are checked:
+    they date a month together, so a failure keeps every file of the previous fetch."""
+    names = [EVENTS, *map(raw_filename, SERIES)]
+    with writer_lock(raw_dir), tempfile.TemporaryDirectory(dir=raw_dir) as tmp:
+        new = Path(tmp)
+        for name in names:
+            if (raw_dir / name).exists():
+                shutil.copy2(raw_dir / name, new / name)  # `download` compares with the stored file
+        url, check = RAW_FILES[EVENTS]
+        download(url, new / EVENTS, check, shrink_ok=True)
+        for key in SERIES:
+            download(API.format(dataset=DATASET, key=key), new / raw_filename(key),
+                     lambda p, key=key: list(observations(p.read_text(encoding="utf-8"), key).items()))
+        for name in names:  # the feed first: cut short here, the series left are older and date nothing new
+            os.replace(new / name, raw_dir / name)
+
+
+def date_first_publications(rows: list[Fixing], raw_dir: Path, calendar: Path) -> list[Fixing]:
+    """Fill an empty published_on of a first publication with the instant of the month's final release
+    (ADR-0020). A stored date is never rewritten, so one is written only when proven, by either:
+      - a calendar row with its own Eurostat release page (the months before the feed);
+      - the one final the feed in `raw_dir` serves for the month, when the series beside it serves the
+        row's value, not flagged as estimated, forecast or provisional, and was updated at or after
+        that final. Eurostat updates the series at the release, so no date is later than the fetch.
+    Any other month stays empty until a later fetch. The planned dates on disk prove nothing: Eurostat
+    may have moved them since."""
+    def instants(releases: list[Release]) -> dict[str, set[str]]:
+        out: dict[str, set[str]] = {}
+        for r in releases:
+            if r.release == "final":
+                out.setdefault(r.ref_month, set()).add(f"{r.release_date}T{r.release_time}:00Z")
+        return out
+
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    finals = {r.ref_month: f"{r.release_date}T{r.release_time}:00Z"
-              for r in releases if r.release == "final"}
+    pages = instants([r for r in read_publication(calendar) if r.source_url.startswith(RELEASE_PAGES)]
+                     if calendar.exists() else [])
+    feed = instants(parse_eurostat_events((raw_dir / EVENTS).read_text(encoding="utf-8"))
+                    if (raw_dir / EVENTS).exists() else [])
+    served = {base: observations((raw_dir / raw_filename(key)).read_text(encoding="utf-8"), key)
+              for key, base in SERIES.items()}
 
     def instant(f: Fixing) -> str:
         # Base in force: a base's first month here is the link month, first published in the base before.
         link, last = ARCHIVE_FIXINGS[f.base]
-        at = finals.get(f.ref_month, "")
-        return at if link < f.ref_month <= (last or "9999-99") and at <= now else ""
+        if not link < f.ref_month <= (last or "9999-99"):
+            return ""
+        finals, limit = pages.get(f.ref_month, set()), now
+        if not finals and f.ref_month in served[f.base]:
+            value, flag, updated = served[f.base][f.ref_month]
+            # A row from the issuer's archive holds the first publication, whatever the series serves today.
+            if flag is not None and not set(flag) & set("efp") and (
+                    f.source_key != SOURCE_KEY or Decimal(value) == Decimal(f.value)):
+                finals, limit = feed.get(f.ref_month, set()), min(now, updated)
+        return max(finals) if len(finals) == 1 and max(finals) <= limit else ""
 
     return fill_published_on(rows, instant)
 
@@ -258,10 +321,8 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
                    retrieved_on: str | None = None, golden_dir: str | Path | None = None) -> dict:
     """Fetch both bases (unless `offline`), add attested first publications from `golden_dir`
     (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv` and date the first
-    publications from the calendar of the same data directory, `<out_dir>/../calendars/publication`.
-    That calendar is refreshed first (unless `offline`): a stored date is never rewritten, so a release
-    Eurostat moved must not be read at its old date. A failed refresh raises and writes no fixing; a
-    final the feed does not serve leaves its month undated until a later run.
+    publications (`date_first_publications`; the calendar is the one of the same data directory,
+    `<out_dir>/../calendars/publication`). `offline` reads the raw files of the last fetch.
 
     Every golden file of the Finanzagentur archives must be there and cover its base (see
     `attested_first_publications`), otherwise nothing is fetched or written: a month its archive
@@ -274,23 +335,18 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
         raise FileNotFoundError(f"{golden_dir} lacks {missing}: run finanzagentur first (first publications)")
     retrieved_on = retrieved_on or today()
     attested = attested_first_publications(golden_dir, retrieved_on)
+    if not offline:
+        fetch_raw(raw_dir)
     snapshot: list[Fixing] = []
     for key in SERIES:
-        raw = raw_dir / raw_filename(key)
-        if not offline:
-            download(API.format(dataset=DATASET, key=key), raw,
-                     lambda p, key=key: parse_sdmx_csv(p.read_text(encoding="utf-8"), key, retrieved_on))
-        snapshot += parse_sdmx_csv(raw.read_text(encoding="utf-8"), key, retrieved_on)
+        snapshot += parse_sdmx_csv((raw_dir / raw_filename(key)).read_text(encoding="utf-8"), key, retrieved_on)
     api_count = len(snapshot)
     api = snapshot
     snapshot, att_keys, not_attested = build_snapshot(api, attested)
     check_attested_through_api(api, not_attested)
     path = out_dir / f"{INDEX_ID}.csv"
     merged, stats = merge_fixings(read_fixings(path), snapshot, first_publication_keys=att_keys)
-    calendar = out_dir.parent / "calendars" / "publication" / f"{INDEX_ID}.csv"
-    if calendar.exists():  # without one the dates stay empty, and a later run fills them
-        releases = read_publication(calendar) if offline else refresh_hicpxt(out_dir.parent, raw_dir)
-        merged = date_first_publications(merged, releases)
+    merged = date_first_publications(merged, raw_dir, out_dir.parent / "calendars" / "publication" / path.name)
     write_fixings(path, merged)
     stats["rows"] = len(merged)
     stats["snapshot"] = api_count

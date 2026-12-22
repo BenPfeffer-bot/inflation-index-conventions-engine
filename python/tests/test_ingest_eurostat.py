@@ -12,10 +12,7 @@ except ImportError:  # running from a checkout without the package installed
 
 import pytest
 
-from iice import cli
-from iice.calendars import __main__ as calendars_main
-from iice.golden import finanzagentur
-from iice.ingest import eurostat, registry
+from iice.ingest import eurostat
 from iice.ingest.common import FIXINGS_HEADER, Fixing, merge_fixings, read_fixings
 
 FIXTURES = Path(__file__).parent / "fixtures" / "eurostat"
@@ -186,104 +183,172 @@ def test_changed_value_appends_revision_and_never_overwrites(tmp_path):
     ]
 
 
+FEB = ("2026-02", "2025=100", 0)
+FEB_FLASH, FEB_FINAL = "22486538", "22486657"  # the February 2026 events of the feed
+FEB_ROW = "2026-02,100.66,,"
+MOVED = "2026-03-19T10:00:00Z"
+FEED = "eurostat_events.json"
+
+
 def _published_on(path: Path) -> dict[tuple[str, str, int], str]:
     return {(f.ref_month, f.base, f.revision): f.published_on for f in read_fixings(path) if f.published_on}
 
 
-def test_update_dates_first_publications_whose_final_release_has_passed(tmp_path):
-    """ADR-0020: the instant of the month's final, on the base in force, never on a revision, the
-    2025=100 back-cast or a final still to come, whatever the calendar's status says."""
-    out = tmp_path / "fixings"
-    calendar = tmp_path / "calendars" / "publication" / "HICPXT_EA.csv"  # the layout of a data directory
-    calendar.parent.mkdir(parents=True)
-    calendar.write_text(
-        "index_id,ref_month,release,release_date,release_time,tz,status,source_key,source_url\n"
-        "HICPXT_EA,2025-12,flash,2026-01-07,10:00,UTC,published,k,\n"
-        "HICPXT_EA,2025-12,final,2026-01-19,10:00,UTC,published,k,\n"
-        "HICPXT_EA,2026-01,final,2026-02-25,10:00,UTC,scheduled,k,\n"  # a calendar built before the release
-        "HICPXT_EA,2026-02,final,2999-03-18,10:00,UTC,scheduled,k,\n", encoding="utf-8")
-    store = out / "HICPXT_EA.csv"
+def _feed(day: str, lost: tuple[str, ...] = ()) -> str:
+    """The saved events feed with the February 2026 final on `day`, without the events `lost`."""
+    events = json.loads((FIXTURES.parent / "calendars" / FEED).read_text(encoding="utf-8"))
+    final = next(e for e in events if e["recordid"] == FEB_FINAL)
+    assert final["start"] == "2026-03-18T11:00Z"
+    final["start"] = f"{day}T11:00Z"
+    return json.dumps([e for e in events if e["recordid"] not in lost])
 
-    def update():
-        return eurostat.update_fixings(out, FIXTURES, offline=True, retrieved_on="2026-11-30",
-                                       golden_dir=_archives(tmp_path))
 
-    update()
-    dated = {("2025-12", "2015=100", 0): "2026-01-19T10:00:00Z", ("2026-01", "2025=100", 0): "2026-02-25T10:00:00Z"}
-    assert _published_on(store) == dated
-    text = store.read_text(encoding="utf-8")
-    update()
-    assert store.read_text(encoding="utf-8") == text
+def _series() -> dict[str, str]:
+    """The saved series, as Eurostat serves them after the February 2026 final."""
+    return {eurostat.raw_filename(key): _text(key) for key in eurostat.SERIES}
+
+
+def _before_february() -> dict[str, str]:
+    """The same series before that final: no February, last updated by the January final."""
+    return {name: "".join(ln for ln in text.splitlines(keepends=True) if ",2026-02," not in ln)
+            .replace("18/11/26", "25/02/26") for name, text in _series().items()}
+
+
+class _Desk:
+    """A data directory with both archives and a calendar that still plans the February final on the 18th."""
+
+    def __init__(self, tmp_path: Path, monkeypatch) -> None:
+        self.golden, self.data, self.monkeypatch = _archives(tmp_path), tmp_path / "data", monkeypatch
+        self.raw, self.store = self.data / "raw" / "eurostat", self.data / "fixings" / "HICPXT_EA.csv"
+        calendar = self.data / "calendars" / "publication" / "HICPXT_EA.csv"
+        calendar.parent.mkdir(parents=True)
+        text = (FIXTURES.parent / "calendars_snapshot" / "publication" / "HICPXT_EA.csv").read_text(encoding="utf-8")
+        assert "2026-02,final,2026-03-18,10:00" in text
+        calendar.write_text(
+            text + "HICPXT_EA,2024-11,final,2024-12-18,10:00,UTC,published,k,"
+            "https://ec.europa.eu/eurostat/web/products-euro-indicators/w/2-18122024-ap\n"
+            "HICPXT_EA,2024-10,final,2024-11-19,10:00,UTC,published,k,\n", encoding="utf-8")  # no page attests it
+
+    def online(self, served: dict[str, str]) -> str | None:
+        """One fetch from a site that serves `served` and fails on any other file: February's date."""
+        def download(url, dest, check, *, shrink_ok=False):
+            if dest.name not in served:
+                raise ValueError(f"HTTP 503 {dest.name}")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(served[dest.name], encoding="utf-8")
+            assert check(dest)
+
+        self.monkeypatch.setattr(eurostat, "download", download)
+        eurostat.update_fixings(self.data / "fixings", self.raw, golden_dir=self.golden)
+        return _published_on(self.store).get(FEB)
+
+    def offline(self, raw: Path | None = None) -> str | None:
+        assert eurostat.main(["--offline", "--out", str(self.data / "fixings"), "--raw", str(raw or self.raw),
+                              "--golden", str(self.golden)]) == 0
+        return _published_on(self.store).get(FEB)
+
+    def raw_files(self) -> dict[str, bytes]:
+        return {p.name: p.read_bytes() for p in self.raw.iterdir() if p.suffix in (".csv", ".json")}
+
+
+@pytest.fixture
+def desk(tmp_path, monkeypatch) -> _Desk:
+    return _Desk(tmp_path, monkeypatch)
+
+
+def test_dates_first_publications_only_and_never_rewrites_one(desk):
+    """ADR-0020: the instant of the month's final, on the base in force, never on a revision or the
+    2025=100 back-cast. Before the feed, only a calendar row with its Eurostat page gives a date."""
+    assert desk.online({**_series(), FEED: _feed("2026-03-19")}) == MOVED
+    dated = _published_on(desk.store)
+    assert dated == {
+        ("2024-11", "2015=100", 0): "2024-12-18T10:00:00Z",
+        ("2025-11", "2015=100", 0): "2025-12-17T10:00:00Z",
+        ("2025-12", "2015=100", 0): "2026-01-19T10:00:00Z",
+        ("2026-01", "2025=100", 0): "2026-02-25T10:00:00Z",
+        FEB: MOVED,
+    }
+    text = desk.store.read_text(encoding="utf-8")
+    desk.offline()
+    assert desk.store.read_text(encoding="utf-8") == text
     # a stored row without its date gets it; a date already there stays
-    store.write_text(text.replace("2026-02-25T10:00:00Z", "").replace("2026-01-19T10", "2026-01-19T09"), encoding="utf-8")
-    stats = update()
-    assert (stats["new"], stats["revised"]) == (0, 0)
-    assert _published_on(store) == {**dated, ("2025-12", "2015=100", 0): "2026-01-19T09:00:00Z"}
+    desk.store.write_text(text.replace(MOVED, "").replace("2026-01-19T10", "2026-01-19T09"), encoding="utf-8")
+    desk.offline()
+    assert _published_on(desk.store) == {**dated, ("2025-12", "2015=100", 0): "2026-01-19T09:00:00Z"}
 
 
-FEB_FLASH, FEB_FINAL = "22486538", "22486657"  # the February 2026 events of the feed
-MOVED = "2026-03-19T10:00:00Z"
+@pytest.mark.parametrize("lost, first", [
+    ((), MOVED), ((FEB_FLASH,), MOVED), ((FEB_FINAL,), None), ((FEB_FLASH, FEB_FINAL), None),
+], ids=["whole", "no-flash", "no-final", "no-month"])
+def test_a_moved_final_is_never_dated_at_its_old_date(desk, lost, first):
+    """The February 2026 final moves from 18 to 19 March and the calendar on disk still says the 18th.
+    A date is never rewritten: the fetch, then an offline run on its raw files, write the 19th or
+    nothing; the next whole feed gives the 19th."""
+    assert desk.online({**_series(), FEED: _feed("2026-03-19", lost)}) == first
+    assert desk.offline() == first
+    assert desk.online({**_series(), FEED: _feed("2026-03-19")}) == MOVED
 
 
-@pytest.mark.parametrize("missing, first", [
-    ((), MOVED),
-    ((FEB_FLASH,), MOVED),
-    ((FEB_FINAL,), None),
-    ((FEB_FLASH, FEB_FINAL), None),
-    (None, None),  # the first download fails
-], ids=["whole", "no-flash", "no-final", "no-month", "failed"])
-def test_fetch_never_dates_from_a_final_the_feed_moved(tmp_path, monkeypatch, missing, first):
-    """The February 2026 final moves from 18 to 19 March, and the stored calendar still says the 18th.
-    A date is never rewritten, so the first fetch must write the 19th or nothing, even when the feed
-    lacks the events `missing`; the second fetch reads the whole feed and has the 19th."""
-    data = tmp_path / "data"
-    calendar = data / "calendars" / "publication" / "HICPXT_EA.csv"
-    calendar.parent.mkdir(parents=True)
-    stale = (FIXTURES.parent / "calendars_snapshot" / "publication" / "HICPXT_EA.csv").read_text(encoding="utf-8")
-    assert "2026-02,final,2026-03-18,10:00" in stale
-    old = "HICPXT_EA,2024-11,final,2024-12-18,10:00,UTC,published,eurostat-euro-indicators-hicp,https://example.invalid\n"
-    calendar.write_text(stale + old, encoding="utf-8")
+@pytest.mark.parametrize("down", [FEED, *(eurostat.raw_filename(k) for k in eurostat.SERIES)])
+def test_a_failed_download_keeps_the_previous_raw_files_whole(desk, down):
+    """The feed and the series date a month together: a fetch that gets only some of them keeps every
+    file of the previous one, whichever fails, so an offline run never mixes two fetches."""
+    assert desk.online({**_before_february(), FEED: _feed("2026-03-18")}) is None
+    before, store = desk.raw_files(), desk.store.read_bytes()
+    assert len(before) == 3
+    served = {**_series(), FEED: _feed("2026-03-19")}
+    with pytest.raises(ValueError, match="503"):
+        desk.online({name: text for name, text in served.items() if name != down})
+    assert (desk.raw_files(), desk.store.read_bytes()) == (before, store)
+    assert desk.offline() is None
+    assert desk.online(served) == MOVED
 
-    def finanzagentur_run(out, *args):
-        out.mkdir(parents=True, exist_ok=True)
-        _archives(tmp_path)
-        for name in (BJ2015, BJ2025):
-            shutil.copy(tmp_path / "golden" / name, out / name)
-        return {k: 1 for f, (csv_name, _, _) in eurostat.ARCHIVES.items() for k in (f, csv_name)}
 
-    def download(url, dest, check):
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(FIXTURES / dest.name, dest)
+def test_the_raw_files_of_an_older_fetch_do_not_date_a_newer_row(desk):
+    assert desk.online({**_before_february(), FEED: _feed("2026-03-18")}) is None
+    old = desk.data / "old"
+    shutil.copytree(desk.raw, old)
+    assert desk.online({**_series(), FEED: _feed("2026-03-19", (FEB_FINAL,))}) is None
+    assert desk.offline(old) is None
+    assert desk.online({**_series(), FEED: _feed("2026-03-19")}) == MOVED
 
-    feeds = [missing, ()]
 
-    def events_download(url, dest, check, shrink_ok):
-        lost = feeds.pop(0)
-        if lost is None:
-            raise ValueError("HTTP 503")
-        events = json.loads((FIXTURES.parent / "calendars" / "eurostat_events.json").read_text(encoding="utf-8"))
-        final = next(e for e in events if e["recordid"] == FEB_FINAL)
-        assert final["start"] == "2026-03-18T11:00Z"
-        final["start"] = "2026-03-19T11:00Z"
-        dest.write_text(json.dumps([e for e in events if e["recordid"] not in lost]), encoding="utf-8")
+@pytest.mark.parametrize("old, new, expected", [
+    (FEB_ROW, "2026-02,100.66,e,", None),
+    (FEB_ROW, "2026-02,100.66,dp,", None),
+    (FEB_ROW, "2026-02,100.66,d,", MOVED),  # definition differs: a final value
+    ("OBS_FLAG", "OTHER", None),
+    ("18/11/26 11:00:00", "03/03/26 11:00:00", None),  # last updated on the day of the flash
+    ("18/11/26 11:00:00", "19/03/26 10:59:59", None),
+    ("18/11/26 11:00:00", "19/03/26 11:00:00", MOVED),  # Luxembourg time
+], ids=["estimated", "provisional", "definition", "no-flag-column", "flash-day", "before", "at-release"])
+def test_only_a_final_value_already_released_gets_a_date(desk, old, new, expected):
+    """A date needs a value Eurostat does not flag as an estimate, in a series updated at or after the
+    final, so no date is later than the fetch itself."""
+    series = {name: text.replace(old, new) for name, text in _series().items()}
+    assert series != _series()
+    assert desk.online({**series, FEED: _feed("2026-03-19")}) == expected
 
-    monkeypatch.setattr(finanzagentur, "run", finanzagentur_run)
-    monkeypatch.setattr(eurostat, "download", download)
-    monkeypatch.setattr(calendars_main, "download", events_download)
-    monkeypatch.setattr(registry, "SOURCES", {n: registry.SOURCES[n] for n in ("finanzagentur", "eurostat")})
-    store = data / "fixings" / "HICPXT_EA.csv"
-    february = ("2026-02", "2025=100", 0)
-    assert cli._fetch(data, "all") == (1 if missing is None else 0)
-    if missing is None:
-        assert not store.exists()
-    else:
-        dated = _published_on(store)
-        assert dated.get(february) == first
-        assert dated["2024-11", "2015=100", 0] == "2024-12-18T10:00:00Z"  # attested by its page, not in the feed
-    assert cli._fetch(data, "all") == 0
-    assert _published_on(store)[february] == MOVED
-    kinds = [ln.split(",")[2:5] for ln in calendar.read_text(encoding="utf-8").splitlines() if ",2026-02," in ln]
-    assert kinds == [["flash", "2026-03-03", "10:00"], ["final", "2026-03-19", "10:00"]]
+
+def test_an_estimate_stored_first_does_not_take_the_date_of_the_final(desk):
+    """100.60, flagged as an estimate, is stored first; the final then publishes 100.66."""
+    estimate = {name: text.replace(FEB_ROW, "2026-02,100.60,e,") for name, text in _series().items()}
+    assert desk.online({**estimate, FEED: _feed("2026-03-19")}) is None
+    assert desk.online({**_series(), FEED: _feed("2026-03-19")}) is None
+
+
+def test_the_same_value_served_as_final_replaces_the_estimate_on_disk():
+    """`download` keeps a stored file whose records are equal: the flag and the update time are part
+    of the records, so the final's file is stored even when its value is the estimate's."""
+    key = "M.I25.TOT_X_TBC.EA"
+    for change in ((FEB_ROW, "2026-02,100.66,e,"), ("18/11/26", "19/11/26")):
+        assert eurostat.observations(_text(key).replace(*change), key) != eurostat.observations(_text(key), key)
+
+
+def test_two_finals_for_one_month_leave_it_undated(desk):
+    planned = [e for e in json.loads(_feed("2026-03-18")) if e["recordid"] == FEB_FINAL]
+    feed = json.dumps(json.loads(_feed("2026-03-19")) + planned)
+    assert desk.online({**_series(), FEED: feed}) is None
 
 
 def test_merge_revision_counter_follows_latest_value():
