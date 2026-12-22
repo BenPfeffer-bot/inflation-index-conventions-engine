@@ -188,18 +188,20 @@ def _published_on(path: Path) -> dict[tuple[str, str, int], str]:
 def test_update_dates_first_publications_whose_final_release_has_passed(tmp_path):
     """ADR-0020: the instant of the month's final, on the base in force, never on a revision, the
     2025=100 back-cast or a final still to come, whatever the calendar's status says."""
-    calendar = tmp_path / "calendar.csv"
+    out = tmp_path / "fixings"
+    calendar = tmp_path / "calendars" / "publication" / "HICPXT_EA.csv"  # the layout of a data directory
+    calendar.parent.mkdir(parents=True)
     calendar.write_text(
         "index_id,ref_month,release,release_date,release_time,tz,status,source_key,source_url\n"
         "HICPXT_EA,2025-12,flash,2026-01-07,10:00,UTC,published,k,\n"
         "HICPXT_EA,2025-12,final,2026-01-19,10:00,UTC,published,k,\n"
         "HICPXT_EA,2026-01,final,2026-02-25,10:00,UTC,scheduled,k,\n"  # a calendar built before the release
         "HICPXT_EA,2026-02,final,2999-03-18,10:00,UTC,scheduled,k,\n", encoding="utf-8")
-    store = tmp_path / "HICPXT_EA.csv"
+    store = out / "HICPXT_EA.csv"
 
     def update():
-        return eurostat.update_fixings(tmp_path, FIXTURES, offline=True, retrieved_on="2026-11-30",
-                                       golden_dir=_archives(tmp_path), calendar=calendar)
+        return eurostat.update_fixings(out, FIXTURES, offline=True, retrieved_on="2026-11-30",
+                                       golden_dir=_archives(tmp_path))
 
     update()
     dated = {("2025-12", "2015=100", 0): "2026-01-19T10:00:00Z", ("2026-01", "2025=100", 0): "2026-02-25T10:00:00Z"}

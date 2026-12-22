@@ -254,11 +254,10 @@ def date_first_publications(rows: list[Fixing], calendar: Path) -> list[Fixing]:
 
 
 def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offline: bool = False,
-                   retrieved_on: str | None = None, golden_dir: str | Path | None = None,
-                   calendar: str | Path | None = None) -> dict:
+                   retrieved_on: str | None = None, golden_dir: str | Path | None = None) -> dict:
     """Fetch both bases (unless `offline`), add attested first publications from `golden_dir`
     (default data/golden/finanzagentur), merge into `<out_dir>/HICPXT_EA.csv` and date the first
-    publications from `calendar` (default data/calendars/publication/HICPXT_EA.csv).
+    publications from the calendar of the same data directory, `<out_dir>/../calendars/publication`.
 
     Every golden file of the Finanzagentur archives must be there and cover its base (see
     `attested_first_publications`), otherwise nothing is fetched or written: a month its archive
@@ -266,7 +265,6 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
     out_dir = Path(out_dir)
     raw_dir = Path(raw_dir) if raw_dir else repo_root() / "data" / "raw" / "eurostat"
     golden_dir = Path(golden_dir) if golden_dir else repo_root() / "data" / "golden" / "finanzagentur"
-    calendar = Path(calendar) if calendar else repo_root() / "data" / "calendars" / "publication" / f"{INDEX_ID}.csv"
     missing = [csv_name for csv_name, _, _ in ARCHIVES.values() if not (golden_dir / csv_name).is_file()]
     if missing:
         raise FileNotFoundError(f"{golden_dir} lacks {missing}: run finanzagentur first (first publications)")
@@ -285,7 +283,9 @@ def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offli
     check_attested_through_api(api, not_attested)
     path = out_dir / f"{INDEX_ID}.csv"
     merged, stats = merge_fixings(read_fixings(path), snapshot, first_publication_keys=att_keys)
-    merged = date_first_publications(merged, calendar)
+    calendar = out_dir.parent / "calendars" / "publication" / f"{INDEX_ID}.csv"
+    if calendar.exists():  # without one the dates stay empty, and a later run fills them
+        merged = date_first_publications(merged, calendar)
     write_fixings(path, merged)
     stats["rows"] = len(merged)
     stats["snapshot"] = api_count
