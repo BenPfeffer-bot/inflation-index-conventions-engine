@@ -244,28 +244,31 @@ def build_snapshot(api: list[Fixing], attested: list[Fixing]) -> tuple[list[Fixi
 
 def date_new_final(rows: list[Fixing], responses: dict[str, str], feed: str, now: str) -> list[Fixing]:
     """Fill the empty published_on of the final just released, from what one online fetch received: the
-    series `responses` (key -> text) and the release calendar `feed` (ADR-0024). `now` is the UTC
-    instant the fetch started.
+    series `responses` (key -> text) and the release calendar `feed` (ADR-0024). `rows` is the store
+    merged with these responses, `now` the UTC instant the fetch started.
 
     A stored date is never rewritten, so one is written only when both series were last updated at the
-    very release the feed gives: the values received are then the ones it published. After the next
-    update nothing tells a first publication from a revision, and the row stays empty."""
-    base = "2025=100"  # in force since the January 2026 data, the month after the link month
-    link = ARCHIVE_FIXINGS[base][0]
+    very release the feed gives: the values received are then the ones it published. LAST UPDATE is the
+    whole dataset's and names no month, so the only candidate is the newest month, the same in both
+    series, with exactly one final in the feed, alone on its day and in the month after its own, as every
+    final comes out."""
+    newest = {max(f.ref_month for f in parse_sdmx_csv(text, key, "")) for key, text in responses.items()}
+    events = parse_eurostat_events(feed)
+    finals = [r for r in events if {r.ref_month} == newest]
+    if len(finals) != 1:
+        return rows
+    month, day, time = finals[0].ref_month, finals[0].release_date, finals[0].release_time
     updates = {r["LAST UPDATE"] for text in responses.values() for r in csv.DictReader(io.StringIO(text))}
-    instants = {r.ref_month: f"{r.release_date}T{r.release_time}:00Z" for r in parse_eurostat_events(feed)
-                if r.ref_month > link and updates == {f"{r.release_date:%d/%m/%y} 11:00:00"}
-                and r.release_time == eurostat_release_time(r.release_date)}
-    served = {(f.ref_month, f.base): Decimal(f.value)
-              for key, text in responses.items() for f in parse_sdmx_csv(text, key, "")}
-    revised = {(f.ref_month, f.base) for f in rows if f.revision > 0}
-
-    def dated(f: Fixing) -> bool:
-        k = (f.ref_month, f.base)
-        return (f.base == base and f.vintage == "final" and not f.published_on and k not in revised
-                and instants.get(f.ref_month, "9999") <= now and served.get(k) == Decimal(f.value))
-
-    return [replace(f, published_on=instants[f.ref_month]) if dated(f) else f for f in rows]
+    instant = f"{day}T{time}:00Z"
+    if (updates != {f"{day:%d/%m/%y} 11:00:00"} or time != eurostat_release_time(day)
+            or month != _month_minus(day, 1) or instant > now
+            or sum(r.release_date == day for r in events) != 1):
+        return rows
+    base = "2025=100"  # in force since the January 2026 data
+    if any(f.revision > 0 and (f.ref_month, f.base) == (month, base) for f in rows):
+        return rows
+    return [replace(f, published_on=instant) if (f.ref_month, f.base, f.vintage, f.published_on)
+            == (month, base, "final", "") else f for f in rows]
 
 
 def update_fixings(out_dir: str | Path, raw_dir: str | Path | None = None, offline: bool = False,

@@ -361,7 +361,7 @@ loader refuses the vintage `projected`. hicp-swap-commodities, which copies the 
 interpolated starts need a new decision.
 
 ## ADR-0024. An online fetch dates the HICPxT final just released, and nothing else does
-Status: Proposed (2026-12-22).
+Status: Accepted (2026-12-22).
 Context: ADR-0020 says what `published_on` means on a HICPXT_EA row, but the ingestion never filled it,
 so each new final entered undated. A stored date is never corrected, and Eurostat may move a release:
 a planned date read from a file on disk can be wrong.
@@ -371,6 +371,8 @@ Decision:
 - The proof is `LAST UPDATE`: both series must have been last updated at the exact release of the
   month's final in the feed (17/12/26 11:00:00 for November 2026). The values served are then those the
   release published. The row must hold that value, in the base in force, with no revision stored since.
+  `LAST UPDATE` names no month, so only the newest month can be dated, when it is the same in both
+  series and the feed has exactly one final for it, alone on its day, in the following month.
 - A value flagged estimated, forecast, imputed or provisional is not stored as a final.
 Consequences: only the newest final can be dated, until Eurostat next updates the dataset. A final first
 fetched later stays empty, and the publication time test reports it. A store built from nothing has at

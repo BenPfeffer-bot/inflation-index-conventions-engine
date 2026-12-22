@@ -376,7 +376,8 @@ def test_a_stored_row_with_a_later_revision_is_not_dated(desk):
 
 
 def test_a_final_still_to_come_is_not_dated(desk):
-    assert desk.online(_served("18/03/99 11:00:00"), _feed("2099-03-18")) == {}
+    feed = _feed("2099-03-18").replace("February 2026", "February 2099")
+    assert desk.online(_served("18/03/99 11:00:00", "2099-02,100.66,,"), feed) == {}
 
 
 def test_a_date_already_stored_is_never_rewritten(desk):
@@ -390,3 +391,61 @@ def test_a_feed_hour_that_is_not_the_release_hour_dates_nothing(desk):
     feed = json.loads(_feed())
     next(e for e in feed if e["recordid"] == FEB_FINAL).update(start="2026-03-19T08:00Z", allDay=False)
     assert desk.online(_served(), json.dumps(feed)) == {}
+
+
+# ---- a feed that contradicts itself or the series --------
+
+MARCH = {("2026-03", "2025=100", 0): "2026-04-16T09:00:00Z"}
+
+
+def _march(row="2026-03,100.90,,") -> dict[str, str]:
+    """Both series after the March 2026 final of 16 April; `row` is March in base 2025=100."""
+    feb = _served("16/04/26 11:00:00")
+    lines = [feb[name].splitlines()[-1] for name in RAW]
+    return {RAW[0]: feb[RAW[0]] + lines[0].replace("2026-02,128.98", "2026-03,129.30") + "\n",
+            RAW[1]: feb[RAW[1]] + lines[1].replace("2026-02,100.66,,", row) + "\n"}
+
+
+def _attest_february(desk):
+    _archives(desk.tmp, bj2025=FULL_2025 + LINK_2025.replace("2026-03-01", "2026-05-01").replace("100.61", "100.66"))
+
+
+def _is_final(event, period) -> bool:
+    return bool(event.get("euroind")) and event["title"] == "Inflation (HICP)" and event["period"] == period
+
+
+@pytest.mark.parametrize("keep", [False, True], ids=["mislabelled", "added"])
+def test_the_march_final_labelled_february_dates_neither(desk, keep):
+    """LAST UPDATE is the whole dataset's: it matches the event of 16 April whatever month that names."""
+    _attest_february(desk)
+    feed = json.loads(_feed("2026-03-18"))
+    march = next(e for e in feed if _is_final(e, "March 2026"))
+    assert march["start"] == "2026-04-16T11:00Z"
+    wrong = [e for e in feed if keep or e is not march] + [{**march, "period": "February 2026"}]
+    assert desk.online(_march(), json.dumps(wrong)) == {}
+    assert desk.online(_march(), json.dumps(feed)) == MARCH
+
+
+def test_series_that_end_in_different_months_date_nothing(desk):
+    _attest_february(desk)
+    short = _served("16/04/26 11:00:00")
+    assert desk.online({RAW[0]: short[RAW[0]], RAW[1]: _march()[RAW[1]]}, _feed()) == {}
+    assert desk.online(_march(), _feed()) == MARCH
+
+
+def test_two_finals_for_the_newest_month_date_nothing(desk):
+    feed = json.loads(_feed())
+    old = next(e for e in json.loads(_feed("2026-03-18")) if e["recordid"] == FEB_FINAL)
+    assert desk.online(_served(), json.dumps([*feed, old])) == {}
+
+
+@pytest.mark.parametrize("march", ["2026-03,,,", "2026-03,100.90,e,"], ids=["missing", "estimated"])
+def test_a_feed_one_month_behind_does_not_date_february_in_april(desk, march):
+    """Every final named after the month before, and March not served as a final: February is then the
+    newest month and has one event, on 16 April. A final comes out in the month after its own."""
+    feed = json.loads(_feed("2026-03-18"))
+    feed = [e for e in feed if not _is_final(e, "February 2026")]
+    next(e for e in feed if _is_final(e, "March 2026"))["period"] = "February 2026"
+    series = _march(march)
+    series[RAW[0]] = _served("16/04/26 11:00:00")[RAW[0]]
+    assert desk.online(series, json.dumps(feed)) == {}
