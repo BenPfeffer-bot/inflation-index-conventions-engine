@@ -139,7 +139,7 @@ TEST(ShippedPublication, HicpFlashAndFinal) {
     EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Final)->tz, "UTC");
     EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Final)->status, ReleaseStatus::Published);
     EXPECT_EQ(cal.release(M("2026-12"), ReleaseKind::Final)->release_date, D("2027-01-19"));
-    EXPECT_EQ(cal.release(M("2026-12"), ReleaseKind::Final)->status, ReleaseStatus::Scheduled);
+    EXPECT_EQ(cal.release(M("2027-11"), ReleaseKind::Final)->status, ReleaseStatus::Scheduled);
     EXPECT_EQ(cal.releases(M("2028-01")).error().code, ErrorCode::CalendarCoverageError);
 }
 
@@ -152,7 +152,7 @@ TEST(ShippedPublication, OnsBulletinSharedByRpiAndCpih) {
         EXPECT_EQ(r->release_date, D("2026-12-16"));
         EXPECT_EQ(r->release_time, "07:00");
         EXPECT_EQ(r->tz, "UTC");
-        EXPECT_EQ(r->status, ReleaseStatus::Scheduled);
+        EXPECT_EQ(r->status, ReleaseStatus::Published);
         EXPECT_EQ(cal.releases(M("2026-10")).error().code, ErrorCode::CalendarCoverageError);
     }
 }
