@@ -97,7 +97,7 @@ jobs:
           {
             cmake -S . -B "$build" -DIICE_BUILD_TESTS=ON -DIICE_BUILD_PYTHON=OFF -DCMAKE_BUILD_TYPE=Release &&
             cmake --build "$build" --config Release --parallel &&
-            ctest --test-dir "$build" -C Release --output-on-failure
+            ctest --test-dir "$build" -C Release --output-on-failure --no-tests=error
           } 2>&1 | tee "$RUNNER_TEMP/cpp.log" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
       # The remote head read here is the lease of the push: a branch moved since then is not overwritten.
