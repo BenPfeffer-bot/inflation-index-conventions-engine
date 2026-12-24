@@ -158,3 +158,18 @@ def test_new_fixing_and_changed_calendar_go_together(job: Job) -> None:
     code, action, _ = job.run("2026-12-17")
     assert (code, action) == (0, "pr")
     assert job.pushed() == [CALENDAR_CSV, FIXINGS_CSV]
+
+
+@pytest.mark.parametrize("failure", ["-S", "--build", "--test-dir"])
+def test_cpp_failure_blocks_calendar_pull_request(job: Job, failure: str) -> None:
+    job.write(CALENDAR_CSV, PUBLISHED)
+    for tool in ("cmake", "ctest"):
+        stub = job.tmp / "bin" / tool
+        stub.write_text(f'#!/bin/sh\nif [ "$1" = "{failure}" ]; then echo "failed $1" >&2; exit 8; fi\n')
+        stub.chmod(0o755)
+    subprocess.run(["bash", "-eo", "pipefail", "-c", _steps()["C++ tests"][1]], cwd=job.repo, env=job.env, check=True)
+    job.env["CPP_CODE"] = (job.tmp / "output").read_text().strip().removeprefix("code=")
+    code, action, out = job.run("2026-12-10")
+    assert (code, action, job.gh()) == (1, "issue", "issue list\nissue create\n")
+    assert "C++" in out and "exited with 8" in out
+    assert f"failed {failure}" in (job.tmp / "body.md").read_text()
