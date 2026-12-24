@@ -6,7 +6,7 @@ import csv
 import datetime as dt
 import os
 import re
-import tempfile
+import secrets
 from collections.abc import Iterator, Set
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -60,13 +60,13 @@ class Release:
 @contextmanager
 def _calendar_output(path: Path) -> Iterator[TextIO]:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    tmp = Path(name)
+    tmp = path.parent / f".{secrets.token_hex(16)}.tmp"
+    fh = tmp.open("x", newline="", encoding="utf-8")
     try:
-        with os.fdopen(fd, "w", newline="", encoding="utf-8") as fh:
+        with fh:
+            if path.exists():
+                tmp.chmod(path.stat().st_mode & 0o777)
             yield fh
-        if path.exists():
-            tmp.chmod(path.stat().st_mode & 0o777)
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)

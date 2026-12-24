@@ -392,8 +392,10 @@ The weekly fetch keeps the previous calendar files and reports a failure for rev
 
 For a new year there may be no saved dates to compare. Require each regular U.S. SIFMA holiday
 by name, including Juneteenth from 2022. Check New Year's Day separately. When November 11
-falls on Saturday, Veterans Day may have a blank date. Juneteenth, Independence Day and
-Christmas still need a date for the observed Friday when they fall on Saturday.
+falls on Saturday, Veterans Day may have a blank date. When Juneteenth, Independence Day
+or Christmas falls on Saturday, SIFMA supplies the observed Friday. For these closures,
+the parser checks only that a date is present, falls on a weekday and matches the written
+day of the week. It does not verify that SIFMA listed the correct Friday.
 Good Friday may have a blank date only if the “Early Close” notice names that year's Good
 Friday, two days before Easter. A Thursday early close does not cover Friday.
 A change to this list or to a required name calls for a review of the source and parser.
