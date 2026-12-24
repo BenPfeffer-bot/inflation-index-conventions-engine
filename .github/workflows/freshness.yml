@@ -89,6 +89,17 @@ jobs:
           code=0
           python -m pytest python/tests -q 2>&1 | tee "$RUNNER_TEMP/tests.log" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: C++ tests
+        id: cpp
+        run: |
+          code=0
+          build="$RUNNER_TEMP/build"
+          {
+            cmake -S . -B "$build" -DIICE_BUILD_TESTS=ON -DIICE_BUILD_PYTHON=OFF -DCMAKE_BUILD_TYPE=Release &&
+            cmake --build "$build" --config Release --parallel &&
+            ctest --test-dir "$build" -C Release --output-on-failure
+          } 2>&1 | tee "$RUNNER_TEMP/cpp.log" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
       # The remote head read here is the lease of the push: a branch moved since then is not overwritten.
       - name: Read the data branch
         id: branch
@@ -109,6 +120,7 @@ jobs:
           VALIDATE_CODE: ${{ steps.validate.outputs.code }}
           GOLDEN_CODE: ${{ steps.golden.outputs.code }}
           TESTS_CODE: ${{ steps.tests.outputs.code }}
+          CPP_CODE: ${{ steps.cpp.outputs.code }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           git status --porcelain -- data/calendars > "$RUNNER_TEMP/calendars.log"
@@ -118,6 +130,7 @@ jobs:
             --status-code "$STATUS_CODE" --status-json "$RUNNER_TEMP/status.json" \
             --golden-code "$GOLDEN_CODE" --golden-log "$RUNNER_TEMP/golden.log" \
             --tests-code "$TESTS_CODE" --tests-log "$RUNNER_TEMP/tests.log" \
+            --cpp-code "$CPP_CODE" --cpp-log "$RUNNER_TEMP/cpp.log" \
             --branch-log "$RUNNER_TEMP/branch.log" --calendars-log "$RUNNER_TEMP/calendars.log" \
             --run-url "$RUN_URL" --body "$RUNNER_TEMP/body.md")
           echo "action=$action" >> "$GITHUB_OUTPUT"

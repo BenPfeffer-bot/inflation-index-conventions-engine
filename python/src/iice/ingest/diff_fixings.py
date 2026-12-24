@@ -22,7 +22,7 @@ Usage (.github/workflows/freshness.yml):
     python -m iice.ingest.diff_fixings OLD_FIXINGS NEW_FIXINGS --fetch-code N --fetch-log FILE
         --validate-code N --validate-log FILE --status-code N --status-json FILE
         --golden-code N --golden-log FILE --tests-code N --tests-log FILE
-        --branch-log FILE --calendars-log FILE --body OUT [--run-url URL]
+        --cpp-code N --cpp-log FILE --branch-log FILE --calendars-log FILE --body OUT [--run-url URL]
 prints the action and writes the PR or issue body to OUT. The branch log is
 `git log --format='%h %an' BASE..REMOTE_DATA_BRANCH`, empty when the branch does not exist.
 The calendars log is `git status --porcelain -- data/calendars`, empty when no calendar changed.
@@ -105,7 +105,7 @@ def maintainer_commits(branch_log: str) -> list[str]:
 def decide(diff: FixingsDiff, fetch_code: int, validate_code: int, status: Optional[list[dict]], status_code: int,
            fetch_log: str = "", validate_log: str = "", run_url: str = "", golden_code: int = 0,
            golden_log: str = "", tests_code: int = 0, tests_log: str = "", branch_log: str = "",
-           calendars_log: str = "") -> tuple[str, str]:
+           calendars_log: str = "", cpp_code: Optional[int] = 0, cpp_log: str = "") -> tuple[str, str]:
     """(action, Markdown body). action is "pr", "issue" or "none"."""
     problems = []
     if fetch_code:
@@ -124,6 +124,10 @@ def decide(diff: FixingsDiff, fetch_code: int, validate_code: int, status: Optio
                         "official golden replay, see the golden log.")
     if tests_code:
         problems.append(f"`pytest python/tests` exited with {tests_code}, see the test log.")
+    if cpp_code is None:
+        problems.append("The C++ check reported no exit code.")
+    elif cpp_code:
+        problems.append(f"The C++ build or tests exited with {cpp_code}, see the C++ log.")
     if status is None:
         problems.append(f"`iice status --json` gave no readable output (exit code {status_code}).")
     else:
@@ -173,6 +177,8 @@ def decide(diff: FixingsDiff, fetch_code: int, validate_code: int, status: Optio
         body += _log("Golden replay log (tail)", golden_log)
     if tests_code:
         body += _log("Test log (tail)", tests_log)
+    if cpp_code != 0:
+        body += _log("C++ log (tail)", cpp_log)
     return action, "\n".join(body)
 
 
@@ -194,6 +200,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--golden-log")
     p.add_argument("--tests-code", type=int, required=True)
     p.add_argument("--tests-log")
+    p.add_argument("--cpp-code", type=lambda code: int(code) if code else None)
+    p.add_argument("--cpp-log")
     p.add_argument("--branch-log", help="git log --format='%%h %%an' BASE..REMOTE_DATA_BRANCH")
     p.add_argument("--calendars-log", help="git status --porcelain -- data/calendars")
     p.add_argument("--run-url", default="")
@@ -212,7 +220,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     action, body = decide(diff, a.fetch_code, a.validate_code, status, a.status_code,
                           _read(a.fetch_log), _read(a.validate_log), a.run_url, a.golden_code,
                           _read(a.golden_log), a.tests_code, _read(a.tests_log), _read(a.branch_log),
-                          _read(a.calendars_log))
+                          _read(a.calendars_log), a.cpp_code, _read(a.cpp_log))
     if diff_error:
         action, body = "issue", f"## Needs a human\n\n- The fixings diff failed: {diff_error}\n\n{body}"
     a.body.write_text(body + "\n", encoding="utf-8")
