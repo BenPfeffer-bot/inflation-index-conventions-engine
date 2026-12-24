@@ -77,7 +77,8 @@ class Job:
         self.env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "RUNNER_TEMP": str(tmp),
                     "GITHUB_OUTPUT": str(tmp / "output"), "GITHUB_STEP_SUMMARY": str(tmp / "summary.md"),
                     "BRANCH": "data/freshness", "BASE": "main", "LEASE": "", "PR_TITLE": "t", "ISSUE_TITLE": "t",
-                    "RUN_URL": "https://run", "GH_TOKEN": "", "VALIDATE_CODE": "0", "GOLDEN_CODE": "0", "TESTS_CODE": "0"}
+                    "RUN_URL": "https://run", "GH_TOKEN": "", "VALIDATE_CODE": "0", "GOLDEN_CODE": "0", "TESTS_CODE": "0",
+                    "CPP_CODE": "0"}
 
     def write(self, rel: str, text: str) -> None:
         (self.repo / rel).write_text(text, encoding="utf-8")

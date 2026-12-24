@@ -172,7 +172,7 @@ def test_main_writes_the_body_and_prints_the_action(tmp_path: Path, capsys: pyte
     body = tmp_path / "body.md"
     (tmp_path / "golden.log").write_text("error: 1 golden rows differ\n")
     args = [str(old), str(new), "--fetch-code", "0", "--validate-code", "0", "--status-code", "0",
-            "--status-json", str(tmp_path / "status.json"), "--tests-code", "0", "--body", str(body)]
+            "--status-json", str(tmp_path / "status.json"), "--tests-code", "0", "--cpp-code", "0", "--body", str(body)]
     main([*args, "--golden-code", "0"])
     assert capsys.readouterr().out == "pr\n" and "403.0" in body.read_text()
     main([*args, "--golden-code", "1", "--golden-log", str(tmp_path / "golden.log")])
