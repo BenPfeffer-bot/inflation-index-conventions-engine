@@ -152,7 +152,12 @@ def parse_sifma_us(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holida
     b = page_html.find("U.K. Holiday Recommendations")
     if a < 0 or b < a:
         raise ValueError("SIFMA US section not found")
-    cards = [(clean(m["name"]), _sifma_date(clean(m["date"]))) for m in _CARD.finditer(page_html[a:b])]
+    section = page_html[a:b]
+    cards = [(clean(m["name"]), _sifma_date(clean(m["date"]))) for m in _CARD.finditer(section)]
+    # The opening tag of the U.K. heading is inside this slice, but its text is outside.
+    headings = len(re.findall(r"<h[1-6]\b[^>]*>\s*\S", section, re.I))
+    if len(cards) != headings:
+        raise ValueError(f"SIFMA: read {len(cards)} cards for {headings} U.S. holiday headings")
     if not cards:
         raise ValueError("SIFMA: no holiday found")
     last = _NEW_YEAR.fullmatch(cards[-1][0])

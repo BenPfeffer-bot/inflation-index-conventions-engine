@@ -26,6 +26,7 @@ def calendars(tmp_path):
 @pytest.mark.parametrize("old,new", [
     ("Monday, January 18, 2027", "<strong>Monday, January 18, 2027</strong>"),
     ("Martin Luther King Day", "<em>Martin Luther King Day</em>"),
+    ("<h3>Martin Luther King Day</h3>", "<h2>Martin Luther King Day</h2>"),
     ("<h3>Martin Luther King Day</h3>", "<h4>Martin Luther King Day</h4>"),
 ])
 def test_sifma_rejects_an_unreadable_card_before_replacing_history(calendars, old, new):

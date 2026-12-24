@@ -19,6 +19,7 @@ class _Tables(HTMLParser):
             self.tables.append([])
         elif tag == "tr" and self.tables:
             self._row = []
+            self.tables[-1].append(self._row)  # HTML allows the closing </tr> to be omitted.
         elif tag in ("td", "th") and self._row is not None:
             self._cell = []
 
@@ -26,8 +27,7 @@ class _Tables(HTMLParser):
         if tag in ("td", "th") and self._cell is not None and self._row is not None:
             self._row.append(clean("".join(self._cell)))
             self._cell = None
-        elif tag == "tr" and self._row is not None and self.tables:
-            self.tables[-1].append(self._row)
+        elif tag == "tr":
             self._row = None
 
     def handle_data(self, data: str) -> None:
