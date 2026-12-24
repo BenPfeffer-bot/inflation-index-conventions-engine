@@ -6,7 +6,7 @@ import csv
 import datetime as dt
 import os
 import re
-import tempfile
+import secrets
 from collections.abc import Iterator, Set
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -60,13 +60,16 @@ class Release:
 @contextmanager
 def _calendar_output(path: Path) -> Iterator[TextIO]:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
-        tmp = Path(directory) / path.name
-        with tmp.open("w", newline="", encoding="utf-8") as fh:
+    tmp = path.parent / f".{secrets.token_hex(16)}.tmp"
+    fh = tmp.open("x", newline="", encoding="utf-8")
+    try:
+        with fh:
+            if path.exists():
+                tmp.chmod(path.stat().st_mode & 0o777)
             yield fh
-        if path.exists():
-            tmp.chmod(path.stat().st_mode & 0o777)
         os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _read_business(path: Path) -> tuple[tuple[dt.date, dt.date], list[Holiday], str]:
