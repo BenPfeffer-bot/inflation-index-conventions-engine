@@ -64,6 +64,40 @@ def test_good_friday_needs_a_full_close_or_an_explicit_early_close(replacement):
         parse_sifma_us(page.replace(card, replacement))
 
 
+@pytest.mark.parametrize("file,holiday,date", [
+    ("sifma_2027.html", "Good Friday", "Friday, March 26, 2027"),
+    ("sifma_2027.html", "Juneteenth", "Friday, June 18, 2027"),
+    ("sifma_2027.html", "Christmas Day", "Friday, December 24, 2027"),
+    ("sifma_holidays.html", "Independence Day", "Friday, July 3, 2026"),
+])
+def test_sifma_requires_the_friday_closure(file, holiday, date):
+    page = (RAW / file).read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match=holiday):
+        parse_sifma_us(page.replace(date, "", 1))
+
+
+def test_good_friday_early_close_on_another_friday_does_not_count():
+    page = (RAW / "sifma_holidays.html").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="Good Friday"):
+        parse_sifma_us(page.replace("Friday, April 3, 2026", "Friday, April 10, 2026"))
+
+
+@pytest.mark.parametrize("year,closures", [
+    (2021, 10), (2022, 12), (2023, 11), (2024, 13), (2025, 13), (2026, 12), (2027, 12),
+])
+def test_sifma_accepts_published_us_schedules(year, closures):
+    from test_calendar_rollover import archived_edition
+
+    if year in (2021, 2022, 2023, 2025):
+        page = archived_edition(year)
+    else:
+        file = "sifma_holidays.html" if year == 2026 else f"sifma_{year}.html"
+        page = (RAW / file).read_text(encoding="utf-8")
+    (start, _), rows = parse_sifma_us(page)
+    assert start.year == year
+    assert len(rows) == closures
+
+
 def test_a_moved_day_and_a_future_removal_need_exact_confirmations(data, capsys):
     raw = data / "raw/calendars/govuk_bank_holidays.json"
     csv = data / "calendars/business/UK_EW.csv"
