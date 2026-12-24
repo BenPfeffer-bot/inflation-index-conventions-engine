@@ -1,13 +1,15 @@
 """Rebuild business calendars from a later edition of each source."""
 
+import csv
 import datetime as dt
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
 from iice.calendars import parse_fed_k8, parse_govuk_bank_holidays, parse_sifma_us
-from iice.calendars.common import Holiday, write_business
+from iice.calendars.common import Holiday, write_business, write_publication
 from iice.ingest.validate import validate
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -77,7 +79,10 @@ def test_new_us_edition_keeps_history_and_needs_its_own_citation(tmp_path, calen
     assert coverage == (dt.date(2027, 1, 1), last)
     assert {h.source_key for h in rows} == {key}
     assert dt.date(2027, 7, 5) in {h.date for h in rows}
-    assert dt.date(2027, 3, 26) not in {h.date for h in rows}
+    assert (dt.date(2027, 3, 26) in {h.date for h in rows}) == (calendar == "US_SIFMA")
+    if calendar == "US_SIFMA":
+        assert len(rows) == 12
+        assert last not in {h.date for h in rows}
     path = tmp_path / "calendars" / "business" / f"{calendar}.csv"
     path.parent.mkdir(parents=True)
     path.write_bytes((SNAPSHOT / path.name).read_bytes())
@@ -91,9 +96,13 @@ def test_new_us_edition_keeps_history_and_needs_its_own_citation(tmp_path, calen
 
 
 @pytest.mark.parametrize("old,new,reason", [
-    ("Saturday, January 1, 2028", "Sunday, January 2, 2028", "scope"),
+    ("<span></span>", "<span>Saturday, January 1, 2028</span>", "scope"),
+    ("<span></span>", "<span>Sunday, January 2, 2028</span>", "scope"),
+    ("2026/2027", "2025/2027", "scope"),
+    ("2027/2028", "2028/2029", "scope"),
+    ("New Year’s Day 2027/2028", "Other", "scope"),
     ("Friday, January 1, 2027", "Thursday, January 1, 2026", "scope"),
-    ("Saturday, January 1, 2028", "", "scope"),
+    ("Monday, January 18, 2027", "Monday, January 3, 2028", "scope"),
     ("Monday, July 5", "Tuesday, July 5", "weekday"),
 ])
 def test_sifma_refuses_bad_editions(old, new, reason):
@@ -121,3 +130,84 @@ def test_eurostat_requests_next_year_before_december_final():
     from iice.calendars.__main__ import _eurostat_url
 
     assert "&end=2028-12-31T00:00:00Z&" in _eurostat_url(2027)
+
+
+def archived_edition(year):
+    archive = (RAW / "sifma_new_year.html").read_text(encoding="utf-8")
+    heading = f"<h2>U.S. Holiday Recommendations {year}</h2>"
+    return heading + archive.split(heading)[1].split("<h2>")[0] + "<h2>U.K. Holiday Recommendations</h2>"
+
+
+@pytest.mark.parametrize("year,first,last,closed", [
+    (2021, "2021-01-01", "2022-01-01", False),
+    (2022, "2022-01-17", "2023-01-02", True),
+    (2023, "2023-01-02", "2024-01-01", True),
+    (2025, "2025-01-01", "2026-01-01", True),
+])
+def test_sifma_archived_new_year_cards(year, first, last, closed):
+    (lo, hi), rows = parse_sifma_us(archived_edition(year))
+    assert (lo, hi) == (dt.date(year, 1, 1), dt.date.fromisoformat(last))
+    assert rows[0].date == dt.date.fromisoformat(first)
+    assert (hi in {row.date for row in rows}) == closed
+    assert {row.source_key for row in rows} == {f"sifma-holidays-{year}"}
+
+
+@pytest.mark.parametrize("year,old,new", [
+    (2022, "Monday, January 2, 2023", "Sunday, January 1, 2023"),
+    (2022, "Monday, January 2, 2023", ""),
+    (2023, "Monday, January 1, 2024", ""),
+    (2025, "Thursday, January 1, 2026", "Friday, January 2, 2026"),
+])
+def test_sifma_requires_the_correct_observed_day(year, old, new):
+    with pytest.raises(ValueError, match="scope"):
+        parse_sifma_us(archived_edition(year).replace(old, new))
+
+
+def test_fed_update_date_is_not_part_of_the_sunday_footnote():
+    page = (RAW / "fed_k8_2027.html").read_text(encoding="utf-8")
+    with_note = page.replace("Last Update:", "Note: Updated July 8, 2026. Last Update:")
+    assert parse_fed_k8(page) == parse_fed_k8(with_note)
+
+
+def test_govuk_rejects_an_older_feed_without_losing_2029(tmp_path):
+    path = tmp_path / "UK_EW.csv"
+    saved = (SNAPSHOT / path.name).read_bytes()
+    path.write_bytes(saved)
+    feed = json.loads((RAW / "govuk_bank_holidays.json").read_text(encoding="utf-8"))
+    events = feed["england-and-wales"]["events"]
+    events[:] = [e for e in events if e["date"] < "2029-01-01"]
+    with pytest.raises(ValueError, match="coverage.*2029-12-31.*2028-12-31"):
+        write_business(path, *parse_govuk_bank_holidays(json.dumps(feed)))
+    assert path.read_bytes() == saved
+
+
+@pytest.mark.parametrize("kind", ["business", "publication"])
+def test_interrupted_calendar_write_keeps_original(tmp_path, monkeypatch, kind):
+    def interrupt_after_coverage(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    path = tmp_path / "X.csv"
+    source = SNAPSHOT / "UK_EW.csv" if kind == "business" else SNAPSHOT.parent / "publication/UKRPI.csv"
+    saved = source.read_bytes()
+    path.write_bytes(saved)
+    monkeypatch.setattr(csv, "writer", interrupt_after_coverage)
+    with pytest.raises(KeyboardInterrupt):
+        if kind == "business":
+            write_business(path, (dt.date(2022, 1, 1), dt.date(2029, 12, 31)), [])
+        else:
+            write_publication(path, [], dt.date(2026, 12, 24))
+    assert path.read_bytes() == saved
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_build_keeps_weekend_and_reports_written_coverage(tmp_path, capsys):
+    from iice.calendars.__main__ import build
+
+    shutil.copytree(RAW, tmp_path / "raw/calendars")
+    shutil.copytree(FIXTURES.parents[2] / "data/indices", tmp_path / "indices")
+    path = tmp_path / "calendars/business/UK_EW.csv"
+    path.parent.mkdir(parents=True)
+    path.write_text("# coverage: 2020-01-01..2020-12-31\n# weekend: 5, 6\ndate,name,source_key\n")
+    build(tmp_path, dt.date(2026, 12, 24))
+    assert "# weekend: 5, 6\n" in path.read_text(encoding="utf-8")
+    assert "coverage 2020-01-01..2029-12-31" in capsys.readouterr().out
