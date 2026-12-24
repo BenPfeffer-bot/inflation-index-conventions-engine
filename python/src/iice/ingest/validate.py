@@ -24,7 +24,7 @@ Checks:
   - calendars/business/*.csv: `# coverage:` header, columns, one row per date, sorted, inside the
     coverage; calendars/publication/*.csv: `# coverage:` in reference months, columns, release and
     status vocabularies, the index exists, no duplicate (month, release), no gap in the coverage,
-    no `published` row dated in the future of the file's own scheduled rows.
+    published releases strictly before today and before scheduled releases.
 
 Usage:
     python -m iice.ingest.validate data
@@ -186,7 +186,9 @@ def _read_calendar(path: Path, rep: Report) -> tuple[str, str, list[str], list[d
     return cov.group(1), cov.group(2), list(reader.fieldnames or []), list(reader)
 
 
-def check_calendars(data: Path, rep: Report, indices: dict[str, dict]) -> None:
+def check_calendars(data: Path, rep: Report, indices: dict[str, dict], *, today: str | None = None) -> None:
+    if today is None:
+        today = dt.date.today().isoformat()
     for p in sorted((data / "calendars" / "business").glob("*.csv")):
         got = _read_calendar(p, rep)
         if got is None:
@@ -249,6 +251,8 @@ def check_calendars(data: Path, rep: Report, indices: dict[str, dict]) -> None:
                 rep.err(where, "bad release_date")
             elif row["release_date"][:7] < row["ref_month"]:
                 rep.err(where, "released before its reference month")
+            elif row["status"] == "published" and row["release_date"] >= today:
+                rep.err(where, f"published release {row['release_date']} must be before {today}")
             if row["release_time"] and not _TIME.match(row["release_time"]):
                 rep.err(where, f"bad release_time {row['release_time']!r}")
             if not row["tz"]:
@@ -535,7 +539,7 @@ def validate(data: Path) -> Report:
                     rep.err(where, f"unknown instrument {row['instrument_id']}")
                 rep.use(row["source_key"], where)
 
-    check_calendars(data, rep, indices)
+    check_calendars(data, rep, indices, today=today)
 
     for key, where in sorted(rep.used_sources.items()):
         if key not in sources:
