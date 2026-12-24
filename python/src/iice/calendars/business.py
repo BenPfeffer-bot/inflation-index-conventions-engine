@@ -62,7 +62,6 @@ def target2_holidays(first_year: int, last_year: int) -> list[Holiday]:
 
 # ---- US_FED (Federal Reserve K.8) --------------------------------------------------------
 
-FED_KEY = "fed-k8-2026-2030"
 _MD = re.compile(r"^([A-Za-z]+) (\d{1,2})(\*{0,2})$")
 _FOOT_DATES = re.compile(r"([A-Z][a-z]+) (\d{1,2}), (\d{4})")
 
@@ -78,10 +77,14 @@ def parse_fed_k8(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holiday]
     Sunday holidays (``**``): all offices are closed the following Monday, written as observed.
     Both rules are stated on the page and the Monday dates are checked against its footnote.
     """
-    tab = next((t for t in tables(page_html) if t and t[0][1:6] == ["2026", "2027", "2028", "2029", "2030"]), None)
+    tab = next((t for t in tables(page_html) if len(t) > 1 and len(t[0]) == 6 and not t[0][0].isdigit()
+                and all(re.fullmatch(r"\d{4}", y) for y in t[0][1:])), None)
     if tab is None:
-        raise ValueError("K.8 holiday table not found")
-    years = [int(y) for y in tab[0][1:6]]
+        raise ValueError("K.8 holiday table not found: expected five year columns")
+    years = [int(y) for y in tab[0][1:]]
+    if years != list(range(years[0], years[0] + 5)):
+        raise ValueError(f"K.8: expected consecutive years, got {years}")
+    key = f"fed-k8-{years[0]}-{years[-1]}"
     text = strip_tags(page_html)
     sunday_note = re.search(r"\*\* Sunday - (.*?)(?: Note:|$)", text)
     sat_note = re.search(r"\* Saturday - (.*?) \*\* Sunday", text)
@@ -91,9 +94,9 @@ def parse_fed_k8(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holiday]
     out: list[Holiday] = []
     seen_monday: set[dt.date] = set()
     for row in tab[1:]:
-        name, cells = row[0], row[1:]
-        if len(cells) != 5:
-            raise ValueError(f"K.8 row {name!r} has {len(cells)} cells")
+        if len(row) != 6 or not row[0]:
+            raise ValueError(f"K.8: expected a holiday and five dates, got {row}")
+        name, *cells = row
         for year, cell in zip(years, cells):
             m = _MD.match(cell)
             if not m:
@@ -108,9 +111,9 @@ def parse_fed_k8(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holiday]
             if wd == 7:
                 mon = d + dt.timedelta(days=1)
                 seen_monday.add(mon)
-                out.append(Holiday(mon, f"{name} (observed)", FED_KEY))
+                out.append(Holiday(mon, f"{name} (observed)", key))
             else:
-                out.append(Holiday(d, name, FED_KEY))
+                out.append(Holiday(d, name, key))
     if seen_monday != observed_monday:
         raise ValueError(f"K.8: observed Mondays {sorted(seen_monday)} differ from the footnote {sorted(observed_monday)}")
     return (dt.date(years[0], 1, 1), dt.date(years[-1], 12, 31)), out
@@ -118,7 +121,6 @@ def parse_fed_k8(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holiday]
 
 # ---- US_SIFMA ----------------------------------------------------------------------------
 
-SIFMA_KEY = "sifma-holidays-2026"
 _CARD = re.compile(
     r"<h3[^>]*>(?P<name>[^<]*)</h3>\s*<span[^>]*>(?P<date>[^<]*)</span>\s*<p[^>]*>(?P<early>[^<]*)</p>", re.S
 )
@@ -132,7 +134,7 @@ def parse_sifma_us(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holida
     b = page_html.find("U.K. Holiday Recommendations")
     if a < 0 or b < a:
         raise ValueError("SIFMA US section not found")
-    out: list[Holiday] = []
+    holidays: list[tuple[dt.date, str]] = []
     for m in _CARD.finditer(page_html[a:b]):
         date_text = clean(m.group("date"))
         if not date_text:
@@ -144,15 +146,16 @@ def parse_sifma_us(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holida
         if day.strftime("%A") != d.group(1):
             raise ValueError(f"SIFMA: weekday of {date_text!r} is wrong")
         name = re.sub(r"\s+\d{4}/\d{4}$", "", clean(m.group("name")))
-        out.append(Holiday(day, name, SIFMA_KEY))
-    if not out:
+        holidays.append((day, name))
+    if not holidays:
         raise ValueError("SIFMA: no holiday found")
-    # Published scope: the 2026 list, which closes with New Year's Day 2027.
-    lo = dt.date(2026, 1, 1)
-    hi = max(h.date for h in out)
-    if hi != dt.date(2027, 1, 1) or min(h.date for h in out) < lo:
-        raise ValueError(f"SIFMA: unexpected scope {min(h.date for h in out)}..{hi}")
-    return (lo, hi), out
+    days = [day for day, _ in holidays]
+    year = min(days).year
+    hi = max(days)
+    if hi != dt.date(year + 1, 1, 1) or len(set(days)) != len(days):
+        raise ValueError(f"SIFMA: unexpected scope {min(days)}..{hi}")
+    key = f"sifma-holidays-{year}"
+    return (dt.date(year, 1, 1), hi), [Holiday(day, name, key) for day, name in holidays]
 
 
 # ---- UK_EW (gov.uk) ----------------------------------------------------------------------

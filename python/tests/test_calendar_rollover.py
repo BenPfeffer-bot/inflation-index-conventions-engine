@@ -93,6 +93,7 @@ def test_new_us_edition_keeps_history_and_needs_its_own_citation(tmp_path, calen
 @pytest.mark.parametrize("old,new,reason", [
     ("Saturday, January 1, 2028", "Sunday, January 2, 2028", "scope"),
     ("Friday, January 1, 2027", "Thursday, January 1, 2026", "scope"),
+    ("Saturday, January 1, 2028", "", "scope"),
     ("Monday, July 5", "Tuesday, July 5", "weekday"),
 ])
 def test_sifma_refuses_bad_editions(old, new, reason):
@@ -102,6 +103,7 @@ def test_sifma_refuses_bad_editions(old, new, reason):
 
 
 @pytest.mark.parametrize("old,new,reason", [
+    ("<th></th>", "<th>2026</th>", "K.8"),
     ("2028</td>", "2029</td>", "K.8"),
     ("<td>2031</td>", "", "K.8"),
     ("<td>2031</td>", "<td>2031</td><td>2032</td>", "K.8"),

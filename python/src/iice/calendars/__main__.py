@@ -27,8 +27,16 @@ def _ok(check: Callable[[str], object]) -> Callable[[Path], list]:
     return records
 
 
-# Saved file -> (URL, validator). Eurostat's calendar page draws its events from a JSON feed that
-# the page itself requests; the feed is read with a plain GET.
+def _eurostat_url(year: int) -> str:
+    """Include next January's release of the December final."""
+    return (
+        "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z"
+        f"&end={year + 1}-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator="
+        "&authorInclude=&authorExclude="
+    )
+
+
+# Saved file -> (URL, validator).
 RAW_FILES = {
     "ecb_t2.html": ("https://www.ecb.europa.eu/paym/target/t2/html/index.en.html", _ok(biz.check_ecb_rule)),
     "fed_k8.html": ("https://www.federalreserve.gov/aboutthefed/k8.htm", _ok(biz.parse_fed_k8)),
@@ -37,9 +45,7 @@ RAW_FILES = {
     "ons_release_calendar.ics": ("https://www.ons.gov.uk/calendar/releasecalendar",
                                  _ok(lambda t: pub.parse_ons_ics(t, "UKRPI"))),
     "eurostat_events.json": (
-        "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z"
-        "&end=2027-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator="
-        "&authorInclude=&authorExclude=",
+        _eurostat_url(dt.datetime.now(dt.timezone.utc).year),
         _ok(lambda t: pub.parse_eurostat_events(t) + pub.parse_eurostat_events(t, flash=True)),
     ),
     "insee_conjoncture_rss.xml": (pub.INSEE_FEED, _ok(pub.insee_ipc_bulletins)),
@@ -109,7 +115,7 @@ def build(data: Path, as_of: dt.date) -> int:
     }
     for cal, (coverage, rows) in sorted(calendars.items()):
         write_business(data / "calendars" / "business" / f"{cal}.csv", coverage, rows)
-        print(f"business {cal}: {len(rows)} holidays, coverage {coverage[0]}..{coverage[1]}")
+        print(f"business {cal}: {len(rows)} holidays from the source, coverage {coverage[0]}..{coverage[1]}")
 
     ons = text("ons_release_calendar.ics")
     releases = {

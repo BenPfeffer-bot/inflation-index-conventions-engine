@@ -543,7 +543,10 @@ def validate(data: Path) -> Report:
 
     for key, where in sorted(rep.used_sources.items()):
         if key not in sources:
-            rep.err(where, f"source key {key!r} not in the source bibliography")
+            message = f"source key {key!r} not in the source bibliography"
+            if key.startswith(("fed-k8-", "sifma-holidays-")):
+                message += f". Document this edition in sources/calendars.toml under [{key}]"
+            rep.err(where, message)
     return rep
 
 

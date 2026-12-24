@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -51,8 +52,29 @@ class Release:
         return "published" if self.release_date < as_of else "scheduled"
 
 
+def _read_business(path: Path) -> tuple[tuple[dt.date, dt.date], list[Holiday]]:
+    with path.open(newline="", encoding="utf-8") as fh:
+        match = re.fullmatch(r"# coverage: (\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})", fh.readline().rstrip())
+        if not match:
+            raise ValueError(f"{path.name}: invalid coverage header")
+        lo, hi = map(dt.date.fromisoformat, match.groups())
+        reader = csv.reader(fh, strict=True)
+        if lo > hi or next(reader, None) != BUSINESS_HEADER:
+            raise ValueError(f"{path.name}: invalid business calendar header")
+        rows: list[Holiday] = []
+        for date, name, key in reader:
+            day = dt.date.fromisoformat(date)
+            if not lo <= day <= hi or not name or not key or (rows and day <= rows[-1].date):
+                raise ValueError(f"{path.name}: invalid holiday at {date}")
+            rows.append(Holiday(day, name, key))
+    return (lo, hi), rows
+
+
 def write_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[Holiday]) -> None:
+    """Keep earlier coverage. A holiday missing inside the new window is a removal."""
     lo, hi = coverage
+    if lo > hi:
+        raise ValueError(f"{path.name}: invalid coverage {lo}..{hi}")
     seen: dict[dt.date, Holiday] = {}
     for h in rows:
         if not lo <= h.date <= hi:
@@ -60,6 +82,12 @@ def write_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[Hol
         if h.date in seen:
             raise ValueError(f"{path.name}: duplicate date {h.date}")
         seen[h.date] = h
+    if path.exists():
+        (old_lo, old_hi), old = _read_business(path)
+        if (lo - old_hi).days > 1 or (old_lo - hi).days > 1:
+            raise ValueError(f"{path.name}: coverage gap between {old_lo}..{old_hi} and {lo}..{hi}")
+        seen.update((h.date, h) for h in old if h.date < lo)
+        lo = min(lo, old_lo)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as fh:
         fh.write(f"# coverage: {lo.isoformat()}..{hi.isoformat()}\n")
