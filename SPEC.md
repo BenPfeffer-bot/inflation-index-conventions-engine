@@ -259,6 +259,9 @@ All endpoints were opened on 2026-11-30. "Key needed" means an API key, not a pa
   published by each source: `TARGET2` (ECB T2 closing days, 2023–2040 from the published rules), `US_FED`
   (Fed K.8, 2026–2030), `US_SIFMA` (ADR-0008, 2026 and 1 January 2027) and `UK_EW` (gov.uk bank holidays,
   England and Wales, 2021–2029). No convention references a calendar yet.
+  A rebuild keeps earlier holidays and rejects gaps or a shorter coverage end. Removing a known
+  holiday within the new window requires one explicit confirmation per calendar and date
+  (ADR-0025). The weekly fetch never confirms removals, so they trigger a fetch failure (§10).
 - `data/calendars/publication/<INDEX>.csv`: `index_id,ref_month,release,release_date,release_time,tz,status,source_key,source_url`
   with `release` ∈ `flash|provisional|final` and `status` ∈ `scheduled|published`. `source_url` is the
   page that attests the row, empty when `source_key` alone does. A rebuild keeps the rows its sources no

@@ -204,6 +204,25 @@ datetime.date(2026, 11, 18)
 
 A date outside `coverage` raises `iice.CalendarCoverageError`.
 
+### Review a missing holiday
+
+`iice fetch calendars` and `iice fetch all` keep holidays before the start of each new schedule.
+If a known holiday disappears within the schedule, the calendar update stops and lists the
+file and dates. The previous calendar CSVs and raw calendar files stay in place.
+
+Check each date against the publisher's notice. A missing date can mean the page layout changed.
+If the publisher cancelled or moved a holiday, work on a copy of your data directory, called
+`DIR` below.
+
+1. Run `python -m iice.calendars fetch --data DIR` to save the new raw pages in the copy.
+2. Run `python -m iice.calendars build --data DIR` and compare the reported dates with the notice.
+3. Repeat the build with one `--confirm-removal CALENDAR:YYYY-MM-DD` per missing date.
+   Use the CSV stem (for example, `UK_EW`) and the **old** date for a move.
+4. Run `python -m iice.ingest.validate DIR` and review the CSV changes before using the copy.
+
+Omit the flags on the next build. An unused or repeated confirmation fails the build.
+Confirmations cannot override an incomplete SIFMA schedule.
+
 ### Check that your data is up to date
 
 `iice status` prints, for each index, the last month in your data, the next month expected, its

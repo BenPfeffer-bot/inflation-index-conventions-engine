@@ -13,11 +13,10 @@ from typing import Callable
 from ..ingest.common import download, sha256_file
 from . import business as biz
 from . import publication as pub
-from .common import write_business, write_publication
+from .common import prepare_business, write_publication
 
 def _ok(check: Callable[[str], object]) -> Callable[[Path], list]:
-    """Validator for `download`: the records the build reads from the page. Calendar pages roll
-    forward, so only a page with none of the expected content is refused, never a shorter one."""
+    """Validate the source format here. The build compares dates with the saved calendars."""
     def records(path: Path) -> list:
         text = path.read_text(encoding="utf-8")
         out = check(text)
@@ -27,8 +26,16 @@ def _ok(check: Callable[[str], object]) -> Callable[[Path], list]:
     return records
 
 
-# Saved file -> (URL, validator). Eurostat's calendar page draws its events from a JSON feed that
-# the page itself requests; the feed is read with a plain GET.
+def _eurostat_url(year: int) -> str:
+    """Include next January's release of the December final."""
+    return (
+        "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z"
+        f"&end={year + 1}-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator="
+        "&authorInclude=&authorExclude="
+    )
+
+
+# Saved file -> (URL, validator).
 RAW_FILES = {
     "ecb_t2.html": ("https://www.ecb.europa.eu/paym/target/t2/html/index.en.html", _ok(biz.check_ecb_rule)),
     "fed_k8.html": ("https://www.federalreserve.gov/aboutthefed/k8.htm", _ok(biz.parse_fed_k8)),
@@ -37,9 +44,7 @@ RAW_FILES = {
     "ons_release_calendar.ics": ("https://www.ons.gov.uk/calendar/releasecalendar",
                                  _ok(lambda t: pub.parse_ons_ics(t, "UKRPI"))),
     "eurostat_events.json": (
-        "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z"
-        "&end=2027-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator="
-        "&authorInclude=&authorExclude=",
+        _eurostat_url(dt.datetime.now(dt.timezone.utc).year),
         _ok(lambda t: pub.parse_eurostat_events(t) + pub.parse_eurostat_events(t, flash=True)),
     ),
     "insee_conjoncture_rss.xml": (pub.INSEE_FEED, _ok(pub.insee_ipc_bulletins)),
@@ -90,8 +95,8 @@ def in_flash(data: Path, index: str) -> bool:
         return tomllib.load(fh).get("in_flash") is True
 
 
-def build(data: Path, as_of: dt.date) -> int:
-    raw = data / "raw" / "calendars"
+def build(data: Path, as_of: dt.date, *, confirm_removal: list[str] | None = None, raw: Path | None = None) -> int:
+    raw = raw or data / "raw" / "calendars"
 
     def text(name: str) -> str:
         p = raw / name
@@ -107,9 +112,25 @@ def build(data: Path, as_of: dt.date) -> int:
         "US_SIFMA": biz.parse_sifma_us(text("sifma_holidays.html")),
         "UK_EW": biz.parse_govuk_bank_holidays(text("govuk_bank_holidays.json")),
     }
-    for cal, (coverage, rows) in sorted(calendars.items()):
-        write_business(data / "calendars" / "business" / f"{cal}.csv", coverage, rows)
-        print(f"business {cal}: {len(rows)} holidays, coverage {coverage[0]}..{coverage[1]}")
+    confirmed: dict[str, set[dt.date]] = {cal: set() for cal in calendars}
+    for spec in confirm_removal or []:
+        cal, _, text_date = spec.partition(":")
+        if cal not in calendars:
+            raise ValueError(f"unknown business calendar in --confirm-removal {spec}")
+        day = dt.date.fromisoformat(text_date)
+        if text_date != day.isoformat() or day in confirmed[cal]:
+            raise ValueError(f"invalid or duplicate --confirm-removal {spec}")
+        confirmed[cal].add(day)
+
+    updates = [
+        prepare_business(data / "calendars" / "business" / f"{cal}.csv", coverage, rows,
+                         confirmed_removals=confirmed[cal])
+        for cal, (coverage, rows) in sorted(calendars.items())
+    ]
+    for update in updates:
+        update.write()
+        lo, hi = update.coverage
+        print(f"business {update.path.stem}: {len(update.holidays)} holidays, coverage {lo}..{hi}")
 
     ons = text("ons_release_calendar.ics")
     releases = {
@@ -136,10 +157,15 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--data", type=Path, default=Path("data"))
     b.add_argument("--as-of", type=dt.date.fromisoformat, default=None,
                    help="date from which a release counts as scheduled (default: today)")
+    b.add_argument("--confirm-removal", action="append", metavar="CALENDAR:YYYY-MM-DD",
+                   help="confirm one removed holiday, using the old date for a move (repeat for each date)")
     ns = ap.parse_args(sys.argv[1:] if argv is None else argv)
     if ns.cmd == "fetch":
         return fetch(ns.data)
-    return build(ns.data, ns.as_of or dt.date.today())
+    try:
+        return build(ns.data, ns.as_of or dt.date.today(), confirm_removal=ns.confirm_removal)
+    except ValueError as exc:
+        b.error(str(exc))
 
 
 if __name__ == "__main__":

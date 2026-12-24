@@ -31,6 +31,9 @@ instruments.
 from __future__ import annotations
 
 import datetime as dt
+import os
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Callable
 
@@ -130,8 +133,19 @@ def treasury(d: Path) -> dict:
 def calendars(d: Path) -> dict:
     from iice.calendars import __main__ as m
 
-    _check(m.fetch(d), "calendars fetch")
-    _check(m.build(d, dt.date.today()), "calendars build")
+    # A well-formed page can still remove a holiday. Keep the last accepted raw files until build succeeds.
+    raw = d / "raw" / "calendars"
+    raw.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=raw) as tmp:
+        staged = Path(tmp) / "raw" / "calendars"
+        staged.mkdir(parents=True)
+        for name in m.RAW_FILES:
+            if (raw / name).is_file():
+                shutil.copy2(raw / name, staged / name)
+        _check(m.fetch(Path(tmp)), "calendars fetch")
+        _check(m.build(d, dt.date.today(), raw=staged), "calendars build")
+        for name in (*m.RAW_FILES, "SHA256SUMS"):
+            os.replace(staged / name, raw / name)
     return {"files": len(m.RAW_FILES)}
 
 

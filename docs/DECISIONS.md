@@ -377,3 +377,23 @@ Decision:
 Consequences: only the newest final can be dated, until Eurostat next updates the dataset. A final first
 fetched later stays empty, and the publication time test reports it. A store built from nothing has at
 most its newest final dated; the dates of 2016-01..2026-10 come with the shipped file.
+
+## ADR-0025. Confirm each holiday removal before rebuilding business calendars
+Status: Accepted (2026-12-24).
+
+A publisher can drop older years or change the page layout. In either case a parser can return
+a plausible list that silently turns a holiday into a business day.
+
+Keep dates before the new window. Within it, accept additions and updated names or citations.
+If a saved date disappears, past or future, check all removals before writing any calendar.
+Only `python -m iice.calendars build` accepts `--confirm-removal CALENDAR:YYYY-MM-DD`, once
+per missing date. A move requires confirmation of the original date. Unused confirmations fail.
+The weekly fetch keeps the previous calendar files and reports a failure for review.
+
+For a new year there may be no saved dates to compare. Require each regular U.S. SIFMA holiday
+by name, including Juneteenth from 2022. Check New Year's Day separately. When November 11
+falls on Saturday, Veterans Day may have a blank date. Juneteenth, Independence Day and
+Christmas still need a date for the observed Friday when they fall on Saturday.
+Good Friday may have a blank date only if the “Early Close” notice names that year's Good
+Friday, two days before Easter. A Thursday early close does not cover Friday.
+A change to this list or to a required name calls for a review of the source and parser.
