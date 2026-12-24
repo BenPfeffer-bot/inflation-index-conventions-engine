@@ -126,13 +126,10 @@ _CARD = re.compile(
 )
 _LONG_DATE = re.compile(r"^(\w+), (\w+) (\d{1,2}), (\d{4})$")
 _NEW_YEAR = re.compile(r"(New Year['’]s Day) (\d{4})/(\d{4})")
-_SIFMA_WEEKDAYS = {
+_SIFMA_HOLIDAYS = {
     "Martin Luther King Day", "Presidents Day", "Good Friday", "Memorial Day",
-    "Labor Day", "Columbus Day", "Thanksgiving Day",
-}
-_SIFMA_FIXED = {
-    "Juneteenth": (6, 19), "U.S. Independence Day": (7, 4),
-    "Veterans Day": (11, 11), "Christmas Day": (12, 25),
+    "Juneteenth", "U.S. Independence Day", "Labor Day", "Columbus Day",
+    "Veterans Day", "Thanksgiving Day", "Christmas Day",
 }
 
 
@@ -154,6 +151,12 @@ def _new_year_close(jan1: dt.date) -> dt.date | None:
     return jan1 + dt.timedelta(days=1) if jan1.isoweekday() == 7 else jan1
 
 
+def _good_friday_early_close(year: int, note: str) -> bool:
+    friday = easter_sunday(year) - dt.timedelta(days=2)
+    expected = f"Friday, {friday:%B} {friday.day}, {year}"
+    return re.match(rf"Early Close(?: Only)?(?: \([^)]*\))?: {expected}\b", note) is not None
+
+
 def parse_sifma_us(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holiday]]:
     """New Year cards bound the U.S. edition, even when a Saturday has no full close."""
     a = page_html.find("U.S. Holiday Recommendations")
@@ -170,7 +173,7 @@ def parse_sifma_us(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holida
     year = int(last[2])
     lo, jan1 = dt.date(year, 1, 1), dt.date(year + 1, 1, 1)
     key = f"sifma-holidays-{year}"
-    missing = _SIFMA_WEEKDAYS.union(_SIFMA_FIXED)
+    missing = _SIFMA_HOLIDAYS.copy()
     if year < 2022:  # First listed in the 2022 U.S. schedule.
         missing.remove("Juneteenth")
     rows: list[Holiday] = []
@@ -187,9 +190,8 @@ def parse_sifma_us(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holida
             raise ValueError(f"SIFMA: unexpected scope for {name} ({day})")
         else:
             holiday = name.removesuffix(" (observed)")
-            fixed = _SIFMA_FIXED.get(holiday)
-            if (day or (holiday == "Good Friday" and early.startswith("Early Close"))
-                    or (fixed and dt.date(year, *fixed).isoweekday() == 6)):
+            if (day or (holiday == "Good Friday" and _good_friday_early_close(year, early))
+                    or (holiday == "Veterans Day" and dt.date(year, 11, 11).isoweekday() == 6)):
                 missing.discard(holiday)
         if day:
             rows.append(Holiday(day, name, key))
