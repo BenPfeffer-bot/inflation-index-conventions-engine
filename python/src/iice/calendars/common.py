@@ -7,7 +7,7 @@ import datetime as dt
 import os
 import re
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Set
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -97,8 +97,28 @@ def _read_business(path: Path) -> tuple[tuple[dt.date, dt.date], list[Holiday], 
     return (lo, hi), rows, weekend
 
 
-def write_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[Holiday]) -> tuple[dt.date, dt.date]:
-    """Keep earlier coverage. A holiday missing inside the new window is a removal."""
+@dataclass(frozen=True)
+class BusinessUpdate:
+    path: Path
+    coverage: tuple[dt.date, dt.date]
+    weekend: str
+    holidays: dict[dt.date, Holiday]
+
+    def write(self) -> None:
+        lo, hi = self.coverage
+        with _calendar_output(self.path) as fh:
+            fh.write(f"# coverage: {lo}..{hi}\n")
+            if self.weekend:
+                fh.write(self.weekend + "\n")
+            w = csv.writer(fh, lineterminator="\n")
+            w.writerow(BUSINESS_HEADER)
+            for d, holiday in sorted(self.holidays.items()):
+                w.writerow([d.isoformat(), holiday.name, holiday.source_key])
+
+
+def prepare_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[Holiday],
+                     *, confirmed_removals: Set[dt.date] = frozenset()) -> BusinessUpdate:
+    """Check all calendars before replacing any of them (ADR-0025)."""
     lo, hi = coverage
     if lo > hi:
         raise ValueError(f"{path.name}: invalid coverage {lo}..{hi}")
@@ -110,6 +130,7 @@ def write_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[Hol
             raise ValueError(f"{path.name}: duplicate date {h.date}")
         seen[h.date] = h
     weekend = ""
+    removed: set[dt.date] = set()
     if path.exists():
         (old_lo, old_hi), old, weekend = _read_business(path)
         if hi < old_hi:
@@ -117,16 +138,23 @@ def write_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[Hol
         if (lo - old_hi).days > 1:
             raise ValueError(f"{path.name}: coverage gap between {old_lo}..{old_hi} and {lo}..{hi}")
         seen.update((h.date, h) for h in old if h.date < lo)
+        removed = {h.date for h in old if h.date not in seen}
         lo = min(lo, old_lo)
-    with _calendar_output(path) as fh:
-        fh.write(f"# coverage: {lo.isoformat()}..{hi.isoformat()}\n")
-        if weekend:
-            fh.write(weekend + "\n")
-        w = csv.writer(fh, lineterminator="\n")
-        w.writerow(BUSINESS_HEADER)
-        for d in sorted(seen):
-            w.writerow([d.isoformat(), seen[d].name, seen[d].source_key])
-    return lo, hi
+    if removed != confirmed_removals:
+        problems = []
+        if missing := removed - confirmed_removals:
+            problems.append("unconfirmed holiday removals: " + ", ".join(map(str, sorted(missing))))
+        if unused := confirmed_removals - removed:
+            problems.append("no removal to confirm: " + ", ".join(map(str, sorted(unused))))
+        raise ValueError(f"{path.name}: " + ". ".join(problems))
+    return BusinessUpdate(path, (lo, hi), weekend, seen)
+
+
+def write_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[Holiday],
+                   *, confirmed_removals: Set[dt.date] = frozenset()) -> tuple[dt.date, dt.date]:
+    update = prepare_business(path, coverage, rows, confirmed_removals=confirmed_removals)
+    update.write()
+    return update.coverage
 
 
 def month_range(lo: str, hi: str) -> list[str]:

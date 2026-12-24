@@ -13,11 +13,10 @@ from typing import Callable
 from ..ingest.common import download, sha256_file
 from . import business as biz
 from . import publication as pub
-from .common import write_business, write_publication
+from .common import prepare_business, write_publication
 
 def _ok(check: Callable[[str], object]) -> Callable[[Path], list]:
-    """Validator for `download`: the records the build reads from the page. Calendar pages roll
-    forward, so only a page with none of the expected content is refused, never a shorter one."""
+    """Validate the source format here. The build compares dates with the saved calendars."""
     def records(path: Path) -> list:
         text = path.read_text(encoding="utf-8")
         out = check(text)
@@ -96,8 +95,8 @@ def in_flash(data: Path, index: str) -> bool:
         return tomllib.load(fh).get("in_flash") is True
 
 
-def build(data: Path, as_of: dt.date) -> int:
-    raw = data / "raw" / "calendars"
+def build(data: Path, as_of: dt.date, *, confirm_removal: list[str] | None = None, raw: Path | None = None) -> int:
+    raw = raw or data / "raw" / "calendars"
 
     def text(name: str) -> str:
         p = raw / name
@@ -113,9 +112,25 @@ def build(data: Path, as_of: dt.date) -> int:
         "US_SIFMA": biz.parse_sifma_us(text("sifma_holidays.html")),
         "UK_EW": biz.parse_govuk_bank_holidays(text("govuk_bank_holidays.json")),
     }
-    for cal, (coverage, rows) in sorted(calendars.items()):
-        lo, hi = write_business(data / "calendars" / "business" / f"{cal}.csv", coverage, rows)
-        print(f"business {cal}: {len(rows)} holidays from the source, coverage {lo}..{hi}")
+    confirmed: dict[str, set[dt.date]] = {cal: set() for cal in calendars}
+    for spec in confirm_removal or []:
+        cal, _, text_date = spec.partition(":")
+        if cal not in calendars:
+            raise ValueError(f"unknown business calendar in --confirm-removal {spec}")
+        day = dt.date.fromisoformat(text_date)
+        if text_date != day.isoformat() or day in confirmed[cal]:
+            raise ValueError(f"invalid or duplicate --confirm-removal {spec}")
+        confirmed[cal].add(day)
+
+    updates = [
+        prepare_business(data / "calendars" / "business" / f"{cal}.csv", coverage, rows,
+                         confirmed_removals=confirmed[cal])
+        for cal, (coverage, rows) in sorted(calendars.items())
+    ]
+    for update in updates:
+        update.write()
+        lo, hi = update.coverage
+        print(f"business {update.path.stem}: {len(update.holidays)} holidays, coverage {lo}..{hi}")
 
     ons = text("ons_release_calendar.ics")
     releases = {
@@ -142,10 +157,15 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--data", type=Path, default=Path("data"))
     b.add_argument("--as-of", type=dt.date.fromisoformat, default=None,
                    help="date from which a release counts as scheduled (default: today)")
+    b.add_argument("--confirm-removal", action="append", metavar="CALENDAR:YYYY-MM-DD",
+                   help="confirm one removed holiday, using the old date for a move (repeat for each date)")
     ns = ap.parse_args(sys.argv[1:] if argv is None else argv)
     if ns.cmd == "fetch":
         return fetch(ns.data)
-    return build(ns.data, ns.as_of or dt.date.today())
+    try:
+        return build(ns.data, ns.as_of or dt.date.today(), confirm_removal=ns.confirm_removal)
+    except ValueError as exc:
+        b.error(str(exc))
 
 
 if __name__ == "__main__":

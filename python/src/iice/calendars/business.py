@@ -126,6 +126,14 @@ _CARD = re.compile(
 )
 _LONG_DATE = re.compile(r"^(\w+), (\w+) (\d{1,2}), (\d{4})$")
 _NEW_YEAR = re.compile(r"(New Year['’]s Day) (\d{4})/(\d{4})")
+_SIFMA_WEEKDAYS = {
+    "Martin Luther King Day", "Presidents Day", "Good Friday", "Memorial Day",
+    "Labor Day", "Columbus Day", "Thanksgiving Day",
+}
+_SIFMA_FIXED = {
+    "Juneteenth": (6, 19), "U.S. Independence Day": (7, 4),
+    "Veterans Day": (11, 11), "Christmas Day": (12, 25),
+}
 
 
 def _sifma_date(text: str) -> dt.date | None:
@@ -152,12 +160,8 @@ def parse_sifma_us(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holida
     b = page_html.find("U.K. Holiday Recommendations")
     if a < 0 or b < a:
         raise ValueError("SIFMA US section not found")
-    section = page_html[a:b]
-    cards = [(clean(m["name"]), _sifma_date(clean(m["date"]))) for m in _CARD.finditer(section)]
-    # The opening tag of the U.K. heading is inside this slice, but its text is outside.
-    headings = len(re.findall(r"<h[1-6]\b[^>]*>\s*\S", section, re.I))
-    if len(cards) != headings:
-        raise ValueError(f"SIFMA: read {len(cards)} cards for {headings} U.S. holiday headings")
+    cards = [(clean(m["name"]), _sifma_date(clean(m["date"])), clean(m["early"]))
+             for m in _CARD.finditer(page_html[a:b])]
     if not cards:
         raise ValueError("SIFMA: no holiday found")
     last = _NEW_YEAR.fullmatch(cards[-1][0])
@@ -166,19 +170,31 @@ def parse_sifma_us(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holida
     year = int(last[2])
     lo, jan1 = dt.date(year, 1, 1), dt.date(year + 1, 1, 1)
     key = f"sifma-holidays-{year}"
+    missing = _SIFMA_WEEKDAYS.union(_SIFMA_FIXED)
+    if year < 2022:  # First listed in the 2022 U.S. schedule.
+        missing.remove("Juneteenth")
     rows: list[Holiday] = []
-    for i, (name, day) in enumerate(cards):
+    for i, (name, day, early) in enumerate(cards):
         title = _NEW_YEAR.fullmatch(name)
         if i == 0 or i == len(cards) - 1:
             boundary = lo if i == 0 else jan1
             if (not title or (int(title[2]), int(title[3])) != (boundary.year - 1, boundary.year)
                     or day != _new_year_close(boundary)):
-                raise ValueError(f"SIFMA: unexpected scope for {name} ({day})")
+                raise ValueError(f"SIFMA: unexpected scope, expected New Year's Day for {boundary.year}, "
+                                 f"got {name} ({day})")
             name = title[1]
         elif title or (day and day.year != year):
             raise ValueError(f"SIFMA: unexpected scope for {name} ({day})")
+        else:
+            holiday = name.removesuffix(" (observed)")
+            fixed = _SIFMA_FIXED.get(holiday)
+            if (day or (holiday == "Good Friday" and early.startswith("Early Close"))
+                    or (fixed and dt.date(year, *fixed).isoweekday() == 6)):
+                missing.discard(holiday)
         if day:
             rows.append(Holiday(day, name, key))
+    if missing:
+        raise ValueError(f"SIFMA: missing closure for {', '.join(sorted(missing))} in {year}")
     if len({h.date for h in rows}) != len(rows):
         raise ValueError("SIFMA: duplicate holiday")
     return (lo, _new_year_close(jan1) or jan1), rows

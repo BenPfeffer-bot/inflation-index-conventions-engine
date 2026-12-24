@@ -126,3 +126,10 @@ def test_automatic_refresh_keeps_the_previous_raw_feed_on_removal(data, monkeypa
     assert registry.calendars(data)["files"] == len(RAW_FILES)
     assert raw.read_bytes() == original
     assert csv.read_bytes() == saved
+
+
+def test_sifma_names_the_missing_opening_holiday():
+    page = (RAW / "sifma_2027.html").read_text(encoding="utf-8")
+    card = next(line for line in page.splitlines() if line.startswith("<h3>New Year"))
+    with pytest.raises(ValueError, match="New Year"):
+        parse_sifma_us(page.replace(card, ""))
