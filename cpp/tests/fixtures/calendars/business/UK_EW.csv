@@ -1,0 +1,77 @@
+# coverage: 2021-01-01..2029-12-31
+date,name,source_key
+2021-01-01,New Year’s Day,govuk-bank-holidays
+2021-04-02,Good Friday,govuk-bank-holidays
+2021-04-05,Easter Monday,govuk-bank-holidays
+2021-05-03,Early May bank holiday,govuk-bank-holidays
+2021-05-31,Spring bank holiday,govuk-bank-holidays
+2021-08-30,Summer bank holiday,govuk-bank-holidays
+2021-12-27,Christmas Day,govuk-bank-holidays
+2021-12-28,Boxing Day,govuk-bank-holidays
+2022-01-03,New Year’s Day,govuk-bank-holidays
+2022-04-15,Good Friday,govuk-bank-holidays
+2022-04-18,Easter Monday,govuk-bank-holidays
+2022-05-02,Early May bank holiday,govuk-bank-holidays
+2022-06-02,Spring bank holiday,govuk-bank-holidays
+2022-06-03,Platinum Jubilee bank holiday,govuk-bank-holidays
+2022-08-29,Summer bank holiday,govuk-bank-holidays
+2022-09-19,Bank Holiday for the State Funeral of Queen Elizabeth II,govuk-bank-holidays
+2022-12-26,Boxing Day,govuk-bank-holidays
+2022-12-27,Christmas Day,govuk-bank-holidays
+2023-01-02,New Year’s Day,govuk-bank-holidays
+2023-04-07,Good Friday,govuk-bank-holidays
+2023-04-10,Easter Monday,govuk-bank-holidays
+2023-05-01,Early May bank holiday,govuk-bank-holidays
+2023-05-08,Bank holiday for the coronation of King Charles III,govuk-bank-holidays
+2023-05-29,Spring bank holiday,govuk-bank-holidays
+2023-08-28,Summer bank holiday,govuk-bank-holidays
+2023-12-25,Christmas Day,govuk-bank-holidays
+2023-12-26,Boxing Day,govuk-bank-holidays
+2024-01-01,New Year’s Day,govuk-bank-holidays
+2024-03-29,Good Friday,govuk-bank-holidays
+2024-04-01,Easter Monday,govuk-bank-holidays
+2024-05-06,Early May bank holiday,govuk-bank-holidays
+2024-05-27,Spring bank holiday,govuk-bank-holidays
+2024-08-26,Summer bank holiday,govuk-bank-holidays
+2024-12-25,Christmas Day,govuk-bank-holidays
+2024-12-26,Boxing Day,govuk-bank-holidays
+2025-01-01,New Year’s Day,govuk-bank-holidays
+2025-04-18,Good Friday,govuk-bank-holidays
+2025-04-21,Easter Monday,govuk-bank-holidays
+2025-05-05,Early May bank holiday,govuk-bank-holidays
+2025-05-26,Spring bank holiday,govuk-bank-holidays
+2025-08-25,Summer bank holiday,govuk-bank-holidays
+2025-12-25,Christmas Day,govuk-bank-holidays
+2025-12-26,Boxing Day,govuk-bank-holidays
+2026-01-01,New Year’s Day,govuk-bank-holidays
+2026-04-03,Good Friday,govuk-bank-holidays
+2026-04-06,Easter Monday,govuk-bank-holidays
+2026-05-04,Early May bank holiday,govuk-bank-holidays
+2026-05-25,Spring bank holiday,govuk-bank-holidays
+2026-08-31,Summer bank holiday,govuk-bank-holidays
+2026-12-25,Christmas Day,govuk-bank-holidays
+2026-12-28,Boxing Day,govuk-bank-holidays
+2027-01-01,New Year’s Day,govuk-bank-holidays
+2027-03-26,Good Friday,govuk-bank-holidays
+2027-03-29,Easter Monday,govuk-bank-holidays
+2027-05-03,Early May bank holiday,govuk-bank-holidays
+2027-05-31,Spring bank holiday,govuk-bank-holidays
+2027-08-30,Summer bank holiday,govuk-bank-holidays
+2027-12-27,Christmas Day,govuk-bank-holidays
+2027-12-28,Boxing Day,govuk-bank-holidays
+2028-01-03,New Year’s Day,govuk-bank-holidays
+2028-04-14,Good Friday,govuk-bank-holidays
+2028-04-17,Easter Monday,govuk-bank-holidays
+2028-05-01,Early May bank holiday,govuk-bank-holidays
+2028-05-29,Spring bank holiday,govuk-bank-holidays
+2028-08-28,Summer bank holiday,govuk-bank-holidays
+2028-12-25,Christmas Day,govuk-bank-holidays
+2028-12-26,Boxing Day,govuk-bank-holidays
+2029-01-01,New Year’s Day,govuk-bank-holidays
+2029-03-30,Good Friday,govuk-bank-holidays
+2029-04-02,Easter Monday,govuk-bank-holidays
+2029-05-07,Early May bank holiday,govuk-bank-holidays
+2029-05-28,Spring bank holiday,govuk-bank-holidays
+2029-08-27,Summer bank holiday,govuk-bank-holidays
+2029-12-25,Christmas Day,govuk-bank-holidays
+2029-12-26,Boxing Day,govuk-bank-holidays

@@ -5,10 +5,12 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <utility>
 
 #include "iice/calendars/business_calendar.hpp"
 #include "iice/calendars/publication_calendar.hpp"
 #include "iice/engine.hpp"
+#include "iice/io/csv.hpp"
 #include "iice/io/data_dir.hpp"
 #include "iice/io/toml_loaders.hpp"
 #include "support.hpp"
@@ -20,17 +22,18 @@ using iice::testing::D;
 using iice::testing::M;
 
 const std::filesystem::path kData = IICE_TEST_DATA_DIR;
+const std::filesystem::path kSnapshot = IICE_TEST_FIXTURES_DIR;
 
-BusinessCalendar load_business(const char* id) {
-    auto text = io::read_file(kData / "calendars" / "business" / (std::string(id) + ".csv"));
+BusinessCalendar load_business(const char* id, const std::filesystem::path& root = kData) {
+    auto text = io::read_file(root / "calendars" / "business" / (std::string(id) + ".csv"));
     EXPECT_TRUE(text.has_value()) << id;
     auto cal = io::parse_business_calendar_csv(*text, CalendarId(id), id);
     EXPECT_TRUE(cal.has_value()) << id << (cal ? "" : cal.error().what());
     return std::move(*cal);
 }
 
-PublicationCalendar load_publication(const char* id) {
-    auto text = io::read_file(kData / "calendars" / "publication" / (std::string(id) + ".csv"));
+PublicationCalendar load_publication(const char* id, const std::filesystem::path& root = kData) {
+    auto text = io::read_file(root / "calendars" / "publication" / (std::string(id) + ".csv"));
     EXPECT_TRUE(text.has_value()) << id;
     auto cal = io::parse_publication_calendar_csv(*text, IndexId(id), id);
     EXPECT_TRUE(cal.has_value()) << id << (cal ? "" : cal.error().what());
@@ -129,18 +132,20 @@ TEST(PublicationCalendar, EnginePublicationsByIndex) {
 
 TEST(ShippedPublication, HicpFlashAndFinal) {
     const auto cal = load_publication("HICPXT_EA");
-    EXPECT_EQ(cal.coverage_from(), M("2016-01"));
-    EXPECT_EQ(cal.coverage_to(), M("2027-11"));
-    EXPECT_EQ(cal.size(), 286U);  // flash and final of 143 months (ADR-0020, ADR-0022)
+    // The weekly fetch can extend either boundary and revise scheduled releases.
+    const auto snapshot = load_publication("HICPXT_EA", kSnapshot);
+    EXPECT_EQ(snapshot.coverage_from(), M("2016-01"));
+    EXPECT_EQ(snapshot.coverage_to(), M("2027-11"));
+    EXPECT_EQ(snapshot.size(), 286U);  // flash and final of 143 months (ADR-0020, ADR-0022)
     // Eurostat release calendar: « Flash estimate inflation euro area » and « Inflation (HICP) », October 2026.
     EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Flash)->release_date, D("2026-11-04"));
     EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Final)->release_date, D("2026-11-18"));
     EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Final)->release_time, "10:00");
     EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Final)->tz, "UTC");
     EXPECT_EQ(cal.release(M("2026-10"), ReleaseKind::Final)->status, ReleaseStatus::Published);
-    EXPECT_EQ(cal.release(M("2026-12"), ReleaseKind::Final)->release_date, D("2027-01-19"));
-    EXPECT_EQ(cal.release(M("2027-11"), ReleaseKind::Final)->status, ReleaseStatus::Scheduled);
-    EXPECT_EQ(cal.releases(M("2028-01")).error().code, ErrorCode::CalendarCoverageError);
+    EXPECT_EQ(snapshot.release(M("2026-12"), ReleaseKind::Final)->release_date, D("2027-01-19"));
+    EXPECT_EQ(snapshot.release(M("2027-11"), ReleaseKind::Final)->status, ReleaseStatus::Scheduled);
+    EXPECT_EQ(snapshot.releases(M("2028-01")).error().code, ErrorCode::CalendarCoverageError);
 }
 
 TEST(ShippedPublication, OnsBulletinSharedByRpiAndCpih) {
@@ -153,7 +158,7 @@ TEST(ShippedPublication, OnsBulletinSharedByRpiAndCpih) {
         EXPECT_EQ(r->release_time, "07:00");
         EXPECT_EQ(r->tz, "UTC");
         EXPECT_EQ(r->status, ReleaseStatus::Published);
-        EXPECT_EQ(cal.releases(M("2026-10")).error().code, ErrorCode::CalendarCoverageError);
+        EXPECT_EQ(load_publication(id, kSnapshot).releases(M("2026-10")).error().code, ErrorCode::CalendarCoverageError);
     }
 }
 
@@ -166,7 +171,8 @@ TEST(ShippedPublication, InseeAndStatisticsBureau) {
     // Statistics Bureau schedule: survey month December 2025 → January 23, 2026.
     const auto jp = load_publication("JPCPI_XFF");
     EXPECT_EQ(jp.release(M("2025-12"), ReleaseKind::Final)->release_date, D("2026-01-23"));
-    EXPECT_EQ(jp.release(M("2027-02"), ReleaseKind::Final)->release_date, D("2027-03-19"));
+    const auto snapshot = load_publication("JPCPI_XFF", kSnapshot);
+    EXPECT_EQ(snapshot.release(M("2027-02"), ReleaseKind::Final)->release_date, D("2027-03-19"));
 }
 
 TEST(ShippedPublication, NoCalendarWithoutAnAccessibleSource) {
@@ -186,8 +192,10 @@ TEST(ShippedBusiness, Target2ClosingRules) {
     EXPECT_TRUE(*cal.is_business_day(D("2026-12-24")));
     EXPECT_TRUE(*cal.is_business_day(D("2026-05-04")));
     EXPECT_FALSE(*cal.is_business_day(D("2026-05-02")));  // Saturday
-    EXPECT_EQ(cal.is_business_day(D("2022-12-30")).error().code, ErrorCode::CalendarCoverageError);
-    EXPECT_EQ(cal.is_business_day(D("2041-01-02")).error().code, ErrorCode::CalendarCoverageError);
+
+    const auto snapshot = load_business("TARGET2", kSnapshot);
+    EXPECT_EQ(snapshot.is_business_day(D("2022-12-30")).error().code, ErrorCode::CalendarCoverageError);
+    EXPECT_EQ(snapshot.is_business_day(D("2041-01-02")).error().code, ErrorCode::CalendarCoverageError);
 }
 
 TEST(ShippedBusiness, FedClosesTheMondayAfterASundayHoliday) {
@@ -200,8 +208,10 @@ TEST(ShippedBusiness, FedClosesTheMondayAfterASundayHoliday) {
     EXPECT_TRUE(*cal.is_business_day(D("2027-12-31")));
     EXPECT_FALSE(*cal.is_business_day(D("2026-06-19")));
     EXPECT_FALSE(*cal.is_business_day(D("2026-11-26")));
-    EXPECT_EQ(cal.is_business_day(D("2025-12-25")).error().code, ErrorCode::CalendarCoverageError);
-    EXPECT_EQ(cal.is_business_day(D("2031-01-02")).error().code, ErrorCode::CalendarCoverageError);
+
+    const auto snapshot = load_business("US_FED", kSnapshot);
+    EXPECT_EQ(snapshot.is_business_day(D("2025-12-25")).error().code, ErrorCode::CalendarCoverageError);
+    EXPECT_EQ(snapshot.is_business_day(D("2031-01-02")).error().code, ErrorCode::CalendarCoverageError);
 }
 
 TEST(ShippedBusiness, SifmaRecommendations2026) {
@@ -210,21 +220,40 @@ TEST(ShippedBusiness, SifmaRecommendations2026) {
     EXPECT_FALSE(*cal.is_business_day(D("2026-07-03")));
     EXPECT_TRUE(*cal.is_business_day(D("2026-04-03")));
     EXPECT_TRUE(*cal.is_business_day(D("2026-12-24")));  // early close
-    EXPECT_FALSE(*cal.is_business_day(D("2026-12-25")));
-    EXPECT_FALSE(*cal.is_business_day(D("2027-01-01")));
-    EXPECT_EQ(cal.is_business_day(D("2027-01-04")).error().code, ErrorCode::CalendarCoverageError);
-    EXPECT_EQ(cal.is_business_day(D("2025-12-31")).error().code, ErrorCode::CalendarCoverageError);
+
+    const auto snapshot = load_business("US_SIFMA", kSnapshot);
+    EXPECT_FALSE(*snapshot.is_business_day(D("2026-12-25")));
+    EXPECT_FALSE(*snapshot.is_business_day(D("2027-01-01")));
+    EXPECT_EQ(snapshot.is_business_day(D("2027-01-04")).error().code, ErrorCode::CalendarCoverageError);
+    EXPECT_EQ(snapshot.is_business_day(D("2025-12-31")).error().code, ErrorCode::CalendarCoverageError);
 }
 
 TEST(ShippedBusiness, UkBankHolidaysEnglandAndWales) {
     const auto cal = load_business("UK_EW");
-    // gov.uk: Boxing Day 2026 falls on a Saturday, the substitute day is Monday 28 December.
-    EXPECT_FALSE(*cal.is_business_day(D("2026-12-28")));
-    EXPECT_FALSE(*cal.is_business_day(D("2026-12-25")));
     EXPECT_TRUE(*cal.is_business_day(D("2026-12-24")));
     EXPECT_FALSE(*cal.is_business_day(D("2022-09-19")));  // State Funeral of Queen Elizabeth II
-    EXPECT_EQ(cal.holidays().size(), 75U);
-    EXPECT_EQ(cal.is_business_day(D("2020-12-25")).error().code, ErrorCode::CalendarCoverageError);
+
+    const auto snapshot = load_business("UK_EW", kSnapshot);
+    // gov.uk: Boxing Day 2026 falls on a Saturday, the substitute day is Monday 28 December.
+    EXPECT_FALSE(*snapshot.is_business_day(D("2026-12-28")));
+    EXPECT_FALSE(*snapshot.is_business_day(D("2026-12-25")));
+    EXPECT_EQ(snapshot.holidays().size(), 75U);
+    EXPECT_EQ(snapshot.is_business_day(D("2020-12-25")).error().code, ErrorCode::CalendarCoverageError);
+}
+
+// Both loaders sort their input, so check the order in the file itself.
+void check_dates(const char* kind, const char* id, const char* column) {
+    const auto text = io::read_file(kData / "calendars" / kind / (std::string(id) + ".csv"));
+    ASSERT_TRUE(text.has_value()) << text.error().what();
+    const auto csv = io::parse_csv(*text, id);
+    ASSERT_TRUE(csv.has_value()) << csv.error().what();
+    const int index = csv->column(column);
+    ASSERT_GE(index, 0);
+    ASSERT_FALSE(csv->rows.empty());
+    const auto col = static_cast<std::size_t>(index);
+    for (std::size_t i = 1; i < csv->rows.size(); ++i) {
+        EXPECT_LT(csv->rows[i - 1][col], csv->rows[i][col]) << "line " << csv->line_numbers[i];
+    }
 }
 
 TEST(ShippedBusiness, DataDirectoryLoadsAllCalendars) {
@@ -237,11 +266,47 @@ TEST(ShippedBusiness, DataDirectoryLoadsAllCalendars) {
     auto data = io::load_data_dir(dir);
     ASSERT_TRUE(data.has_value()) << data.error().what();
     std::filesystem::remove_all(dir);
+    const auto as_of = D("2026-12-24");
     for (const char* id : {"TARGET2", "US_FED", "US_SIFMA", "UK_EW"}) {
-        EXPECT_NE(data->calendars.find(CalendarId(id)), nullptr) << id;
+        SCOPED_TRACE(id);
+        const auto* cal = data->calendars.find(CalendarId(id));
+        ASSERT_NE(cal, nullptr);
+        const auto snapshot = load_business(id, kSnapshot);
+        EXPECT_LE(cal->coverage_from(), snapshot.coverage_from());
+        EXPECT_GE(cal->coverage_to(), snapshot.coverage_to());
+        check_dates("business", id, "date");
+        for (const auto& [date, name] : snapshot.holidays()) {
+            if (date > as_of) break;
+            EXPECT_TRUE(cal->holidays().contains(date)) << date.to_string() << " " << name;
+        }
     }
-    for (const char* id : {"HICPXT_EA", "FRCPI_XT", "UKRPI", "UKCPIH", "JPCPI_XFF"}) {
-        EXPECT_NE(data->publications.find(IndexId(id)), nullptr) << id;
+    // The generators write Eurostat and ONS in UTC, INSEE and Statistics Bureau in local time.
+    constexpr std::pair<const char*, const char*> zones[] = {
+        {"HICPXT_EA", "UTC"}, {"UKRPI", "UTC"}, {"UKCPIH", "UTC"},
+        {"FRCPI_XT", "Europe/Paris"}, {"JPCPI_XFF", "Asia/Tokyo"},
+    };
+    for (const auto& [id, zone] : zones) {
+        SCOPED_TRACE(id);
+        const auto* cal = data->publications.find(IndexId(id));
+        ASSERT_NE(cal, nullptr);
+        const auto snapshot = load_publication(id, kSnapshot);
+        EXPECT_LE(cal->coverage_from(), snapshot.coverage_from());
+        EXPECT_GE(cal->coverage_to(), snapshot.coverage_to());
+        check_dates("publication", id, "release_date");
+        for (const auto& row : cal->rows()) {
+            EXPECT_EQ(row.tz, zone) << row.ref_month.to_string();
+        }
+        for (const auto& row : snapshot.rows()) {
+            if (row.release_date > as_of) continue;
+            SCOPED_TRACE(row.ref_month.to_string());
+            const auto actual = cal->release(row.ref_month, row.kind);
+            ASSERT_TRUE(actual.has_value()) << actual.error().what();
+            EXPECT_EQ(actual->release_date, row.release_date);
+            if (!row.release_time.empty()) {
+                EXPECT_EQ(actual->release_time, row.release_time);
+            }
+            EXPECT_EQ(actual->status, ReleaseStatus::Published);
+        }
     }
     EXPECT_EQ(data->publications.find(IndexId("USCPI_U_NSA")), nullptr);
 }
