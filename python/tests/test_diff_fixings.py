@@ -172,7 +172,7 @@ def test_main_writes_the_body_and_prints_the_action(tmp_path: Path, capsys: pyte
     body = tmp_path / "body.md"
     (tmp_path / "golden.log").write_text("error: 1 golden rows differ\n")
     args = [str(old), str(new), "--fetch-code", "0", "--validate-code", "0", "--status-code", "0",
-            "--status-json", str(tmp_path / "status.json"), "--tests-code", "0", "--body", str(body)]
+            "--status-json", str(tmp_path / "status.json"), "--tests-code", "0", "--cpp-code", "0", "--body", str(body)]
     main([*args, "--golden-code", "0"])
     assert capsys.readouterr().out == "pr\n" and "403.0" in body.read_text()
     main([*args, "--golden-code", "1", "--golden-log", str(tmp_path / "golden.log")])
@@ -191,3 +191,16 @@ def test_main_unreadable_store_opens_an_issue(tmp_path: Path, capsys: pytest.Cap
     main([str(old), str(new), "--fetch-code", "0", "--validate-code", "0", "--status-code", "0",
           "--golden-code", "0", "--tests-code", "0", "--body", str(body)])
     assert capsys.readouterr().out == "issue\n" and "The fixings diff failed" in body.read_text()
+
+
+@pytest.mark.parametrize("cpp_args", [[], ["--cpp-code", ""], ["--cpp-code", "8"]])
+def test_main_requires_successful_cpp_tests_for_new_data(tmp_path: Path, capsys: pytest.CaptureFixture,
+                                                        cpp_args: list[str]) -> None:
+    old, new = _store(tmp_path, "old", OCT), _store(tmp_path, "new", OCT + NOV)
+    (tmp_path / "status.json").write_text(json.dumps(OK_STATUS))
+    body = tmp_path / "body.md"
+    main([str(old), str(new), "--fetch-code", "0", "--validate-code", "0", "--status-code", "0",
+          "--status-json", str(tmp_path / "status.json"), "--golden-code", "0", "--tests-code", "0",
+          *cpp_args, "--body", str(body)])
+    assert capsys.readouterr().out == "issue\n"
+    assert "C++" in body.read_text()

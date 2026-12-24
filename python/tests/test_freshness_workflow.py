@@ -77,7 +77,8 @@ class Job:
         self.env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "RUNNER_TEMP": str(tmp),
                     "GITHUB_OUTPUT": str(tmp / "output"), "GITHUB_STEP_SUMMARY": str(tmp / "summary.md"),
                     "BRANCH": "data/freshness", "BASE": "main", "LEASE": "", "PR_TITLE": "t", "ISSUE_TITLE": "t",
-                    "RUN_URL": "https://run", "GH_TOKEN": "", "VALIDATE_CODE": "0", "GOLDEN_CODE": "0", "TESTS_CODE": "0"}
+                    "RUN_URL": "https://run", "GH_TOKEN": "", "VALIDATE_CODE": "0", "GOLDEN_CODE": "0", "TESTS_CODE": "0",
+                    "CPP_CODE": "0"}
 
     def write(self, rel: str, text: str) -> None:
         (self.repo / rel).write_text(text, encoding="utf-8")
@@ -158,3 +159,28 @@ def test_new_fixing_and_changed_calendar_go_together(job: Job) -> None:
     code, action, _ = job.run("2026-12-17")
     assert (code, action) == (0, "pr")
     assert job.pushed() == [CALENDAR_CSV, FIXINGS_CSV]
+
+
+@pytest.mark.parametrize("failure", ["-S", "--build", "--test-dir"])
+def test_cpp_failure_blocks_calendar_pull_request(job: Job, failure: str) -> None:
+    job.write(CALENDAR_CSV, PUBLISHED)
+    for tool in ("cmake", "ctest"):
+        stub = job.tmp / "bin" / tool
+        stub.write_text(f'#!/bin/sh\nif [ "$1" = "{failure}" ]; then echo "failed $1" >&2; exit 8; fi\n')
+        stub.chmod(0o755)
+    subprocess.run(["bash", "-eo", "pipefail", "-c", _steps()["C++ tests"][1]], cwd=job.repo, env=job.env, check=True)
+    job.env["CPP_CODE"] = (job.tmp / "output").read_text().strip().removeprefix("code=")
+    code, action, out = job.run("2026-12-10")
+    assert (code, action, job.gh()) == (1, "issue", "issue list\nissue create\n")
+    assert "C++" in out and "exited with 8" in out
+    assert f"failed {failure}" in (job.tmp / "body.md").read_text()
+
+
+def test_empty_cpp_suite_blocks_calendar_pull_request(job: Job) -> None:
+    job.write(CALENDAR_CSV, PUBLISHED)
+    job.write("CMakeLists.txt", "cmake_minimum_required(VERSION 3.24)\nproject(empty NONE)\nenable_testing()\n")
+    subprocess.run(["bash", "-eo", "pipefail", "-c", _steps()["C++ tests"][1]], cwd=job.repo, env=job.env, check=True)
+    job.env["CPP_CODE"] = (job.tmp / "output").read_text().strip().removeprefix("code=")
+    code, action, out = job.run("2026-12-10")
+    assert (code, action) == (1, "issue") and "issue create" in job.gh()
+    assert "C++" in out and "No tests were found" in (job.tmp / "body.md").read_text()
