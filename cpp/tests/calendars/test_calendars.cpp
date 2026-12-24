@@ -5,6 +5,8 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <map>
+#include <string>
 #include <utility>
 
 #include "iice/calendars/business_calendar.hpp"
@@ -241,7 +243,7 @@ TEST(ShippedBusiness, UkBankHolidaysEnglandAndWales) {
     EXPECT_EQ(snapshot.is_business_day(D("2020-12-25")).error().code, ErrorCode::CalendarCoverageError);
 }
 
-// Both loaders sort their input, so check the order in the file itself.
+// Check the CSV before the loaders sort it. Different release kinds can overlap.
 void check_dates(const char* kind, const char* id, const char* column) {
     const auto text = io::read_file(kData / "calendars" / kind / (std::string(id) + ".csv"));
     ASSERT_TRUE(text.has_value()) << text.error().what();
@@ -251,8 +253,13 @@ void check_dates(const char* kind, const char* id, const char* column) {
     ASSERT_GE(index, 0);
     ASSERT_FALSE(csv->rows.empty());
     const auto col = static_cast<std::size_t>(index);
-    for (std::size_t i = 1; i < csv->rows.size(); ++i) {
-        EXPECT_LT(csv->rows[i - 1][col], csv->rows[i][col]) << "line " << csv->line_numbers[i];
+    const int release = csv->column("release");
+    std::map<std::string, std::string> previous;
+    for (std::size_t i = 0; i < csv->rows.size(); ++i) {
+        const auto& row = csv->rows[i];
+        auto& last = previous[release < 0 ? "" : row[static_cast<std::size_t>(release)]];
+        EXPECT_LT(last, row[col]) << "line " << csv->line_numbers[i];
+        last = row[col];
     }
 }
 
@@ -266,6 +273,7 @@ TEST(ShippedBusiness, DataDirectoryLoadsAllCalendars) {
     auto data = io::load_data_dir(dir);
     ASSERT_TRUE(data.has_value()) << data.error().what();
     std::filesystem::remove_all(dir);
+    // Update this date and the snapshot together, including for official corrections to past events.
     const auto as_of = D("2026-12-24");
     for (const char* id : {"TARGET2", "US_FED", "US_SIFMA", "UK_EW"}) {
         SCOPED_TRACE(id);
@@ -275,9 +283,21 @@ TEST(ShippedBusiness, DataDirectoryLoadsAllCalendars) {
         EXPECT_LE(cal->coverage_from(), snapshot.coverage_from());
         EXPECT_GE(cal->coverage_to(), snapshot.coverage_to());
         check_dates("business", id, "date");
+        std::map<int, int> missing;
         for (const auto& [date, name] : snapshot.holidays()) {
-            if (date > as_of) break;
-            EXPECT_TRUE(cal->holidays().contains(date)) << date.to_string() << " " << name;
+            ++missing[date.year()];
+            if (date <= as_of) {
+                EXPECT_TRUE(cal->holidays().contains(date)) << date.to_string() << " " << name;
+            }
+        }
+        for (const auto& [date, name] : cal->holidays()) {
+            --missing[date.year()];
+            if (date >= snapshot.coverage_from() && date <= as_of) {
+                EXPECT_TRUE(snapshot.holidays().contains(date)) << date.to_string() << " " << name;
+            }
+        }
+        for (const auto& [year, count] : missing) {
+            EXPECT_LE(count, 0) << year;
         }
     }
     // The generators write Eurostat and ONS in UTC, INSEE and Statistics Bureau in local time.
@@ -295,12 +315,20 @@ TEST(ShippedBusiness, DataDirectoryLoadsAllCalendars) {
         check_dates("publication", id, "release_date");
         for (const auto& row : cal->rows()) {
             EXPECT_EQ(row.tz, zone) << row.ref_month.to_string();
+            // A wrong year on the last release has no later row to catch it.
+            EXPECT_LE(Month::of(row.release_date), row.ref_month.plus_months(12)) << row.release_date.to_string();
+        }
+        if (cal->index().str() == "HICPXT_EA") {
+            for (auto m = cal->coverage_from(); m <= cal->coverage_to(); m = m.plus_months(1)) {
+                EXPECT_TRUE(cal->release(m, ReleaseKind::Flash).has_value()) << m.to_string();
+                EXPECT_TRUE(cal->release(m, ReleaseKind::Final).has_value()) << m.to_string();
+            }
         }
         for (const auto& row : snapshot.rows()) {
-            if (row.release_date > as_of) continue;
             SCOPED_TRACE(row.ref_month.to_string());
             const auto actual = cal->release(row.ref_month, row.kind);
             ASSERT_TRUE(actual.has_value()) << actual.error().what();
+            if (row.release_date > as_of) continue;
             EXPECT_EQ(actual->release_date, row.release_date);
             if (!row.release_time.empty()) {
                 EXPECT_EQ(actual->release_time, row.release_time);
