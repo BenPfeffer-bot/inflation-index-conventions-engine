@@ -60,16 +60,13 @@ class Release:
 @contextmanager
 def _calendar_output(path: Path) -> Iterator[TextIO]:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    tmp = Path(name)
-    try:
-        with os.fdopen(fd, "w", newline="", encoding="utf-8") as fh:
+    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+        tmp = Path(directory) / path.name
+        with tmp.open("w", newline="", encoding="utf-8") as fh:
             yield fh
         if path.exists():
             tmp.chmod(path.stat().st_mode & 0o777)
         os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
 
 
 def _read_business(path: Path) -> tuple[tuple[dt.date, dt.date], list[Holiday], str]:

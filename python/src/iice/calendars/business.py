@@ -194,6 +194,8 @@ def parse_sifma_us(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holida
                     or (holiday == "Veterans Day" and dt.date(year, 11, 11).isoweekday() == 6)):
                 missing.discard(holiday)
         if day:
+            if day.isoweekday() > 5:
+                raise ValueError(f"SIFMA: weekend closure for {name} on {day}")
             rows.append(Holiday(day, name, key))
     if missing:
         raise ValueError(f"SIFMA: missing closure for {', '.join(sorted(missing))} in {year}")
