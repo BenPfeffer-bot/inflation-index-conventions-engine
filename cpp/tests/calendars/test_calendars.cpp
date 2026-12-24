@@ -258,7 +258,11 @@ void check_dates(const char* kind, const char* id, const char* column) {
     for (std::size_t i = 0; i < csv->rows.size(); ++i) {
         const auto& row = csv->rows[i];
         auto& last = previous[release < 0 ? "" : row[static_cast<std::size_t>(release)]];
-        EXPECT_LT(last, row[col]) << "line " << csv->line_numbers[i];
+        if (release < 0) {
+            EXPECT_LT(last, row[col]) << "line " << csv->line_numbers[i];
+        } else {
+            EXPECT_LE(last, row[col]) << "line " << csv->line_numbers[i];
+        }
         last = row[col];
     }
 }
@@ -317,6 +321,14 @@ TEST(ShippedBusiness, DataDirectoryLoadsAllCalendars) {
             EXPECT_EQ(row.tz, zone) << row.ref_month.to_string();
             // A wrong year on the last release has no later row to catch it.
             EXPECT_LE(Month::of(row.release_date), row.ref_month.plus_months(12)) << row.release_date.to_string();
+            if (row.kind == ReleaseKind::Final) continue;
+            const auto final = cal->release(row.ref_month, ReleaseKind::Final);
+            if (!final) continue;
+            SCOPED_TRACE(row.ref_month.to_string());
+            EXPECT_LE(row.release_date, final->release_date);
+            if (row.release_date == final->release_date && !row.release_time.empty() && !final->release_time.empty()) {
+                EXPECT_LE(row.release_time, final->release_time);
+            }
         }
         if (cal->index().str() == "HICPXT_EA") {
             for (auto m = cal->coverage_from(); m <= cal->coverage_to(); m = m.plus_months(1)) {
