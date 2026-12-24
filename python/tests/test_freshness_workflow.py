@@ -174,3 +174,13 @@ def test_cpp_failure_blocks_calendar_pull_request(job: Job, failure: str) -> Non
     assert (code, action, job.gh()) == (1, "issue", "issue list\nissue create\n")
     assert "C++" in out and "exited with 8" in out
     assert f"failed {failure}" in (job.tmp / "body.md").read_text()
+
+
+def test_empty_cpp_suite_blocks_calendar_pull_request(job: Job) -> None:
+    job.write(CALENDAR_CSV, PUBLISHED)
+    job.write("CMakeLists.txt", "cmake_minimum_required(VERSION 3.24)\nproject(empty NONE)\nenable_testing()\n")
+    subprocess.run(["bash", "-eo", "pipefail", "-c", _steps()["C++ tests"][1]], cwd=job.repo, env=job.env, check=True)
+    job.env["CPP_CODE"] = (job.tmp / "output").read_text().strip().removeprefix("code=")
+    code, action, out = job.run("2026-12-10")
+    assert (code, action) == (1, "issue") and "issue create" in job.gh()
+    assert "C++" in out and "No tests were found" in (job.tmp / "body.md").read_text()
