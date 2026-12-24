@@ -38,7 +38,12 @@ def test_new_window_replaces_overlap_even_when_a_holiday_is_removed(tmp_path):
     path = tmp_path / "X.csv"
     start, boundary, end = dt.date(2025, 1, 1), dt.date(2026, 1, 1), dt.date(2026, 1, 2)
     write_business(path, (start, end), [Holiday(boundary, "Old", "old"), Holiday(end, "Removed", "old")])
-    write_business(path, (boundary, end), [Holiday(boundary, "New", "new")])
+    saved = path.read_bytes()
+    rows = [Holiday(boundary, "New", "new")]
+    with pytest.raises(ValueError, match=r"X.csv.*2026-01-02"):
+        write_business(path, (boundary, end), rows)
+    assert path.read_bytes() == saved
+    write_business(path, (boundary, end), rows, confirmed_removals={end})
     assert path.read_text() == "# coverage: 2025-01-01..2026-01-02\ndate,name,source_key\n2026-01-01,New,new\n"
 
 
@@ -193,7 +198,8 @@ def test_interrupted_calendar_write_keeps_original(tmp_path, monkeypatch, kind):
     monkeypatch.setattr(csv, "writer", interrupt_after_coverage)
     with pytest.raises(KeyboardInterrupt):
         if kind == "business":
-            write_business(path, (dt.date(2022, 1, 1), dt.date(2029, 12, 31)), [])
+            feed = (RAW / "govuk_bank_holidays.json").read_text(encoding="utf-8")
+            write_business(path, *parse_govuk_bank_holidays(feed))
         else:
             write_publication(path, [], dt.date(2026, 12, 24))
     assert path.read_bytes() == saved
