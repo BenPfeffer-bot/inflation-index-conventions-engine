@@ -17,8 +17,7 @@ set(FETCHCONTENT_QUIET ON)
 FetchContent_Declare(
   tomlplusplus
   GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
-  GIT_TAG v3.5.1
-  GIT_SHALLOW TRUE
+  GIT_TAG efd80e03356af65c7d4e61c56ffb326b34f8d0f4 # v3.5.1
 )
 FetchContent_MakeAvailable(tomlplusplus)
 
@@ -54,8 +53,7 @@ if(IICE_BUILD_TESTS)
   FetchContent_Declare(
     googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
-    GIT_TAG v1.18.0
-    GIT_SHALLOW TRUE
+    GIT_TAG 063de7e9578f82b369302001269680b4b1553359 # v1.18.0
   )
   set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
   set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
@@ -73,8 +71,7 @@ if(IICE_BUILD_PYTHON)
     FetchContent_Declare(
       pybind11
       GIT_REPOSITORY https://github.com/pybind/pybind11.git
-      GIT_TAG v3.1.0
-      GIT_SHALLOW TRUE
+      GIT_TAG 97bf890db679505a14dfe547a5e77bb2bd05dc90 # v3.1.0
     )
     FetchContent_MakeAvailable(pybind11)
   endif()
