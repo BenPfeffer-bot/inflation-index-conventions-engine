@@ -211,3 +211,22 @@ def test_build_keeps_weekend_and_reports_written_coverage(tmp_path, capsys):
     build(tmp_path, dt.date(2026, 12, 24))
     assert "# weekend: 5, 6\n" in path.read_text(encoding="utf-8")
     assert "coverage 2020-01-01..2029-12-31" in capsys.readouterr().out
+
+
+def test_replacement_preserves_existing_file_permissions(tmp_path):
+    path = tmp_path / "X.csv"
+    path.write_bytes((SNAPSHOT / "UK_EW.csv").read_bytes())
+    path.chmod(0o640)
+    mode = path.stat().st_mode
+    feed = (RAW / "govuk_bank_holidays.json").read_text(encoding="utf-8")
+    write_business(path, *parse_govuk_bank_holidays(feed))
+    assert path.stat().st_mode == mode
+
+
+def test_invalid_weekend_leaves_history_untouched(tmp_path):
+    path = tmp_path / "X.csv"
+    path.write_text("# coverage: 2020-01-01..2020-12-31\n# weekend: 8\ndate,name,source_key\n")
+    saved = path.read_bytes()
+    with pytest.raises(ValueError, match="weekend"):
+        write_business(path, (dt.date(2021, 1, 1), dt.date(2021, 12, 31)), [])
+    assert path.read_bytes() == saved

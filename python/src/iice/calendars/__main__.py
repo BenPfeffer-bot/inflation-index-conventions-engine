@@ -114,8 +114,8 @@ def build(data: Path, as_of: dt.date) -> int:
         "UK_EW": biz.parse_govuk_bank_holidays(text("govuk_bank_holidays.json")),
     }
     for cal, (coverage, rows) in sorted(calendars.items()):
-        write_business(data / "calendars" / "business" / f"{cal}.csv", coverage, rows)
-        print(f"business {cal}: {len(rows)} holidays from the source, coverage {coverage[0]}..{coverage[1]}")
+        lo, hi = write_business(data / "calendars" / "business" / f"{cal}.csv", coverage, rows)
+        print(f"business {cal}: {len(rows)} holidays from the source, coverage {lo}..{hi}")
 
     ons = text("ons_release_calendar.ics")
     releases = {

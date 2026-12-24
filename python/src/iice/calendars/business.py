@@ -86,7 +86,7 @@ def parse_fed_k8(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holiday]
         raise ValueError(f"K.8: expected consecutive years, got {years}")
     key = f"fed-k8-{years[0]}-{years[-1]}"
     text = strip_tags(page_html)
-    sunday_note = re.search(r"\*\* Sunday - (.*?)(?: Note:|$)", text)
+    sunday_note = re.search(r"\*\* Sunday - (.*?\d{4})\.", text)
     sat_note = re.search(r"\* Saturday - (.*?) \*\* Sunday", text)
     if not sunday_note or not sat_note:
         raise ValueError("K.8 footnotes not found")
@@ -125,37 +125,58 @@ _CARD = re.compile(
     r"<h3[^>]*>(?P<name>[^<]*)</h3>\s*<span[^>]*>(?P<date>[^<]*)</span>\s*<p[^>]*>(?P<early>[^<]*)</p>", re.S
 )
 _LONG_DATE = re.compile(r"^(\w+), (\w+) (\d{1,2}), (\d{4})$")
+_NEW_YEAR = re.compile(r"(New Year['’]s Day) (\d{4})/(\d{4})")
+
+
+def _sifma_date(text: str) -> dt.date | None:
+    if not text:
+        return None
+    d = _LONG_DATE.fullmatch(text)
+    if not d or d.group(2).lower() not in MONTHS:
+        raise ValueError(f"SIFMA: cannot read date {text!r}")
+    day = dt.date(int(d.group(4)), MONTHS[d.group(2).lower()], int(d.group(3)))
+    if day.strftime("%A") != d.group(1):
+        raise ValueError(f"SIFMA: weekday of {text!r} is wrong")
+    return day
+
+
+def _new_year_close(jan1: dt.date) -> dt.date | None:
+    if jan1.isoweekday() == 6:
+        return None
+    return jan1 + dt.timedelta(days=1) if jan1.isoweekday() == 7 else jan1
 
 
 def parse_sifma_us(page_html: str) -> tuple[tuple[dt.date, dt.date], list[Holiday]]:
-    """US recommendations: cards that carry a full-close date. Cards with only an « Early Close »
-    line (Good Friday, the days before holidays) are not holidays and are not written."""
+    """New Year cards bound the U.S. edition, even when a Saturday has no full close."""
     a = page_html.find("U.S. Holiday Recommendations")
     b = page_html.find("U.K. Holiday Recommendations")
     if a < 0 or b < a:
         raise ValueError("SIFMA US section not found")
-    holidays: list[tuple[dt.date, str]] = []
-    for m in _CARD.finditer(page_html[a:b]):
-        date_text = clean(m.group("date"))
-        if not date_text:
-            continue
-        d = _LONG_DATE.match(date_text.replace("’", "'"))
-        if not d:
-            raise ValueError(f"SIFMA: cannot read date {date_text!r}")
-        day = dt.date(int(d.group(4)), MONTHS[d.group(2).lower()], int(d.group(3)))
-        if day.strftime("%A") != d.group(1):
-            raise ValueError(f"SIFMA: weekday of {date_text!r} is wrong")
-        name = re.sub(r"\s+\d{4}/\d{4}$", "", clean(m.group("name")))
-        holidays.append((day, name))
-    if not holidays:
+    cards = [(clean(m["name"]), _sifma_date(clean(m["date"]))) for m in _CARD.finditer(page_html[a:b])]
+    if not cards:
         raise ValueError("SIFMA: no holiday found")
-    days = [day for day, _ in holidays]
-    year = min(days).year
-    hi = max(days)
-    if hi != dt.date(year + 1, 1, 1) or len(set(days)) != len(days):
-        raise ValueError(f"SIFMA: unexpected scope {min(days)}..{hi}")
+    last = _NEW_YEAR.fullmatch(cards[-1][0])
+    if not last:
+        raise ValueError("SIFMA: unexpected scope, missing final New Year's Day card")
+    year = int(last[2])
+    lo, jan1 = dt.date(year, 1, 1), dt.date(year + 1, 1, 1)
     key = f"sifma-holidays-{year}"
-    return (dt.date(year, 1, 1), hi), [Holiday(day, name, key) for day, name in holidays]
+    rows: list[Holiday] = []
+    for i, (name, day) in enumerate(cards):
+        title = _NEW_YEAR.fullmatch(name)
+        if i == 0 or i == len(cards) - 1:
+            boundary = lo if i == 0 else jan1
+            if (not title or (int(title[2]), int(title[3])) != (boundary.year - 1, boundary.year)
+                    or day != _new_year_close(boundary)):
+                raise ValueError(f"SIFMA: unexpected scope for {name} ({day})")
+            name = title[1]
+        elif title or (day and day.year != year):
+            raise ValueError(f"SIFMA: unexpected scope for {name} ({day})")
+        if day:
+            rows.append(Holiday(day, name, key))
+    if len({h.date for h in rows}) != len(rows):
+        raise ValueError("SIFMA: duplicate holiday")
+    return (lo, _new_year_close(jan1) or jan1), rows
 
 
 # ---- UK_EW (gov.uk) ----------------------------------------------------------------------

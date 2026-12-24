@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import os
 import re
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TextIO
 
 BUSINESS_HEADER = ["date", "name", "source_key"]
 PUBLICATION_HEADER = [
@@ -52,14 +57,36 @@ class Release:
         return "published" if self.release_date < as_of else "scheduled"
 
 
-def _read_business(path: Path) -> tuple[tuple[dt.date, dt.date], list[Holiday]]:
+@contextmanager
+def _calendar_output(path: Path) -> Iterator[TextIO]:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as fh:
+            yield fh
+        if path.exists():
+            tmp.chmod(path.stat().st_mode & 0o777)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _read_business(path: Path) -> tuple[tuple[dt.date, dt.date], list[Holiday], str]:
     with path.open(newline="", encoding="utf-8") as fh:
         match = re.fullmatch(r"# coverage: (\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})", fh.readline().rstrip())
         if not match:
             raise ValueError(f"{path.name}: invalid coverage header")
         lo, hi = map(dt.date.fromisoformat, match.groups())
         reader = csv.reader(fh, strict=True)
-        if lo > hi or next(reader, None) != BUSINESS_HEADER:
+        header = next(reader, None)
+        weekend = ""
+        if header and header[0].startswith("# weekend:"):
+            weekend = ",".join(header)
+            if not re.fullmatch(r"# weekend: *[1-7](?: *, *[1-7])* *", weekend):
+                raise ValueError(f"{path.name}: invalid weekend header")
+            header = next(reader, None)
+        if lo > hi or header != BUSINESS_HEADER:
             raise ValueError(f"{path.name}: invalid business calendar header")
         rows: list[Holiday] = []
         for date, name, key in reader:
@@ -67,10 +94,10 @@ def _read_business(path: Path) -> tuple[tuple[dt.date, dt.date], list[Holiday]]:
             if not lo <= day <= hi or not name or not key or (rows and day <= rows[-1].date):
                 raise ValueError(f"{path.name}: invalid holiday at {date}")
             rows.append(Holiday(day, name, key))
-    return (lo, hi), rows
+    return (lo, hi), rows, weekend
 
 
-def write_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[Holiday]) -> None:
+def write_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[Holiday]) -> tuple[dt.date, dt.date]:
     """Keep earlier coverage. A holiday missing inside the new window is a removal."""
     lo, hi = coverage
     if lo > hi:
@@ -82,19 +109,24 @@ def write_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[Hol
         if h.date in seen:
             raise ValueError(f"{path.name}: duplicate date {h.date}")
         seen[h.date] = h
+    weekend = ""
     if path.exists():
-        (old_lo, old_hi), old = _read_business(path)
-        if (lo - old_hi).days > 1 or (old_lo - hi).days > 1:
+        (old_lo, old_hi), old, weekend = _read_business(path)
+        if hi < old_hi:
+            raise ValueError(f"{path.name}: coverage end would move back from {old_hi} to {hi}")
+        if (lo - old_hi).days > 1:
             raise ValueError(f"{path.name}: coverage gap between {old_lo}..{old_hi} and {lo}..{hi}")
         seen.update((h.date, h) for h in old if h.date < lo)
         lo = min(lo, old_lo)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", newline="", encoding="utf-8") as fh:
+    with _calendar_output(path) as fh:
         fh.write(f"# coverage: {lo.isoformat()}..{hi.isoformat()}\n")
+        if weekend:
+            fh.write(weekend + "\n")
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(BUSINESS_HEADER)
         for d in sorted(seen):
             w.writerow([d.isoformat(), seen[d].name, seen[d].source_key])
+    return lo, hi
 
 
 def month_range(lo: str, hi: str) -> list[str]:
@@ -133,8 +165,7 @@ def write_publication(path: Path, rows: list[Release], as_of: dt.date) -> tuple[
     if len(set(keys)) != len(keys):
         raise ValueError(f"{path.name}: duplicate (ref_month, release)")
     order = {"flash": 0, "provisional": 1, "final": 2}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", newline="", encoding="utf-8") as fh:
+    with _calendar_output(path) as fh:
         fh.write(f"# coverage: {lo}..{hi}\n")
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(PUBLICATION_HEADER)
