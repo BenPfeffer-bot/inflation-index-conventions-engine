@@ -11,7 +11,7 @@ import tempfile
 import time
 import tomllib
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Callable
 
@@ -132,7 +132,7 @@ def _staged() -> Iterator[Callable[[Path], Path]]:
 
 def fetch(data: Path, *, build_as_of: dt.date | None = None) -> int:
     raw = data / "raw" / "calendars"
-    with writer_lock(data), writer_lock(raw), _staged() as stage:
+    with writer_lock(raw), ExitStack() as locks, _staged() as stage:
         for name in RAW_FILES:
             stage(raw / name)
         staged = stage(raw / "SHA256SUMS").parent
@@ -140,6 +140,8 @@ def fetch(data: Path, *, build_as_of: dt.date | None = None) -> int:
             messages = _fetch(staged)
         except ValueError as exc:
             raise ValueError(str(exc).replace(str(staged), str(raw))) from None
+        # Acquire after the downloads and release after _staged installs or restores the files.
+        locks.enter_context(writer_lock(data))
         if build_as_of is not None:
             messages.extend(_build(data, build_as_of, stage, staged, None))
     print(*messages, sep="\n")

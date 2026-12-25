@@ -315,12 +315,15 @@ def cmd_fetch(args: argparse.Namespace) -> int:
 
 def _fetch(root: Path, source: str) -> int:
     from iice.ingest import registry
+    from iice.ingest.common import writer_lock
 
     try:
-        # Every source's destinations, before any write; lazy: a link is refused before it is walked.
-        _refuse_links(root, (p for top in WRITTEN for p in chain([root / top], (root / top).rglob("*"))), "fetch")
-        _copy_definitions(root)  # first: the calendars build reads indices/HICPXT_EA.toml in the target
-    except ValueError as e:
+        with writer_lock(root):
+            # A calendar build can roll back a first write by deleting the file.
+            paths = (p for top in WRITTEN for p in chain([root / top], (root / top).rglob("*")))
+            _refuse_links(root, paths, "fetch")
+            _copy_definitions(root)
+    except (OSError, ValueError) as e:
         _error(f"error: {e}")
         return 2
     failed: set[str] = set()

@@ -223,7 +223,10 @@ If the publisher cancelled or moved a holiday, work on a copy of your data direc
 Omit the flags on the next build. An unused or repeated confirmation fails the build.
 Confirmations cannot override an incomplete SIFMA schedule.
 
-Calendar commands share a writer lock at `DIR/.writer.lock`, so `DIR` must be writable.
+Calendar commands and the initial copy of definitions share a writer lock at
+`DIR/.writer.lock`, so `DIR` must be writable. The initial copy releases this lock
+before downloads start. Calendar downloads lock `DIR/raw/calendars` and take the
+shared lock only after downloading, through installation or rollback.
 A build can read a read-only `DIR/raw/calendars`. Each output directory holds its own
 temporary files, so the raw files and CSVs can live on different filesystems.
 If a restore fails or you interrupt it, check the recovery directories printed on stderr.
