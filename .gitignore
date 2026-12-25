@@ -29,6 +29,7 @@ data/raw/
 data/.fetch.lock
 # calendar writer lock and local recovery files
 data/.writer.lock
+data/.calendar-copy
 data/calendars/*/.update-*/
 
 # editor tooling

@@ -233,6 +233,16 @@ If a restore fails or you interrupt it, check the recovery directories printed o
 Their `old` subdirectories hold the remaining originals. A hard process kill can leave
 a partial update without printing the paths.
 
+On the first `iice fetch`, an existing calendar prevents the package from installing
+its calendars. If the initial copy starts and stops halfway, `DIR/.calendar-copy`
+tells the next fetch to copy only missing calendars. It leaves existing files alone.
+If a missing file has a recovery copy, check the reported path before retrying.
+
+A first `build` killed by `SIGKILL` can leave a partial set without this marker.
+Run `python -m iice.calendars build --data DIR` again with the saved source files
+to rebuild the calendars they cover. This cannot recover history missing from those
+sources. Restore that history from a backup or a fresh copy of the shipped calendars.
+
 ### Check that your data is up to date
 
 `iice status` prints, for each index, the last month in your data, the next month expected, its
