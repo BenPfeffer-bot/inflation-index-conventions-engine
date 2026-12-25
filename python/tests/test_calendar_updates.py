@@ -102,3 +102,103 @@ def test_checksum_write_failure_removes_new_files_and_allows_retry(data, monkeyp
         digest, name = line.split()
         assert common.sha256_file(raw / name) == digest
     assert b"2031-12-31" in (data / "calendars/business/US_FED.csv").read_bytes()
+
+
+@pytest.mark.parametrize("second_interrupt", [False, True], ids=["refused", "interrupted"])
+def test_failed_rollback_reports_retained_backups(data, monkeypatch, capsys, second_interrupt):
+    fed = data / "raw/calendars/fed_k8.html"
+    manifest = fed.with_name("SHA256SUMS")
+    csv = data / "calendars/business/US_FED.csv"
+    saved = {path: path.read_bytes() for path in (fed, manifest, csv)}
+    replace = os.replace
+    restoring = False
+
+    def interrupt(src, dst):
+        nonlocal restoring
+        if restoring:
+            if second_interrupt and dst == csv.with_name("UK_EW.csv"):
+                raise KeyboardInterrupt
+            if not second_interrupt and dst in saved:
+                raise PermissionError("restore denied")
+        replace(src, dst)
+        if not restoring and dst == csv:
+            restoring = True
+            raise KeyboardInterrupt
+
+    capsys.readouterr()
+    monkeypatch.setattr(os, "replace", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        registry.calendars(data)
+    out, err = capsys.readouterr()
+    if second_interrupt:
+        assert csv.read_bytes() == saved.pop(csv)
+    for path, content in saved.items():
+        if not second_interrupt:
+            assert str(path) in err
+        backups = [p for p in path.parent.rglob(path.name) if p != path and p.read_bytes() == content]
+        assert backups
+        root = backups[0].relative_to(path.parent).parts[0]
+        assert str(path.parent / root) in err
+    assert "fetched " not in out and "business " not in out
+
+
+def test_calendar_update_across_filesystems(data, monkeypatch):
+    import errno
+
+    replace = os.replace
+    volumes = [data / "raw", data / "calendars/business", data / "calendars/publication"]
+
+    def volume(path):
+        return next((root for root in volumes if Path(path).is_relative_to(root)), None)
+
+    def same_volume_only(src, dst):
+        if volume(src) != volume(dst):
+            raise OSError(errno.EXDEV, "cross-device link")
+        replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", same_volume_only)
+    registry.calendars(data)
+    assert b"2031-12-31" in (data / "calendars/business/US_FED.csv").read_bytes()
+
+
+def test_build_missing_data_does_not_create_directories(tmp_path):
+    missing = tmp_path / "typo"
+    with pytest.raises(SystemExit, match="missing .*ecb_t2.html"):
+        cal.build(missing, AS_OF)
+    assert not missing.exists()
+
+
+def test_build_does_not_write_to_raw(data, monkeypatch):
+    raw = data / "raw/calendars"
+    open_lock = common.open_lock
+
+    def readonly(path):
+        if path.is_relative_to(raw.resolve()):
+            raise PermissionError("read-only raw directory")
+        return open_lock(path)
+
+    monkeypatch.setattr(common, "open_lock", readonly)
+    cal.build(data, AS_OF)
+    assert b"2030-12-31" in (data / "calendars/business/US_FED.csv").read_bytes()
+
+
+def test_rejected_download_reports_saved_path_without_success(data, monkeypatch, capsys):
+    capsys.readouterr()
+    monkeypatch.setattr(common, "_fetch", lambda url, timeout: b"bad page" if url == cal.RAW_FILES["fed_k8.html"][0]
+                        else (RAW / "ecb_t2.html").read_bytes())
+    with pytest.raises(ValueError) as error:
+        cal.fetch(data)
+    assert str(data / "raw/calendars/fed_k8.html") in str(error.value)
+    assert "fetched " not in capsys.readouterr().out
+
+
+def test_missing_publication_input_does_not_create_outputs(tmp_path):
+    raw = tmp_path / "raw/calendars"
+    shutil.copytree(RAW, raw)
+    (raw / "statjp_cpi_schedule.html").unlink()
+    shutil.copytree(Path(__file__).parents[2] / "data/indices", tmp_path / "indices")
+    saved = snapshot(tmp_path)
+    with pytest.raises(SystemExit, match="missing .*statjp_cpi_schedule.html"):
+        cal.build(tmp_path, AS_OF)
+    assert snapshot(tmp_path) == saved
+    assert not (tmp_path / "calendars").exists()
