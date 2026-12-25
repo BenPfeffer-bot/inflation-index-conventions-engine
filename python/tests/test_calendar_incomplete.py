@@ -1,0 +1,66 @@
+"""A fetch reports a partial set of calendars and says how to complete it."""
+
+import datetime as dt
+import multiprocessing
+import os
+import shutil
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from iice import cli
+from iice.calendars import __main__ as calendars
+from iice.ingest import registry
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def killed_build(data):
+    replace = os.replace
+
+    def kill(src, dst):
+        replace(src, dst)
+        if dst.parent == data / "calendars/business":
+            os._exit(9)  # like SIGKILL: no rollback, no cleanup
+
+    with patch.object(os, "replace", kill):
+        calendars.build(data, dt.date(2026, 12, 1))
+
+
+@pytest.fixture
+def calls(monkeypatch):
+    seen = []
+    monkeypatch.setattr(registry, "SOURCES", {
+        name: lambda data, name=name: seen.append(name) or {} for name in ("fixings", "calendars")})
+    return seen
+
+
+def test_fetch_reports_the_calendars_a_killed_first_build_left_out(tmp_path, calls, capsys):
+    shipped = cli._shipped_data()
+    shutil.copytree(shipped / "indices", tmp_path / "indices")
+    shutil.copytree(FIXTURES / "calendars", tmp_path / "raw/calendars")
+    build = multiprocessing.get_context("spawn").Process(target=killed_build, args=(tmp_path,))
+    build.start()
+    build.join(60)
+    assert build.exitcode == 9
+    [kept] = (tmp_path / "calendars").glob("*/*.csv")
+    content = kept.read_bytes()
+
+    args = ["fetch", "all", "--data", str(tmp_path)]
+    assert cli.main(args) == 1
+    err = capsys.readouterr().err
+    marker = tmp_path / ".calendar-copy"
+    assert str(marker) in err
+    names = {p.relative_to(shipped / "calendars") for p in (shipped / "calendars").glob("*/*.csv")}
+    for name in names - {kept.relative_to(tmp_path / "calendars")}:
+        assert name.as_posix() in err
+    # A rebuild would fill the gap without the shipped history, and hide it from the next fetch.
+    assert calls == ["fixings"]
+    assert kept.read_bytes() == content
+
+    marker.touch()
+    assert cli.main(args) == 0
+    assert {p.relative_to(tmp_path / "calendars") for p in (tmp_path / "calendars").glob("*/*.csv")} == names
+    assert kept.read_bytes() == content
+    assert calls == ["fixings", "fixings", "calendars"]

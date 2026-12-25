@@ -239,9 +239,11 @@ tells the next fetch to copy only missing calendars. It leaves existing files al
 If a missing file has a recovery copy, check the reported path before retrying.
 
 A first `build` killed by `SIGKILL` can leave a partial set without this marker.
-Run `python -m iice.calendars build --data DIR` again with the saved source files
-to rebuild the calendars they cover. This cannot recover history missing from those
-sources. Restore that history from a backup or a fresh copy of the shipped calendars.
+`iice fetch` then lists the missing calendars, leaves the calendars as they are, updates
+the other sources you asked for and exits with code 1. Create an empty `DIR/.calendar-copy`
+and fetch again to copy the missing calendars from the package. A calendar that the killed
+build did write holds only the dates of its source files. To get the shipped history as well,
+move that file elsewhere before you fetch again.
 
 ### Check that your data is up to date
 
