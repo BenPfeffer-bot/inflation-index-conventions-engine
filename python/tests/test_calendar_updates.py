@@ -77,3 +77,28 @@ def test_gap_explains_how_to_recover_a_skipped_edition(tmp_path):
     write_business(path, (dt.date(2026, 1, 1), dt.date(2027, 1, 1)), [])
     with pytest.raises(ValueError, match=r"coverage gap.*build.*missing.*edition.*first"):
         write_business(path, (dt.date(2028, 1, 1), dt.date(2029, 1, 1)), [])
+
+
+def test_checksum_write_failure_removes_new_files_and_allows_retry(data, monkeypatch):
+    raw = data / "raw/calendars"
+    (raw / "fed_k8.html").unlink()
+    (raw / "SHA256SUMS").unlink()
+    saved = snapshot(data)
+    replace = os.replace
+
+    def refuse_manifest(src, dst):
+        if dst == raw / "SHA256SUMS":
+            raise OSError("manifest unavailable")
+        replace(src, dst)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", refuse_manifest)
+        with pytest.raises(OSError, match="manifest unavailable"):
+            registry.calendars(data)
+    assert snapshot(data) == saved
+
+    registry.calendars(data)
+    for line in (raw / "SHA256SUMS").read_text().splitlines():
+        digest, name = line.split()
+        assert common.sha256_file(raw / name) == digest
+    assert b"2031-12-31" in (data / "calendars/business/US_FED.csv").read_bytes()

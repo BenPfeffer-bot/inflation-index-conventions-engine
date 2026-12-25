@@ -136,7 +136,10 @@ def prepare_business(path: Path, coverage: tuple[dt.date, dt.date], rows: list[H
         if hi < old_hi:
             raise ValueError(f"{path.name}: coverage end would move back from {old_hi} to {hi}")
         if (lo - old_hi).days > 1:
-            raise ValueError(f"{path.name}: coverage gap between {old_lo}..{old_hi} and {lo}..{hi}")
+            raise ValueError(
+                f"{path.name}: coverage gap between {old_lo}..{old_hi} and {lo}..{hi}. "
+                "Rebuild from the missing official editions first, oldest to newest, then retry."
+            )
         seen.update((h.date, h) for h in old if h.date < lo)
         removed = {h.date for h in old if h.date not in seen}
         lo = min(lo, old_lo)
