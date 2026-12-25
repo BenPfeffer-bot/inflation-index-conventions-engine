@@ -215,6 +215,12 @@ def _shipped_data() -> Path:
     return pkg.parents[2] / "data" if iice._is_checkout(pkg) else pkg / "data"
 
 
+def _definition_paths(root: Path) -> Iterator[Path]:
+    for path in root.rglob("*"):
+        if not any(part.startswith(".update-") for part in path.relative_to(root).parts):
+            yield path
+
+
 def _copy_definitions(target: Path) -> None:
     """Overwrite the target's definitions with the shipped ones: the package is authoritative.
 
@@ -229,11 +235,11 @@ def _copy_definitions(target: Path) -> None:
     root = target.resolve()
     if root == src.resolve():
         return
-    has_calendars = (target / "calendars").is_dir() and any((target / "calendars").iterdir())
+    has_calendars = any(p.is_file() for p in _definition_paths(target / "calendars"))
     names = [n for n in DEFINITIONS if not (n == "calendars" and has_calendars)]
     shipped = [src / "sources.toml"]
     for name in names:
-        shipped += [src / name, *(src / name).rglob("*")]
+        shipped += [src / name, *_definition_paths(src / name)]
     # Sorted: every directory comes before its content, so checking each path checks every parent.
     pairs = [(s, target / s.relative_to(src)) for s in sorted(shipped)]
     retired = [p for p in RETIRED if (target / p).is_file() or (target / p).is_symlink()]

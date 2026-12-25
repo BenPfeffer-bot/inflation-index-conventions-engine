@@ -85,6 +85,7 @@ if(IICE_BUILD_PYTHON)
     install(DIRECTORY data/indices data/conventions data/instruments data/calendars data/sources
       DESTINATION iice/data
       PATTERN ".DS_Store" EXCLUDE
+      PATTERN ".update-*" EXCLUDE
       REGEX "/instruments/IT[^/]*\\.toml$" EXCLUDE)
     install(FILES data/sources.toml DESTINATION iice/data)
   endif()
