@@ -223,6 +223,13 @@ If the publisher cancelled or moved a holiday, work on a copy of your data direc
 Omit the flags on the next build. An unused or repeated confirmation fails the build.
 Confirmations cannot override an incomplete SIFMA schedule.
 
+Calendar commands share a writer lock at `DIR/.writer.lock`, so `DIR` must be writable.
+A build can read a read-only `DIR/raw/calendars`. Each output directory holds its own
+temporary files, so the raw files and CSVs can live on different filesystems.
+If a restore fails or you interrupt it, check the recovery directories printed on stderr.
+Their `old` subdirectories hold the remaining originals. A hard process kill can leave
+a partial update without printing the paths.
+
 ### Check that your data is up to date
 
 `iice status` prints, for each index, the last month in your data, the next month expected, its

@@ -79,32 +79,35 @@ def fetch_insee_bulletin(feed: Path, dest: Path) -> str:
 
 
 @contextmanager
-def _staged(data: Path) -> Iterator[Callable[[Path], Path]]:
+def _staged() -> Iterator[Callable[[Path], Path]]:
     """Work on copies. Keep the originals available until every replacement succeeds."""
-    root = Path(tempfile.mkdtemp(dir=data / "raw" / "calendars", prefix=".update-"))
+    roots: dict[Path, Path] = {}
     files: dict[Path, tuple[Path, Path]] = {}
 
     def stage(dest: Path) -> Path:
-        relative = dest.relative_to(data)
-        new, old = root / "new" / relative, root / "old" / relative
-        new.parent.mkdir(parents=True, exist_ok=True)
+        parent = dest.parent
+        if parent not in roots:
+            parent.mkdir(parents=True, exist_ok=True)
+            roots[parent] = Path(tempfile.mkdtemp(dir=parent, prefix=".update-"))
+            (roots[parent] / "new").mkdir()
+            (roots[parent] / "old").mkdir()
+        root = roots[parent]
+        new, old = root / "new" / dest.name, root / "old" / dest.name
         if dest.exists():
-            old.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(dest, old)
             shutil.copy2(old, new)
         files[dest] = new, old
         return new
 
     keep_backup = False
+    failed = []
     try:
         yield stage
         try:
             for dest, (new, _) in files.items():
-                dest.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(new, dest)
         except BaseException:
             keep_backup = True
-            failed = []
             for dest, (new, old) in reversed(files.items()):
                 if new.exists():
                     continue
@@ -115,30 +118,37 @@ def _staged(data: Path) -> Iterator[Callable[[Path], Path]]:
                         dest.unlink()
                 except OSError:
                     failed.append(str(dest))
-            if failed:
-                print(f"Could not restore {', '.join(failed)}. Recovery files kept in {root}", file=sys.stderr)
-            else:
-                keep_backup = False
+            keep_backup = bool(failed)
             raise
     finally:
-        if not keep_backup:
-            shutil.rmtree(root, ignore_errors=True)
+        if failed:
+            print(f"Could not restore {', '.join(failed)}", file=sys.stderr)
+        for root in roots.values():
+            if keep_backup:
+                print(f"Recovery files kept in {root}", file=sys.stderr)
+            else:
+                shutil.rmtree(root, ignore_errors=True)
 
 
 def fetch(data: Path, *, build_as_of: dt.date | None = None) -> int:
     raw = data / "raw" / "calendars"
-    with writer_lock(raw), _staged(data) as stage:
+    with writer_lock(data), writer_lock(raw), _staged() as stage:
         for name in RAW_FILES:
             stage(raw / name)
         staged = stage(raw / "SHA256SUMS").parent
-        _fetch(staged)
+        try:
+            messages = _fetch(staged)
+        except ValueError as exc:
+            raise ValueError(str(exc).replace(str(staged), str(raw))) from None
         if build_as_of is not None:
-            _build(data, build_as_of, stage, staged, None)
+            messages.extend(_build(data, build_as_of, stage, staged, None))
+    print(*messages, sep="\n")
     return 0
 
 
-def _fetch(raw: Path) -> None:
+def _fetch(raw: Path) -> list[str]:
     sums = []
+    messages = []
     for name, (url, check) in RAW_FILES.items():
         dest = raw / name
         if url is None:
@@ -146,9 +156,10 @@ def _fetch(raw: Path) -> None:
         else:
             download(url, dest, check, shrink_ok=True)
         sums.append(f"{sha256_file(dest)}  {name}")
-        print(f"fetched {name} ({dest.stat().st_size} bytes) from {url}")
+        messages.append(f"fetched {name} ({dest.stat().st_size} bytes) from {url}")
         time.sleep(1.0)
     (raw / "SHA256SUMS").write_text("\n".join(sorted(sums, key=lambda s: s.split("  ")[1])) + "\n", encoding="utf-8")
+    return messages
 
 
 def in_flash(data: Path, index: str) -> bool:
@@ -158,20 +169,25 @@ def in_flash(data: Path, index: str) -> bool:
 
 
 def build(data: Path, as_of: dt.date, *, confirm_removal: list[str] | None = None, raw: Path | None = None) -> int:
-    saved = data / "raw" / "calendars"
-    with writer_lock(saved), _staged(data) as stage:
-        _build(data, as_of, stage, raw or saved, confirm_removal)
+    raw = raw or data / "raw" / "calendars"
+    for name in RAW_FILES:
+        if name != "insee_conjoncture_rss.xml" and not (raw / name).is_file():
+            raise SystemExit(f"missing {raw / name}: run `python -m iice.calendars fetch --data {data}`")
+    index = data / "indices" / "HICPXT_EA.toml"
+    if not index.is_file():
+        raise SystemExit(f"missing {index}")
+    with writer_lock(data), _staged() as stage:
+        messages = _build(data, as_of, stage, raw, confirm_removal)
+    print(*messages, sep="\n")
     return 0
 
 
 def _build(data: Path, as_of: dt.date, stage: Callable[[Path], Path], raw: Path,
-           confirm_removal: list[str] | None) -> None:
+           confirm_removal: list[str] | None) -> list[str]:
     def text(name: str) -> str:
-        p = raw / name
-        if not p.exists():
-            raise SystemExit(f"missing {p}: run `python -m iice.calendars fetch --data {data}`")
-        return p.read_text(encoding="utf-8")
+        return (raw / name).read_text(encoding="utf-8")
 
+    messages = []
     biz.check_ecb_rule(text("ecb_t2.html"))
     first, last = TARGET2_COVERAGE
     calendars = {
@@ -198,7 +214,7 @@ def _build(data: Path, as_of: dt.date, stage: Callable[[Path], Path], raw: Path,
     for update in updates:
         update.write()
         lo, hi = update.coverage
-        print(f"business {update.path.stem}: {len(update.holidays)} holidays, coverage {lo}..{hi}")
+        messages.append(f"business {update.path.stem}: {len(update.holidays)} holidays, coverage {lo}..{hi}")
 
     ons = text("ons_release_calendar.ics")
     releases = {
@@ -210,9 +226,10 @@ def _build(data: Path, as_of: dt.date, stage: Callable[[Path], Path], raw: Path,
     }
     for index, rows in sorted(releases.items()):
         lo, hi = write_publication(stage(data / "calendars" / "publication" / f"{index}.csv"), rows, as_of)
-        print(f"publication {index}: {len(rows)} rows from the source, reference months {lo}..{hi}")
+        messages.append(f"publication {index}: {len(rows)} rows from the source, reference months {lo}..{hi}")
     for index, why in PUBLICATION_INDICES_BLOCKED.items():
-        print(f"publication {index}: no file ({why})")
+        messages.append(f"publication {index}: no file ({why})")
+    return messages
 
 
 def main(argv: list[str] | None = None) -> int:
