@@ -12,7 +12,7 @@ data/ of the source checkout (editable install), else the per-user data
 directory that ``iice fetch`` fills.
 
 ``iice fetch`` copies the definitions shipped with the package (indices,
-conventions, instruments, sources; calendars only into a directory that has none)
+conventions, instruments, sources; calendars only on first copy or its resumption)
 into that directory, deletes the unchanged definitions an earlier release shipped and
 this one dropped, then runs the sources of ``iice.ingest.registry``: every one
 in registry order, or the one named. A source whose dependency (``registry.NEEDS``)
@@ -32,6 +32,7 @@ import errno
 import hashlib
 import json
 import os
+import secrets
 import shutil
 import sys
 from contextlib import contextmanager
@@ -215,11 +216,34 @@ def _shipped_data() -> Path:
     return pkg.parents[2] / "data" if iice._is_checkout(pkg) else pkg / "data"
 
 
+def _definition_paths(root: Path) -> Iterator[Path]:
+    for path in root.rglob("*"):
+        if not any(part.startswith(".update-") for part in path.relative_to(root).parts):
+            yield path
+
+
+def _seed_calendar(src: Path, dst: Path) -> None:
+    if dst.exists():
+        return
+    backup = next(dst.parent.glob(f".update-*/old/{dst.name}"), None)
+    if backup is not None:
+        raise ValueError(f"missing {dst}: check the recovery copy at {backup} before retrying")
+    tmp = dst.parent / f".{secrets.token_hex(16)}.tmp"
+    output = tmp.open("xb")
+    try:
+        with output, src.open("rb") as source:
+            shutil.copyfileobj(source, output)
+        shutil.copystat(src, tmp)
+        os.replace(tmp, dst)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def _copy_definitions(target: Path) -> None:
     """Overwrite the target's definitions with the shipped ones: the package is authoritative.
 
-    calendars/ is the exception: the calendars source fetches newer ones, so the shipped copy only
-    seeds a target that has none; cmd_fetch checks a kept calendars/ with the sources' destinations.
+    Seed calendars only if the target has none or an interrupted copy left its marker.
+    A retry fills in missing files and leaves every existing calendar alone.
     A definition iice no longer ships (RETIRED) is deleted when its content is a shipped version,
     kept with a warning when edited; any other file of the target, the user's own, stays.
     Raises ValueError, before writing anything, when a destination is a symbolic link or resolves
@@ -229,20 +253,28 @@ def _copy_definitions(target: Path) -> None:
     root = target.resolve()
     if root == src.resolve():
         return
-    has_calendars = (target / "calendars").is_dir() and any((target / "calendars").iterdir())
-    names = [n for n in DEFINITIONS if not (n == "calendars" and has_calendars)]
+    marker = target / ".calendar-copy"
+    _refuse_links(target, [marker], "copy calendars")
+    seed = marker.is_file() or not any(p.is_file() for p in _definition_paths(target / "calendars"))
+    names = [n for n in DEFINITIONS if n != "calendars" or seed]
     shipped = [src / "sources.toml"]
     for name in names:
-        shipped += [src / name, *(src / name).rglob("*")]
+        shipped += [src / name, *_definition_paths(src / name)]
     # Sorted: every directory comes before its content, so checking each path checks every parent.
     pairs = [(s, target / s.relative_to(src)) for s in sorted(shipped)]
     retired = [p for p in RETIRED if (target / p).is_file() or (target / p).is_symlink()]
     _refuse_links(target, chain((dst for _, dst in pairs), (target / p for p in retired)), "copy the definitions")
+    if seed and not marker.is_file():
+        marker.touch(exist_ok=False)
     for s, dst in pairs:
         if s.is_dir():
             dst.mkdir(exist_ok=True)
+        elif src / "calendars" in s.parents:
+            _seed_calendar(s, dst)
         else:
             shutil.copy2(s, dst)
+    if seed:
+        marker.unlink()
     for p in retired:
         # LF bytes: a Windows git checkout (autocrlf) holds the shipped version with CRLF endings.
         if hashlib.sha256((target / p).read_bytes().replace(b"\r\n", b"\n")).hexdigest() in RETIRED[p]:
@@ -309,12 +341,15 @@ def cmd_fetch(args: argparse.Namespace) -> int:
 
 def _fetch(root: Path, source: str) -> int:
     from iice.ingest import registry
+    from iice.ingest.common import writer_lock
 
     try:
-        # Every source's destinations, before any write; lazy: a link is refused before it is walked.
-        _refuse_links(root, (p for top in WRITTEN for p in chain([root / top], (root / top).rglob("*"))), "fetch")
-        _copy_definitions(root)  # first: the calendars build reads indices/HICPXT_EA.toml in the target
-    except ValueError as e:
+        with writer_lock(root):
+            # A calendar build can roll back a first write by deleting the file.
+            paths = (p for top in WRITTEN for p in chain([root / top], (root / top).rglob("*")))
+            _refuse_links(root, paths, "fetch")
+            _copy_definitions(root)
+    except (OSError, ValueError) as e:
         _error(f"error: {e}")
         return 2
     failed: set[str] = set()

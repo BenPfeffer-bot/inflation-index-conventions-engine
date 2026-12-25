@@ -27,6 +27,10 @@ data/raw/
 /desk/
 # held by a running `iice fetch` (one writer per data directory)
 data/.fetch.lock
+# calendar writer lock and local recovery files
+data/.writer.lock
+data/.calendar-copy
+data/calendars/*/.update-*/
 
 # editor tooling
 .cache/

@@ -32,10 +32,10 @@ note = "Coverage 2021-01-01..2029-12-31: the years the feed publishes in full (n
 
 [eurostat-calendar-hicp]
 document = "Eurostat, Release calendar, Euro indicators (events feed of the page, read with a plain GET)"
-url = "https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2024-01-01T00:00:00Z&end=2027-12-31T00:00:00Z&timeZone=UTC&theme=0&category=0&keywords=&isEuroindicator=&authorInclude=&authorExclude="
+url = "https://ec.europa.eu/eurostat/news/release-calendar"
 section = "events with euroind = true: title « Flash estimate inflation euro area », period « October 2026 », start 2026-11-04 (flash); title « Inflation (HICP) », period « October 2026 », start 2026-11-18 (final)"
 retrieved_on = "2026-12-14"
-note = "Page: https://ec.europa.eu/eurostat/news/release-calendar (ESMS §8.1: « The Euro indicators release schedule is publicly available and published on Eurostat's website each year, around the end of October or early November, for the full following year. »). The events are all-day, with a placeholder time, so release_time is the euro indicators hour, 11:00 Luxembourg time written in UTC (ADR-0020). Flash and final from 2024-12: HICPXT_EA has in_flash = true, for the euro-area flash release (it publishes no HICPxT figure, ADR-0020). Rows before the feed window come from eurostat-euro-indicators-hicp and survive a rebuild. Raw file data/raw/calendars/eurostat_events.json."
+note = "The events feed at https://ec.europa.eu/eurostat/o/calendars/eventsJson uses start=2024-01-01T00:00:00Z and end=YYYY-12-31T00:00:00Z with timeZone=UTC. YYYY is the UTC year of the fetch plus one. ESMS §8.1: « The Euro indicators release schedule is publicly available and published on Eurostat's website each year, around the end of October or early November, for the full following year. » The events are all-day, with a placeholder time, so release_time is the euro indicators hour, 11:00 Luxembourg time written in UTC (ADR-0020). Flash and final from 2024-12: HICPXT_EA has in_flash = true, for the euro-area flash release (it publishes no HICPxT figure, ADR-0020). Rows before the feed window come from eurostat-euro-indicators-hicp and survive a rebuild. Raw file data/raw/calendars/eurostat_events.json."
 
 [eurostat-euro-indicators-hicp]
 document = "Eurostat, Euro indicators news releases, one page per release (URL in the source_url column of each row)"
