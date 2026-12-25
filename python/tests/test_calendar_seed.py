@@ -73,3 +73,13 @@ def test_resume_does_not_hide_a_recovery_copy(tmp_path, fetch, capsys):
     assert backup.read_bytes() == b"previous"
     assert not missing.exists()
     assert marker.exists()
+
+
+def test_orphan_temporary_file_does_not_block_a_new_copy(tmp_path, fetch):
+    orphan = tmp_path / f"calendars/business/.{'0' * 32}.tmp"
+    orphan.parent.mkdir(parents=True)
+    orphan.write_bytes(b"partial")
+    assert fetch() == 0
+    shipped = cli._shipped_data() / "calendars"
+    for path in shipped.glob("*/*.csv"):
+        assert (tmp_path / "calendars" / path.relative_to(shipped)).read_bytes() == path.read_bytes()

@@ -217,8 +217,9 @@ def _shipped_data() -> Path:
 
 
 def _definition_paths(root: Path) -> Iterator[Path]:
+    """Skip hidden files: recovery directories, and the temporary file a killed copy leaves behind."""
     for path in root.rglob("*"):
-        if not any(part.startswith(".update-") for part in path.relative_to(root).parts):
+        if not any(part.startswith(".") for part in path.relative_to(root).parts):
             yield path
 
 
