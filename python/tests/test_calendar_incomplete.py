@@ -11,6 +11,7 @@ import pytest
 
 from iice import cli
 from iice.calendars import __main__ as calendars
+from iice.calendars.common import Release, write_publication
 from iice.ingest import registry
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -64,3 +65,16 @@ def test_fetch_reports_the_calendars_a_killed_first_build_left_out(tmp_path, cal
     assert {p.relative_to(tmp_path / "calendars") for p in (tmp_path / "calendars").glob("*/*.csv")} == names
     assert kept.read_bytes() == content
     assert calls == ["fixings", "fixings", "calendars"]
+
+
+def test_publication_gap_explains_how_to_recover(tmp_path):
+    def release(month, day):
+        return Release("UKRPI", month, "final", day, "07:00", "UTC", "ons-calendar-cpi")
+
+    path = tmp_path / "UKRPI.csv"
+    write_publication(path, [release("2026-09", dt.date(2026, 10, 21))], dt.date(2026, 12, 1))
+    late = [release("2026-11", dt.date(2026, 12, 16))]
+    with pytest.raises(ValueError, match=r"2026-10.*build.*missing.*edition.*first"):
+        write_publication(path, late, dt.date(2026, 12, 1))
+    write_publication(path, [release("2026-10", dt.date(2026, 11, 18))], dt.date(2026, 12, 1))
+    assert write_publication(path, late, dt.date(2026, 12, 1)) == ("2026-09", "2026-11")
