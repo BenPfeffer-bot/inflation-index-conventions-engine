@@ -191,7 +191,10 @@ def write_publication(path: Path, rows: list[Release], as_of: dt.date) -> tuple[
     lo, hi = months[0], months[-1]
     missing = sorted(set(month_range(lo, hi)) - set(months))
     if missing:
-        raise ValueError(f"{path.name}: reference months with no release inside {lo}..{hi}: {missing}")
+        raise ValueError(
+            f"{path.name}: reference months with no release inside {lo}..{hi}: {missing}. "
+            "Rebuild from the missing official editions first, oldest to newest, then retry."
+        )
     keys = [(r.ref_month, r.release) for r in rows]
     if len(set(keys)) != len(keys):
         raise ValueError(f"{path.name}: duplicate (ref_month, release)")

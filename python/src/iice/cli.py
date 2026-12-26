@@ -19,7 +19,7 @@ in registry order, or the one named. A source whose dependency (``registry.NEEDS
 failed in the same run is skipped and counted as failed.
 
 Exit codes: 0 success, 1 error (typed engine error, golden mismatch, failed
-update, an index late for ``status``), 2 usage error (unknown issuer or source,
+update, incomplete calendars, an index late for ``status``), 2 usage error (unknown issuer or source,
 bad arguments).
 """
 
@@ -217,9 +217,16 @@ def _shipped_data() -> Path:
 
 
 def _definition_paths(root: Path) -> Iterator[Path]:
+    """Skip hidden files: recovery directories, and the temporary file a killed copy leaves behind."""
     for path in root.rglob("*"):
-        if not any(part.startswith(".update-") for part in path.relative_to(root).parts):
+        if not any(part.startswith(".") for part in path.relative_to(root).parts):
             yield path
+
+
+def _calendar_csvs(root: Path) -> set[Path]:
+    """The calendars a data directory holds, hidden files excluded as in _definition_paths."""
+    return {Path(kind, p.name) for kind in ("business", "publication")
+            for p in (root / "calendars" / kind).glob("*.csv") if p.is_file() and not p.name.startswith(".")}
 
 
 def _seed_calendar(src: Path, dst: Path) -> None:
@@ -239,11 +246,12 @@ def _seed_calendar(src: Path, dst: Path) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def _copy_definitions(target: Path) -> None:
+def _copy_definitions(target: Path) -> list[Path]:
     """Overwrite the target's definitions with the shipped ones: the package is authoritative.
 
     Seed calendars only if the target has none or an interrupted copy left its marker.
     A retry fills in missing files and leaves every existing calendar alone.
+    Returns the shipped calendars missing next to the calendar CSVs a target already holds.
     A definition iice no longer ships (RETIRED) is deleted when its content is a shipped version,
     kept with a warning when edited; any other file of the target, the user's own, stays.
     Raises ValueError, before writing anything, when a destination is a symbolic link or resolves
@@ -252,7 +260,7 @@ def _copy_definitions(target: Path) -> None:
     src = _shipped_data()
     root = target.resolve()
     if root == src.resolve():
-        return
+        return []
     marker = target / ".calendar-copy"
     _refuse_links(target, [marker], "copy calendars")
     seed = marker.is_file() or not any(p.is_file() for p in _definition_paths(target / "calendars"))
@@ -282,6 +290,8 @@ def _copy_definitions(target: Path) -> None:
         else:
             _error(f"warning: kept {p}: iice no longer ships it and this copy differs from every shipped"
                    " version; the engine still loads it, delete it unless it is yours")
+    present = _calendar_csvs(target)
+    return sorted(_calendar_csvs(src) - present) if present else []
 
 
 class FetchRefused(RuntimeError):
@@ -348,13 +358,21 @@ def _fetch(root: Path, source: str) -> int:
             # A calendar build can roll back a first write by deleting the file.
             paths = (p for top in WRITTEN for p in chain([root / top], (root / top).rglob("*")))
             _refuse_links(root, paths, "fetch")
-            _copy_definitions(root)
+            missing = _copy_definitions(root)
     except (OSError, ValueError) as e:
         _error(f"error: {e}")
         return 2
     failed: set[str] = set()
+    if missing:
+        # A rebuild would fill the gap without the shipped history, and the next fetch could not tell.
+        failed.add("calendars")
+        _error(f"error: incomplete calendars in {root / 'calendars'}: missing {', '.join(p.as_posix() for p in missing)}."
+               f" Create an empty file {root / '.calendar-copy'} and run the same command again to copy them from"
+               " the package; existing calendars are kept. Calendars are not updated until then")
     # Registry order: a source runs after the sources it needs (registry.NEEDS).
     for name in registry.SOURCES if source == "all" else [source]:
+        if name in failed:
+            continue
         broken = [n for n in registry.NEEDS.get(name, ()) if n in failed]
         if broken:
             failed.add(name)  # failed too: its own dependents are skipped in turn
