@@ -223,6 +223,12 @@ def _definition_paths(root: Path) -> Iterator[Path]:
             yield path
 
 
+def _calendar_csvs(root: Path) -> set[Path]:
+    """The calendars a data directory holds, hidden files excluded as in _definition_paths."""
+    return {Path(kind, p.name) for kind in ("business", "publication")
+            for p in (root / "calendars" / kind).glob("*.csv") if p.is_file() and not p.name.startswith(".")}
+
+
 def _seed_calendar(src: Path, dst: Path) -> None:
     if dst.exists():
         return
@@ -284,11 +290,8 @@ def _copy_definitions(target: Path) -> list[Path]:
         else:
             _error(f"warning: kept {p}: iice no longer ships it and this copy differs from every shipped"
                    " version; the engine still loads it, delete it unless it is yours")
-    if not any((target / "calendars").glob("*/*.csv")):
-        return []
-    calendars = src / "calendars"
-    return [p.relative_to(calendars) for p in sorted(calendars.glob("*/*.csv"))
-            if not (target / "calendars" / p.relative_to(calendars)).is_file()]
+    present = _calendar_csvs(target)
+    return sorted(_calendar_csvs(src) - present) if present else []
 
 
 class FetchRefused(RuntimeError):
@@ -364,8 +367,8 @@ def _fetch(root: Path, source: str) -> int:
         # A rebuild would fill the gap without the shipped history, and the next fetch could not tell.
         failed.add("calendars")
         _error(f"error: incomplete calendars in {root / 'calendars'}: missing {', '.join(p.as_posix() for p in missing)}."
-               f" Create an empty file {root / '.calendar-copy'} and run iice fetch again to copy them from the"
-               " package; existing calendars are kept. Calendars are not updated until then")
+               f" Create an empty file {root / '.calendar-copy'} and run the same command again to copy them from"
+               " the package; existing calendars are kept. Calendars are not updated until then")
     # Registry order: a source runs after the sources it needs (registry.NEEDS).
     for name in registry.SOURCES if source == "all" else [source]:
         if name in failed:

@@ -240,10 +240,14 @@ If a missing file has a recovery copy, check the reported path before retrying.
 
 A first `build` killed by `SIGKILL` can leave a partial set without this marker.
 `iice fetch` then lists the missing calendars, leaves the calendars as they are, updates
-the other sources you asked for and exits with code 1. Create an empty `DIR/.calendar-copy`
-and fetch again to copy the missing calendars from the package. A calendar that the killed
+the other sources you asked for and exits with code 1. The same report appears after an
+upgrade to a release that ships a new calendar, or if you deleted a shipped one.
+
+Create an empty `DIR/.calendar-copy` and repeat the same command, with its source and its
+`--data` option if you used one (for example `iice fetch all --data DIR`). It copies the
+missing calendars from the package and leaves the others alone. A calendar that a killed
 build did write holds only the dates of its source files. To get the shipped history as well,
-move that file elsewhere before you fetch again.
+move that file elsewhere before you repeat the command.
 
 ### Check that your data is up to date
 
