@@ -118,6 +118,20 @@ std::vector<Fixing> FixingStore::rows(const IndexId& index, const BaseId& base, 
     return it == rows_.end() ? std::vector<Fixing>{} : it->second;
 }
 
+std::vector<Month> FixingStore::non_flash_months(const IndexId& index, const BaseId& base) const {
+    std::vector<Month> months;
+    for (auto it = rows_.rbegin(); it != rows_.rend(); ++it) {
+        const auto& [key, bucket] = *it;
+        if (std::get<0>(key) != index.str() || std::get<1>(key) != base.str()) continue;
+        for (const auto& row : bucket) {
+            if (row.vintage == Vintage::Flash) continue;
+            months.push_back(row.ref_month);
+            break;
+        }
+    }
+    return months;
+}
+
 Expected<Fixing> FixingStore::get(const FixingQuery& q) const {
     const auto it = rows_.find(Key{q.index.str(), q.base.str(), month_key(q.month)});
     if (it == rows_.end() || it->second.empty()) return make_error(missing(q, "no row in the fixing store"));

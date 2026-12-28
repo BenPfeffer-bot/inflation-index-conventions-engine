@@ -414,7 +414,9 @@ can follow flash 0 from the same publisher. A revised value proves publication b
 supply the original. Neither a substitute nor a projection can fill that gap. If there are
 no regular rows, a substitute from an accepted publisher must itself have revision 0.
 A curve may fill empty or flash-only months after the last non-flash row. This boundary
-includes substitutes even when the convention rejects the publisher. A shared curve uses
+includes substitutes even when the convention rejects the publisher. Both the engine and the
+curve builder use the store's full history for the index and base, including releases that
+overlap a projection or fall beyond the last maturity. A shared curve uses
 the last available first publication of the index as its anchor. If a bond's latest eligible
 fixing is an issuer substitute, refuse projected levels for that bond until a regular fixing
 can anchor the curve again.

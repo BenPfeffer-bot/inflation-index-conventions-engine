@@ -118,12 +118,7 @@ Engine::Engine(IndexRegistry indices, FixingStore fixings, ConventionRegistry co
 
 Engine Engine::with_projection(Projection projection) const {
     Engine e = *this;
-    e.projection_history_.clear();
-    fixings_.for_each([&](const Fixing& f) {
-        if (f.index == projection.index && f.base == projection.base && f.ref_month < projection.first_month) {
-            e.projection_history_.insert(f.ref_month);
-        }
-    });
+    e.projection_history_ = fixings_.non_flash_months(projection.index, projection.base);
     e.projection_ = std::move(projection);
     return e;
 }
@@ -197,9 +192,7 @@ Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, 
     if (c.accepts_substitutes) q.accepted_substitutes = c.accepts_substitutes->value;
     auto found = fixings_.get(q);
     if (!found && projection_ && projection_->index == q.index && projection_->base == base && projection_->first_month <= m) {
-        for (const auto& row : fixings_.rows(q.index, base, m)) {
-            if (row.vintage != Vintage::Flash) return make_error(found.error());
-        }
+        if (!projection_history_.empty() && m <= projection_history_.front()) return make_error(found.error());
         const auto i = static_cast<std::size_t>((m.ym() - projection_->first_month.ym()).count());
         const std::size_t n = projection_->levels.size();
         if (i >= n) {

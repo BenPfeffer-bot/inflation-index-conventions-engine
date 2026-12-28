@@ -69,6 +69,10 @@ public:
 
     // All rows for an (index, base, month), in insertion order.
     [[nodiscard]] std::vector<Fixing> rows(const IndexId& index, const BaseId& base, const Month& month) const;
+
+    // All non-flash publication months, newest first, regardless of publisher or policy.
+    [[nodiscard]] std::vector<Month> non_flash_months(const IndexId& index, const BaseId& base) const;
+
     [[nodiscard]] std::size_t size() const noexcept { return count_; }
 
     template <class F>

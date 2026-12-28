@@ -143,3 +143,20 @@ def test_unusable_release_bounds_projections_without_anchoring_them(frozen_data,
         result = engine.index_ratio("FR001400JI88", "2026-05-01")
         assert result.projected
         assert result.value == Decimal("1.11937")
+
+
+def test_mef_after_the_last_maturity_still_bounds_the_projection(mef_data, tmp_path):
+    from iice.swap_curve import project
+
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    rows = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    path.write_text("".join(row for row in rows if not row.startswith("HICPXT_EA,2026-10,")), encoding="utf-8")
+    curve = tmp_path / "curve.csv"
+    curve.write_text(
+        "index_id,HICPXT_EA\ncurve_date,20261201\nbase_month,202510\nmaturity_years,zc_rate_percent\n1,2.00\n",
+        encoding="utf-8",
+    )
+    engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
+    with pytest.raises(iice.MissingFixing):
+        engine.index_ratio("FR001400JI88", "2027-01-01")
+    assert project(engine, curve).levels == []

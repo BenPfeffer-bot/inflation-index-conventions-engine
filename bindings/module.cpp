@@ -290,6 +290,14 @@ PYBIND11_MODULE(_core, m) {
                 return s.engine->fixings().rows(IndexId(index), s.base_or_current(index, base), to_month(month));
             },
             py::arg("index"), py::arg("month"), py::kw_only(), py::arg("base") = py::none())
+        .def("_non_flash_offsets", [](const EngineFixings& s, const Fixing& start) {
+            std::vector<int> offsets;
+            for (const Month& m : s.engine->fixings().non_flash_months(start.index, start.base)) {
+                if (m <= start.ref_month) break;
+                offsets.push_back(static_cast<int>((m.ym() - start.ref_month.ym()).count()));
+            }
+            return offsets;
+        })
         .def("__len__", [](const EngineFixings& s) { return s.engine->fixings().size(); });
 
     py::class_<BusinessCalendar>(m, "BusinessCalendar")
