@@ -114,6 +114,9 @@ by hand from `data/conventions/*.toml`. No test compares the two yet (§15).
 All `Rational`/`Decimal` operations are checked for overflow, with `__builtin_*_overflow` on
 GCC/Clang and a portable fallback on MSVC, since `__int128` is not available there. An overflow
 raises an error. It never wraps. Index levels are about 10^2–10^3 with 2–6 decimals, so int64 leaves wide margin.
+A MEF substitute is the exception: it may carry up to 15 decimals, and the validator caps its mantissa at
+`2**63 // 31`, so that the mantissa times 31 days fits in int64. Bringing two levels to a common denominator can
+still overflow, which raises the error above.
 
 ### 4.2 Index registry (`data/indices/*.toml`)
 
@@ -369,7 +372,8 @@ maturity_years,zc_rate_percent
   above 10^9 is refused.
 - There is no seasonality and no extrapolation. A month after the last maturity raises `MissingFixing`.
 - The engine reads a projected level only after the last non-flash month in the requested
-  index and base, including substitutes from publishers the bond rejects. A lone revision
+  index and base, including substitutes from publishers the bond rejects. When that month keeps the
+  curve from filling a missing month, the error names it. A lone revision
   raises `MissingFixing` even with a curve. If the bond's latest eligible fixing is a substitute,
   projected levels raise `MissingFixing` until a regular fixing can anchor the curve again.
   For a projected month the trace says « no published fixing in the data directory », even

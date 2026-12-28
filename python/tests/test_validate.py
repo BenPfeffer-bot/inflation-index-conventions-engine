@@ -235,3 +235,9 @@ def test_latest_as_of_is_not_a_fixing_policy(data):
         'value = "FirstPublication"', 'value = "LatestAsOf"', 1), encoding="utf-8")
     (e,) = errors(data)
     assert e.startswith("TIPS.toml.fixing_policy: value 'LatestAsOf' not in")
+
+
+def test_a_value_that_ends_with_a_line_break_does_not_hide_the_other_errors(data):
+    write_fixings(data, fix('"0.00\n"'), fix("315.8", "revised", 2))
+    found = "\n".join(errors(data))
+    assert "value is not a decimal string" in found and "not contiguous from 0" in found

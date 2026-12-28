@@ -208,3 +208,75 @@ def test_crosschecks_ignore_mef_in_either_row_order(tmp_path, substitute_first):
     assert aft.load_first_publications(path) == originals
     assert aft.crosscheck(sample, path) == french
     assert crosscheck.crosscheck(data) == german
+
+
+def test_mef_mantissa_leaves_room_for_a_31_day_interpolation(mef_data):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    rows = "".join(row for row in path.read_text(encoding="utf-8").splitlines(keepends=True)
+                   if not row.startswith(("HICPXT_EA,2026-10,", "HICPXT_EA,2026-11,")))
+    rows += "HICPXT_EA,2026-11,2025=100,104.09,final,0,EUROSTAT,,eurostat-hicp-api,2026-12-22\n"
+
+    def store(mantissa):
+        value = f"{str(mantissa)[:3]}.{str(mantissa)[3:]}"
+        path.write_text(rows + f"HICPXT_EA,2026-10,2025=100,{value},substitute,0,MEF,,mef-decree-101633,2026-12-01\n",
+                        encoding="utf-8")
+        return validate(mef_data).errors, iice.Engine.from_data_dir(mef_data)
+
+    largest = 2**63 // 31
+    errors, engine = store(largest)
+    assert errors == []
+    for day in range(1, 32):  # January has 31 days and starts from the October level
+        engine.reference_index("IT0005482994", f"2027-01-{day:02d}")
+    errors, engine = store(largest + 1)
+    assert any("decimal range" in message for message in errors)
+    with pytest.raises(iice.Overflow):
+        engine.reference_index("IT0005482994", "2027-01-15")
+
+
+def test_a_later_mef_row_in_another_base_does_not_bound_the_projection(mef_data, tmp_path):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    rows = path.read_text(encoding="utf-8").replace("2026-11,2025=100,", "2026-11,2015=100,").splitlines(keepends=True)
+    path.write_text("".join(row for row in rows if not row.startswith("HICPXT_EA,2026-10,")), encoding="utf-8")
+    curve = tmp_path / "curve.csv"
+    curve.write_text(
+        "index_id,HICPXT_EA\ncurve_date,20261201\nbase_month,202510\nmaturity_years,zc_rate_percent\n1,2.00\n",
+        encoding="utf-8",
+    )
+    engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
+    for isin, ratio in (("FR001400JI88", "1.13949"), ("IT0005482994", "1.22133")):
+        result = engine.index_ratio(isin, "2027-01-01")
+        assert (result.value, result.projected) == (Decimal(ratio), True)
+
+
+def test_error_names_the_later_month_that_bounds_the_projection(mef_data):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    rows = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    path.write_text("".join(row for row in rows if not row.startswith("HICPXT_EA,2026-10,")), encoding="utf-8")
+    curve = Path(__file__).resolve().parents[2] / "examples" / "desk_curve.csv"
+    engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
+    for date, month in (("2027-01-01", "2026-10"), ("2027-02-01", "2026-11")):
+        with pytest.raises(iice.MissingFixing, match=f"for {month} .* the swap curve projects only after 2026-11"):
+            engine.reference_index("FR001400JI88", date)
+
+
+def test_a_mef_value_with_thousands_of_digits_is_reported(mef_data):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    rows = path.read_text(encoding="utf-8")
+    path.write_text(rows.replace("103.50123,", "9" * 4301 + ","), encoding="utf-8")
+    assert any("decimal range" in message for message in validate(mef_data).errors)
+    path.write_text(rows.replace("103.50123,", "0" * 4300 + "104.30,"), encoding="utf-8")
+    assert validate(mef_data).errors == []
+
+
+def test_blocked_projection_also_names_the_end_of_a_shorter_curve(mef_data, tmp_path):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    rows = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    path.write_text("".join(row for row in rows if not row.startswith("HICPXT_EA,2026-10,")), encoding="utf-8")
+    curve = tmp_path / "curve.csv"
+    curve.write_text(
+        "index_id,HICPXT_EA\ncurve_date,20251201\nbase_month,202509\nmaturity_years,zc_rate_percent\n1,2.00\n",
+        encoding="utf-8",
+    )
+    engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
+    with pytest.raises(iice.MissingFixing, match="only after 2026-11, .* and nothing after 2026-09"):
+        engine.reference_index("FR001400JI88", "2027-01-01")

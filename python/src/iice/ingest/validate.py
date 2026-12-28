@@ -464,9 +464,11 @@ def validate(data: Path) -> Report:
                     rep.err(where, f"unknown base {row['base']}")
                 if not _MONTH.match(row["ref_month"]):
                     rep.err(where, "bad ref_month")
-                if not _DEC.match(row["value"]):
+                # Read as text: int, and Decimal without its C version, refuse more than 4300 digits.
+                digits = row["value"].replace(".", "").lstrip("0")
+                if not _DEC.fullmatch(row["value"]):
                     rep.err(where, "value is not a decimal string")
-                elif Decimal(row["value"]) <= 0:
+                elif digits.startswith("-") or not any(map(int, digits)):
                     rep.err(where, f"value {row['value']} is not positive")
                 else:
                     # Fewer decimals is legitimate: older publications (BLS before 2007, INSEE) were less precise.
@@ -476,8 +478,10 @@ def validate(data: Path) -> Report:
                     mef = (row["index_id"], row["vintage"], row["publisher"]) == ("HICPXT_EA", "substitute", "MEF")
                     if mef and places > 15:
                         rep.err(where, "MEF substitute exceeds the decimal range for interpolation (at most 15 decimal places)")
-                    elif mef and Decimal(row["value"].replace(".", "")) >= 2**63:
-                        rep.err(where, "substitute exceeds the decimal range of the engine")
+                    # Interpolation multiplies the mantissa by the days of the month, up to 31, in int64.
+                    elif mef and (len(digits) > 18 or int(digits) > 2**63 // 31):
+                        rep.err(where, "MEF substitute exceeds the decimal range for interpolation "
+                                       f"(at most {2**63 // 31} without the decimal point)")
                     elif not mef and isinstance(published, int) and places > published:
                         rep.err(where, f"value {row['value']} has {places} decimals, the index publishes {published}")
                 if row["vintage"] not in VINTAGES:

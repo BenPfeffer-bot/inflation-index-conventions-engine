@@ -375,6 +375,23 @@ def test_a_stored_row_with_a_later_revision_is_not_dated(desk):
         ("100.66", 0), ("100.60", 1), ("100.66", 2)]
 
 
+def test_revised_mef_substitutes_do_not_stop_the_final_from_being_dated(desk):
+    desk.online(_before_february(), _feed())
+    with (desk.out / "HICPXT_EA.csv").open("a", encoding="utf-8") as file:
+        for revision, value in enumerate(("100.50123", "100.50456")):
+            file.write(f"HICPXT_EA,2026-02,2025=100,{value},substitute,{revision},MEF,,mef-decree-101633,2026-03-10\n")
+    assert desk.online(_served(), _feed()) == FEB
+
+
+def test_the_eurostat_release_does_not_date_another_publishers_final(desk):
+    desk.online(_before_february(), _feed())
+    with (desk.out / "HICPXT_EA.csv").open("a", encoding="utf-8") as file:
+        file.write("HICPXT_EA,2026-02,2025=100,100.05,final,0,MEF,,mef-decree-101633,2026-03-10\n")
+    desk.online(_served(), _feed())
+    assert {f.publisher: f.published_on for f in desk.rows() if (f.ref_month, f.base) == ("2026-02", "2025=100")} == {
+        "EUROSTAT": MOVED, "MEF": ""}
+
+
 def test_a_final_still_to_come_is_not_dated(desk):
     feed = _feed("2099-03-18").replace("February 2026", "February 2099")
     assert desk.online(_served("18/03/99 11:00:00", "2099-02,100.66,,"), feed) == {}
