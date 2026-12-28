@@ -504,3 +504,17 @@ TEST(EdgeCases, AcceptedSubstituteCannotReplaceAMissingOriginalAfterPublication)
         EXPECT_EQ(result.error().code, ErrorCode::MissingFixing);
     }
 }
+
+TEST(EdgeCases, ProjectionCannotReplaceTheOriginalSubstitute) {
+    ConvSpec spec;
+    spec.accepts_substitutes = R"(["MEF"])";
+    const auto eng = EngineBuilder()
+                         .index("TESTIDX", "B")
+                         .fixing("TESTIDX", "2024-01", "B", "100.02", Vintage::Substitute, 1, "", "MEF")
+                         .convention(spec)
+                         .build()
+                         .with_projection(two_months_from("2024-01"));
+    auto result = eng.reference_index_for_convention(ConventionId("TEST_EI"), D("2024-04-01"));
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().code, ErrorCode::MissingFixing);
+}

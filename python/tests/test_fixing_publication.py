@@ -82,17 +82,15 @@ def test_only_eligible_publishers_participate_in_the_tie_break(frozen_data, tmp_
 
 
 @pytest.mark.parametrize("isin", ["FR001400JI88", "IT0005482994"])
-@pytest.mark.parametrize("stage", ["revised,1", "flash,0"])
+@pytest.mark.parametrize("stage", ["revised,1", "flash,0", "final,0", None])
 def test_swap_curve_only_projects_an_unpublished_month(frozen_data, tmp_path, stage, isin):
     data = shutil.copytree(frozen_data, tmp_path / "data")
     path = data / "fixings" / "HICPXT_EA.csv"
     header = path.read_text(encoding="utf-8").splitlines()[0]
-    path.write_text(
-        f"{header}\n"
-        "HICPXT_EA,2025-12,2025=100,100.61,final,0,EUROSTAT,,test,2026-02-25\n"
-        f"HICPXT_EA,2026-01,2025=100,100.02,{stage},EUROSTAT,,test,2026-02-25\n",
-        encoding="utf-8",
-    )
+    rows = [header, "HICPXT_EA,2025-12,2025=100,100.61,final,0,EUROSTAT,,test,2026-02-25"]
+    if stage:
+        rows.append(f"HICPXT_EA,2026-01,2025=100,100.02,{stage},EUROSTAT,,test,2026-02-25")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
     curve = tmp_path / "curve.csv"
     curve.write_text(
         "index_id,HICPXT_EA\ncurve_date,20260225\nbase_month,202512\nmaturity_years,zc_rate_percent\n1,2.00\n",
@@ -100,9 +98,14 @@ def test_swap_curve_only_projects_an_unpublished_month(frozen_data, tmp_path, st
     )
     engine = iice.Engine.from_data_dir(data, swap_curve=curve)
     projection = project(engine, curve)
-    if stage == "flash,0":
+    if stage in (None, "flash,0"):
         assert projection.first_month == "2026-01"
         assert engine.index_ratio(isin, "2026-03-02").projected
+    elif stage == "final,0":
+        assert projection.first_month == "2026-02"
+        result = engine.index_ratio(isin, "2026-03-02")
+        assert not result.projected
+        assert result.value == iice.Engine.from_data_dir(data).index_ratio(isin, "2026-03-02").value
     else:
         with pytest.raises(iice.MissingFixing, match="first publication"):
             engine.index_ratio(isin, "2026-03-02")
