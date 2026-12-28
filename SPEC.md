@@ -362,14 +362,14 @@ maturity_years,zc_rate_percent
   rate between -100 and 100, with a decimal point or a decimal comma. Dates and months are written with or
   without dashes. Empty lines and lines that start with `#` are skipped.
 - `I(base_month + 12n) = I(base_month) x (1 + rate_n)^n`. The projected months start after the last month
-  with a published value that is not a flash. From that value to the first later point, and between points,
-  the index is log-linear in the number of months. Levels are computed in `Decimal` and rounded to
+  with a non-flash row. The last available first publication anchors the curve. From that value
+  to the first later point, and between points, the index is log-linear in the number of months. Levels are computed in `Decimal` and rounded to
   6 decimals, half-even. They are in the current base of the index. A level under 10^-6 or
   above 10^9 is refused.
 - There is no seasonality and no extrapolation. A month after the last maturity raises `MissingFixing`.
-- The engine reads a projected level only when the store answers `MissingFixing`, so a published fixing
-  always wins. Published means held by the store: a fixing that is out but missing from the data directory is
-  projected too, and the trace says « no published fixing in the data directory ».
+- The engine reads a projected level only for a month with no non-flash row in the requested
+  index and base. A lone revision raises `MissingFixing` even with a curve. A fixing that is out
+  but missing from the data directory is projected too, and the trace says « no published fixing in the data directory ».
 - `Result.projected` carries the mark. `str(result)` and `result.value` are the number alone.
 - Swaps that start from an index interpolated between two months are not covered. A full date in
   `base_month` and a `USCPI_U_NSA` curve are refused.
