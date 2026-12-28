@@ -206,3 +206,15 @@ TEST(FixingStorePolicy, OnlyAnOriginalFlashCanPrecedeAFinalNumberedOne) {
         EXPECT_EQ(first.error().code, ErrorCode::MissingFixing);
     }
 }
+
+TEST(FixingStore, NonFlashMonthsKeepsEachBaseApart) {
+    FixingStore s;
+    Fixing rebased = row("2026-09", "104.30", Vintage::Final, 0);
+    rebased.base = BaseId("2025=100");
+    ASSERT_TRUE(s.add(rebased).has_value());
+    ASSERT_TRUE(s.add(row("2026-08", "133.10", Vintage::Final, 0)).has_value());
+    ASSERT_TRUE(s.add(row("2026-11", "133.50", Vintage::Substitute, 0, "", "MEF")).has_value());
+    const IndexId index("HICPXT_EA");
+    EXPECT_EQ(s.non_flash_months(index, BaseId("2025=100")), (std::vector<Month>{M("2026-09")}));
+    EXPECT_EQ(s.non_flash_months(index, BaseId("2015=100")), (std::vector<Month>{M("2026-11"), M("2026-08")}));
+}
