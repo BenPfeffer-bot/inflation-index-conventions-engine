@@ -1,0 +1,55 @@
+import datetime as dt
+import shutil
+
+import pytest
+
+import iice
+
+
+@pytest.mark.parametrize("isin", ["FR001400JI88", "IT0005482994"])
+@pytest.mark.parametrize(("stage", "with_flash"), [
+    ("revised,1", False), ("revised,0", False), ("final,1", False), ("revised,1", True), ("final,2", True),
+])
+def test_revision_alone_cannot_set_the_index_ratio(frozen_data, tmp_path, isin, stage, with_flash):
+    data = shutil.copytree(frozen_data, tmp_path / "data")
+    path = data / "fixings" / "HICPXT_EA.csv"
+    header = path.read_text(encoding="utf-8").splitlines()[0]
+    flash = ""
+    if with_flash:
+        flash = "HICPXT_EA,2026-01,2025=100,99.99,flash,0,EUROSTAT,,eurostat-hicp-api,2026-11-30\n"
+    path.write_text(
+        f"{header}\n{flash}"
+        "HICPXT_EA,2025-12,2025=100,100.61,final,0,EUROSTAT,,eurostat-hicp-api,2026-11-30\n"
+        f"HICPXT_EA,2026-01,2025=100,100.02,{stage},EUROSTAT,,eurostat-hicp-api,2026-11-30\n",
+        encoding="utf-8",
+    )
+    engine = iice.Engine.from_data_dir(data)
+    latest = engine.fixings.get("HICPXT_EA", "2026-01", base="2025=100", policy="latest_including_flash")
+    assert latest.published == "100.02"
+    with pytest.raises(iice.MissingFixing, match="first publication") as exc:
+        engine.index_ratio(isin, "2026-03-02")
+    assert exc.value.month == "2026-01"
+    assert exc.value.policy == "FirstPublication"
+
+
+def test_publication_instant_preserves_utc_and_date(frozen_data):
+    store = iice.Engine.from_data_dir(frozen_data).fixings
+    fixing = store.get("HICPXT_EA", "2026-10", base="2025=100")
+    assert fixing.published_on == dt.date(2026, 11, 18)
+    assert fixing.published_at == dt.datetime(2026, 11, 18, 10, tzinfo=dt.timezone.utc)
+    assert fixing.published_at.tzinfo is dt.timezone.utc
+
+
+@pytest.mark.parametrize("stamp", ["", "2026-02-25", "2026-02-25T00:00:00Z", "2026-02-25T21:04:59Z"])
+def test_publication_precision_in_rows(frozen_data, tmp_path, stamp):
+    data = shutil.copytree(frozen_data, tmp_path / "data")
+    path = data / "fixings" / "HICPXT_EA.csv"
+    header = path.read_text(encoding="utf-8").splitlines()[0]
+    path.write_text(
+        f"{header}\nHICPXT_EA,2026-01,2025=100,100.01,final,0,EUROSTAT,{stamp},eurostat-hicp-api,2026-11-30\n",
+        encoding="utf-8",
+    )
+    store = iice.Engine.from_data_dir(data).fixings
+    fixing, = store.rows("HICPXT_EA", "2026-01", base="2025=100")
+    assert fixing.published_on == (dt.date(2026, 2, 25) if stamp else None)
+    assert fixing.published_at == (dt.datetime.fromisoformat(stamp) if "T" in stamp else None)

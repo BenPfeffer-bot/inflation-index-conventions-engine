@@ -178,7 +178,12 @@ Eurostat later revised this value to 128.91. `rows` lists every published vintag
 `fixing_policy` field of each convention says which vintage its bonds use, and the engine applies
 it for you. `docs/DECISIONS.md` (ADR-0010) explains how iice stores vintages.
 
-A `Fixing` also carries its source.
+If only a revision is available, the default policy raises `MissingFixing`. Use
+`policy="latest_including_flash"` to inspect the latest value.
+
+A `Fixing` carries its source and publication date (`published_on`). When the source supplies
+a UTC instant, `published_at` is a timezone-aware UTC `datetime`. A date alone or an empty
+field gives `published_at = None`.
 
 ```pycon
 >>> f = eng.fixings.get("HICPXT_EA", "2025-12")

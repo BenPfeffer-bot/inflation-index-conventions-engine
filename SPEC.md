@@ -160,7 +160,9 @@ HICPXT_EA,2026-01,2025=100,"101.23",final,0,EUROSTAT,2026-02-25,eurostat-hicp-ap
   same month, where 0 is the first publication of that vintage.
 - Query API: `store.get(index, month, base, policy)` where `policy` ∈
   - `FirstPublication`: the first non-flash value ever published. It is the contractual default
-    for most linkers, to verify per convention.
+    for most linkers, to verify per convention. A revised row cannot supply the original.
+    If the lowest non-flash revision is positive, the first publication is missing, except
+    for revision 1 following the same publisher's flash 0.
   - `Final`: the first value tagged final, or an error if it is not yet final.
   - `LatestIncludingFlash`: the latest value, flash values included.
 - Flash values are never returned unless the policy names them explicitly.
@@ -174,7 +176,8 @@ HICPXT_EA,2026-01,2025=100,"101.23",final,0,EUROSTAT,2026-02-25,eurostat-hicp-ap
   automatically (ADR-0007).
 - If nothing matches, the error is `MissingFixing{index, base, month, policy}`.
 - The store has no cut by publication date. `published_on` is kept as data only (§15). It is a date
-  or a UTC instant `YYYY-MM-DDTHH:MM:SSZ`; the core keeps the date (ADR-0020).
+  or a UTC instant `YYYY-MM-DDTHH:MM:SSZ`. The core keeps the date in `Fixing.published_on`
+  and the full instant, when supplied, in `Fixing.published_at` (ADR-0026).
 
 ### 4.4 Conventions (`data/conventions/*.toml`)
 

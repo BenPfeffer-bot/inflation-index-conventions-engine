@@ -154,6 +154,13 @@ Expected<Fixing> FixingStore::get(const FixingQuery& q) const {
                                                            : "only a flash value exists and the policy does not name flash"));
             }
             const Fixing* first = *std::min_element(regular.begin(), regular.end(), first_published);
+            // A final may follow a flash numbered zero. A revised row is never the original.
+            const bool follows_flash = first->revision == 1 && std::any_of(flash.begin(), flash.end(), [first](const Fixing* f) {
+                return f->revision == 0 && f->publisher == first->publisher;
+            });
+            if (first->vintage == Vintage::Revised || (first->revision > 0 && !follows_flash)) {
+                return make_error(missing(q, "only a revision is available, the first publication is missing"));
+            }
             return *first;
         }
         case FixingPolicy::Final: {

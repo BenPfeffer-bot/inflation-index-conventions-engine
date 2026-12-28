@@ -33,6 +33,7 @@ struct Fixing {
     std::optional<Date> published_on;
     SourceKey source;
     std::optional<Date> retrieved_on;
+    std::optional<std::string> published_at;  // YYYY-MM-DDTHH:MM:SSZ, only when supplied
 };
 
 // Which published value a query selects (SPEC §4.3).
