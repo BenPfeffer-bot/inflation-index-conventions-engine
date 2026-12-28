@@ -60,7 +60,7 @@ def test_mef_precision(mef_data):
     assert validate(mef_data).errors == []
 
 
-@pytest.mark.parametrize("value", ["103.50123456789012345", "0.0000000000000000001"])
+@pytest.mark.parametrize("value", ["103.50123456789012345", "0.0000000000000000001", "10000.000000000000000"])
 def test_mef_substitute_must_fit_the_engine_decimal(mef_data, value):
     path = mef_data / "fixings" / "HICPXT_EA.csv"
     path.write_text(path.read_text(encoding="utf-8").replace("103.50123,", value + ","), encoding="utf-8")
@@ -145,7 +145,8 @@ def test_unusable_release_bounds_projections_without_anchoring_them(frozen_data,
         assert result.value == Decimal("1.11937")
 
 
-def test_mef_after_the_last_maturity_still_bounds_the_projection(mef_data, tmp_path):
+@pytest.mark.parametrize(("extra_point", "months"), [("", 0), ("2,2.00\n", 11)])
+def test_mef_bounds_the_projection_regardless_of_last_maturity(mef_data, tmp_path, extra_point, months):
     from iice.swap_curve import project
 
     path = mef_data / "fixings" / "HICPXT_EA.csv"
@@ -153,10 +154,57 @@ def test_mef_after_the_last_maturity_still_bounds_the_projection(mef_data, tmp_p
     path.write_text("".join(row for row in rows if not row.startswith("HICPXT_EA,2026-10,")), encoding="utf-8")
     curve = tmp_path / "curve.csv"
     curve.write_text(
-        "index_id,HICPXT_EA\ncurve_date,20261201\nbase_month,202510\nmaturity_years,zc_rate_percent\n1,2.00\n",
+        "index_id,HICPXT_EA\ncurve_date,20261201\nbase_month,202510\nmaturity_years,zc_rate_percent\n1,2.00\n" + extra_point,
         encoding="utf-8",
     )
     engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
-    with pytest.raises(iice.MissingFixing):
-        engine.index_ratio("FR001400JI88", "2027-01-01")
-    assert project(engine, curve).levels == []
+    for isin in ("FR001400JI88", "IT0005482994"):
+        with pytest.raises(iice.MissingFixing):
+            engine.index_ratio(isin, "2027-01-01")
+    assert len(project(engine, curve).levels) == months
+
+
+@pytest.mark.parametrize("kind", ["substitute,0,ISDA", "final,0,MEF"])
+def test_precision_exception_requires_both_mef_and_substitute(mef_data, kind):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    path.write_text(path.read_text(encoding="utf-8").replace("substitute,0,MEF", kind), encoding="utf-8")
+    assert any("the index publishes 2" in message for message in validate(mef_data).errors)
+
+
+def test_mef_interpolation_precision_limit(mef_data):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    rows = path.read_text(encoding="utf-8")
+    path.write_text(rows.replace("103.50123,", "103.5012345678901237,"), encoding="utf-8")
+    assert any("15 decimal places" in message for message in validate(mef_data).errors)
+    path.write_text(rows.replace("103.50123,", "103.501234567890123,"), encoding="utf-8")
+    assert validate(mef_data).errors == []
+    engine = iice.Engine.from_data_dir(mef_data)
+    assert engine.reference_index("IT0005482994", "2027-01-15").value == Decimal("104.20249")
+
+
+def test_projection_error_identifies_the_month_of_the_substitute(mef_data):
+    curve = Path(__file__).resolve().parents[2] / "examples" / "desk_curve.csv"
+    engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
+    with pytest.raises(iice.MissingFixing, match="MEF substitute for 2026-11"):
+        engine.reference_index("IT0005482994", "2028-05-01")
+
+
+@pytest.mark.parametrize("substitute_first", [False, True])
+def test_crosschecks_ignore_mef_in_either_row_order(tmp_path, substitute_first):
+    pytest.importorskip("openpyxl")
+    from iice.golden import crosscheck
+
+    tests = Path(__file__).parent
+    sample = tests / "fixtures" / "aft" / "switch"
+    data = shutil.copytree(tests.parents[1] / "data", tmp_path / "data")
+    path = data / "fixings" / "HICPXT_EA.csv"
+    originals = aft.load_first_publications(path)
+    french = aft.crosscheck(sample, path)
+    german = crosscheck.crosscheck(data)
+    rows = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    rows.insert(1 if substitute_first else len(rows),
+                "HICPXT_EA,2025-12,2025=100,103.50123,substitute,0,MEF,,mef-decree-101633,2026-01-01\n")
+    path.write_text("".join(rows), encoding="utf-8")
+    assert aft.load_first_publications(path) == originals
+    assert aft.crosscheck(sample, path) == french
+    assert crosscheck.crosscheck(data) == german

@@ -474,7 +474,9 @@ def validate(data: Path) -> Report:
                     published = indices.get(row["index_id"], {}).get("published_decimals")
                     # Article 16 gives no rounding rule for the MEF substitute.
                     mef = (row["index_id"], row["vintage"], row["publisher"]) == ("HICPXT_EA", "substitute", "MEF")
-                    if mef and (places > 18 or Decimal(row["value"].replace(".", "")) >= 2**63):
+                    if mef and places > 15:
+                        rep.err(where, "MEF substitute exceeds the decimal range for interpolation (at most 15 decimal places)")
+                    elif mef and Decimal(row["value"].replace(".", "")) >= 2**63:
                         rep.err(where, "substitute exceeds the decimal range of the engine")
                     elif not mef and isinstance(published, int) and places > published:
                         rep.err(where, f"value {row['value']} has {places} decimals, the index publishes {published}")

@@ -295,7 +295,7 @@ def load_first_publications(fixings: Path) -> dict[tuple[str, str], tuple[str, s
     """(month, base) -> (value, source_key) for revision 0."""
     with open(fixings, newline="", encoding="utf-8") as fh:
         return {(r["ref_month"], r["base"]): (r["value"], r["source_key"])
-                for r in csv.DictReader(fh) if r["revision"] == "0"}
+                for r in csv.DictReader(fh) if r["revision"] == "0" and r["vintage"] != "substitute"}
 
 
 def ipch_series(path: Path) -> dict[str, dict[str, Decimal]]:

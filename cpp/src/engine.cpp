@@ -210,7 +210,8 @@ Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, 
                 if (!prior) continue;
                 if (prior->vintage != Vintage::Substitute) break;
                 Error e = found.error();
-                e.message += ", the swap curve cannot project from a " + prior->publisher + " substitute";
+                e.message += ", the swap curve cannot project from a " + prior->publisher + " substitute for " +
+                             month.to_string();
                 return make_error(std::move(e));
             }
         }
