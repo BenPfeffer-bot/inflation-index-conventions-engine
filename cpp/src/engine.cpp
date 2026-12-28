@@ -194,6 +194,9 @@ Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, 
     if (c.accepts_substitutes) q.accepted_substitutes = c.accepts_substitutes->value;
     auto found = fixings_.get(q);
     const bool curve = projection_ && projection_->index == q.index && projection_->base == base;
+    const auto curve_end = [this] {
+        return projection_->first_month.plus_months(static_cast<int>(projection_->levels.size()) - 1);
+    };
     if (!found && curve && !projection_history_.empty() && m <= projection_history_.front()) {
         Error e = found.error();
         // An older gap stays out of the curve's reach: a later regular fixing anchors it after that month.
@@ -206,6 +209,7 @@ Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, 
         if (held_back) {
             e.message += ", and the swap curve projects only after " + projection_history_.front().to_string() +
                          ", the last month with a non-flash value";
+            if (curve_end() < m) e.message += ", and nothing after " + curve_end().to_string();
         }
         return make_error(std::move(e));
     }
@@ -214,8 +218,7 @@ Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, 
         const std::size_t n = projection_->levels.size();
         if (i >= n) {
             Error e = found.error();
-            e.message += ", and the swap curve projects nothing after " +
-                         projection_->first_month.plus_months(static_cast<int>(n) - 1).to_string();
+            e.message += ", and the swap curve projects nothing after " + curve_end().to_string();
             return make_error(std::move(e));
         }
         // The shared index curve cannot start from a convention-specific substitute.
