@@ -9,8 +9,8 @@ The file has two columns, separated by « , » or « ; »::
     1,1.00
     2,1.50
 
-I(base_month + 12n) = I(base_month) x (1 + rate_n)^n. From the last published fixing to the first later
-point, and between points, the index is log-linear in the number of months. There is no seasonality and
+I(base_month + 12n) = I(base_month) x (1 + rate_n)^n. From the last available first publication
+to the first later point, and between points, the index is log-linear in months (ADR-0026). There is no seasonality and
 no extrapolation.
 
 The file is confidential: nothing here writes, logs or sends it, and an error names the file, the line

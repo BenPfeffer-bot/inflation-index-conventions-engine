@@ -112,3 +112,34 @@ def test_unaccepted_row_cannot_hide_the_last_mef_substitute(mef_data):
         file.write("HICPXT_EA,2026-12,2025=100,105.43,final,0,EUROSTAT,,test,2027-01-01\n")
     engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
     assert engine.reference_index("IT0005482994", "2027-04-01").projected
+
+
+@pytest.mark.parametrize(("month", "row"), [
+    ("2026-01", "substitute,0,MEF"),
+    ("2026-02", "substitute,0,MEF"),
+    ("2026-01", "revised,1,EUROSTAT"),
+])
+def test_unusable_release_bounds_projections_without_anchoring_them(frozen_data, tmp_path, month, row):
+    data = shutil.copytree(frozen_data, tmp_path / "data")
+    path = data / "fixings" / "HICPXT_EA.csv"
+    header = path.read_text(encoding="utf-8").splitlines()[0]
+    path.write_text(
+        f"{header}\n"
+        "HICPXT_EA,2025-11,2025=100,100.43,final,0,EUROSTAT,,test,2026-03-01\n"
+        "HICPXT_EA,2025-12,2025=100,100.61,final,0,EUROSTAT,,test,2026-03-01\n"
+        f"HICPXT_EA,{month},2025=100,100.02,{row},,test,2026-03-01\n",
+        encoding="utf-8",
+    )
+    curve = tmp_path / "curve.csv"
+    curve.write_text(
+        "index_id,HICPXT_EA\ncurve_date,20260301\nbase_month,202511\nmaturity_years,zc_rate_percent\n1,2.00\n",
+        encoding="utf-8",
+    )
+    engine = iice.Engine.from_data_dir(data, swap_curve=curve)
+    with pytest.raises(iice.MissingFixing):
+        engine.index_ratio("FR001400JI88", "2026-03-02")
+    if month == "2026-01":
+        # February lies two months along the 11-month segment from December to November.
+        result = engine.index_ratio("FR001400JI88", "2026-05-01")
+        assert result.projected
+        assert result.value == Decimal("1.11937")

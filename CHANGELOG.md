@@ -16,6 +16,8 @@ First public release.
   keeps the date.
 
 - BTP€i accepts a supplied MEF substitute when Eurostat is late (decree 101633, art. 16).
+  A substitute bounds the projection period even for a convention that rejects its publisher.
+  Shared swap curves cannot continue a bond series from an issuer-specific substitute.
 - The C++20 core is pure and deterministic. It uses no network and ships no market data.
   Values are exact decimals, `decimal.Decimal` in Python and never `float`.
 - Reference index and index ratio for each supported family. An optional audit trace,

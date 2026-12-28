@@ -60,7 +60,7 @@ int stage(Vintage v) {
     return 5;
 }
 
-// Both orders are total over one bucket: (vintage, revision, publisher) is unique there,
+// The order is total over one bucket: (vintage, revision, publisher) is unique there,
 // and an unknown publication date sorts before every known one.
 // Chronological order: vintage stage, revision, publication date, publisher.
 bool earlier(const Fixing* a, const Fixing* b) {
