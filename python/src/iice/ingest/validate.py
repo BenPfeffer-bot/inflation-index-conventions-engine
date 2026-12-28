@@ -476,8 +476,10 @@ def validate(data: Path) -> Report:
                     mef = (row["index_id"], row["vintage"], row["publisher"]) == ("HICPXT_EA", "substitute", "MEF")
                     if mef and places > 15:
                         rep.err(where, "MEF substitute exceeds the decimal range for interpolation (at most 15 decimal places)")
-                    elif mef and Decimal(row["value"].replace(".", "")) >= 2**63:
-                        rep.err(where, "substitute exceeds the decimal range of the engine")
+                    # Interpolation multiplies the mantissa by the days of the month, up to 31, in int64.
+                    elif mef and int(row["value"].replace(".", "")) > 2**63 // 31:
+                        rep.err(where, "MEF substitute exceeds the decimal range for interpolation "
+                                       f"(at most {2**63 // 31} without the decimal point)")
                     elif not mef and isinstance(published, int) and places > published:
                         rep.err(where, f"value {row['value']} has {places} decimals, the index publishes {published}")
                 if row["vintage"] not in VINTAGES:

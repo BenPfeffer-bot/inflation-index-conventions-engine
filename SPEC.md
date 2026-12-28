@@ -114,6 +114,8 @@ by hand from `data/conventions/*.toml`. No test compares the two yet (§15).
 All `Rational`/`Decimal` operations are checked for overflow, with `__builtin_*_overflow` on
 GCC/Clang and a portable fallback on MSVC, since `__int128` is not available there. An overflow
 raises an error. It never wraps. Index levels are about 10^2–10^3 with 2–6 decimals, so int64 leaves wide margin.
+A MEF substitute is the exception: it may carry up to 15 decimals, and the validator caps its mantissa at
+`2**63 // 31`, so that an interpolation over 31 days cannot overflow.
 
 ### 4.2 Index registry (`data/indices/*.toml`)
 

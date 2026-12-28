@@ -18,7 +18,8 @@ The only precision loss is an explicit `RoundingRule` from the convention. Pytho
 `decimal.Decimal`.
 Consequences: the code does not use `__int128`, which MSVC lacks, so overflow checks use compiler
 builtins with a portable fallback. Index values are around 10^2–10^3 with at most 6 decimals,
-which leaves a wide margin in int64.
+which leaves a wide margin in int64. A MEF substitute is the exception, with at most 15 decimals: the
+validator caps its mantissa at `2**63 // 31`, so that an interpolation over 31 days cannot overflow.
 
 ## ADR-0003. Errors as values (`Expected<T, Error>`) in the C++ API
 Status: Accepted (2026-11-30).
