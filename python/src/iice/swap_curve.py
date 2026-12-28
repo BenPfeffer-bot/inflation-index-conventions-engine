@@ -9,8 +9,8 @@ The file has two columns, separated by « , » or « ; »::
     1,1.00
     2,1.50
 
-I(base_month + 12n) = I(base_month) x (1 + rate_n)^n. From the last published fixing to the first later
-point, and between points, the index is log-linear in the number of months. There is no seasonality and
+I(base_month + 12n) = I(base_month) x (1 + rate_n)^n. From the last available first publication
+to the first later point, and between points, the index is log-linear in months (ADR-0026). There is no seasonality and
 no extrapolation.
 
 The file is confidential: nothing here writes, logs or sends it, and an error names the file, the line
@@ -143,14 +143,12 @@ def project(engine: Engine, path: Union[str, os.PathLike[str]]) -> Projection:
             raise bad(table.line + 1, "maturity_years", "the swap curve has no maturity")
 
         # A revision without its original blocks projection for that month but cannot anchor the curve.
-        last, fixing, first = 0, start, 1
-        for n in range(max(levels), 0, -1):
-            ref = _add(month, n)
-            if not any(row.vintage != "flash" for row in engine.fixings.rows(index.value, ref)):
-                continue
-            first = max(first, n + 1)
+        offsets = engine.fixings._non_flash_offsets(start)
+        first = min(offsets[0], max(levels)) + 1 if offsets else 1
+        last, fixing = 0, start
+        for n in offsets:
             try:
-                fixing = engine.fixings.get(index.value, ref)
+                fixing = engine.fixings.get(index.value, _add(month, n))
             except MissingFixing:
                 continue
             last = n

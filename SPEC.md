@@ -368,9 +368,12 @@ maturity_years,zc_rate_percent
   Levels are computed in `Decimal` and rounded to 6 decimals, half-even. They are in the current base of the index. A level under 10^-6 or
   above 10^9 is refused.
 - There is no seasonality and no extrapolation. A month after the last maturity raises `MissingFixing`.
-- The engine reads a projected level only for a month with no non-flash row in the requested
-  index and base. A lone revision raises `MissingFixing` even with a curve. A fixing that is out
-  but missing from the data directory is projected too, and the trace says « no published fixing in the data directory ».
+- The engine reads a projected level only after the last non-flash month in the requested
+  index and base, including substitutes from publishers the bond rejects. A lone revision
+  raises `MissingFixing` even with a curve. If the bond's latest eligible fixing is a substitute,
+  projected levels raise `MissingFixing` until a regular fixing can anchor the curve again.
+  For a projected month the trace says « no published fixing in the data directory », even
+  if the fixing is already out but missing from the directory.
 - `Result.projected` carries the mark. `str(result)` and `result.value` are the number alone.
 - Swaps that start from an index interpolated between two months are not covered. A full date in
   `base_month` and a `USCPI_U_NSA` curve are refused.

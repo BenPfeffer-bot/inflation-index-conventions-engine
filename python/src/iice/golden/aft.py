@@ -295,7 +295,7 @@ def load_first_publications(fixings: Path) -> dict[tuple[str, str], tuple[str, s
     """(month, base) -> (value, source_key) for revision 0."""
     with open(fixings, newline="", encoding="utf-8") as fh:
         return {(r["ref_month"], r["base"]): (r["value"], r["source_key"])
-                for r in csv.DictReader(fh) if r["revision"] == "0"}
+                for r in csv.DictReader(fh) if r["revision"] == "0" and r["vintage"] != "substitute"}
 
 
 def ipch_series(path: Path) -> dict[str, dict[str, Decimal]]:
@@ -388,7 +388,7 @@ def ratio_inputs_report(data: Path) -> tuple[dict[str, int], list[str]]:
     from iice.ingest.common import read_fixings
 
     fix = {(f.ref_month, f.base): f.value
-           for f in read_fixings(data / "fixings" / "HICPXT_EA.csv") if f.revision == 0}
+           for f in read_fixings(data / "fixings" / "HICPXT_EA.csv") if f.revision == 0 and f.vintage != "substitute"}
     basis: dict[tuple[str, str], str] = {}
     for p in (data / "instruments").glob("FR*.toml"):
         with open(p, "rb") as fh:

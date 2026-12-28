@@ -118,6 +118,7 @@ Engine::Engine(IndexRegistry indices, FixingStore fixings, ConventionRegistry co
 
 Engine Engine::with_projection(Projection projection) const {
     Engine e = *this;
+    e.projection_history_ = fixings_.non_flash_months(projection.index, projection.base);
     e.projection_ = std::move(projection);
     return e;
 }
@@ -191,9 +192,7 @@ Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, 
     if (c.accepts_substitutes) q.accepted_substitutes = c.accepts_substitutes->value;
     auto found = fixings_.get(q);
     if (!found && projection_ && projection_->index == q.index && projection_->base == base && projection_->first_month <= m) {
-        for (const auto& row : fixings_.rows(q.index, base, m)) {
-            if (row.vintage != Vintage::Flash) return make_error(found.error());
-        }
+        if (!projection_history_.empty() && m <= projection_history_.front()) return make_error(found.error());
         const auto i = static_cast<std::size_t>((m.ym() - projection_->first_month.ym()).count());
         const std::size_t n = projection_->levels.size();
         if (i >= n) {
@@ -201,6 +200,20 @@ Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, 
             e.message += ", and the swap curve projects nothing after " +
                          projection_->first_month.plus_months(static_cast<int>(n) - 1).to_string();
             return make_error(std::move(e));
+        }
+        // The shared index curve cannot start from a convention-specific substitute.
+        if (!q.accepted_substitutes.empty()) {
+            auto anchor = q;
+            for (const Month& month : projection_history_) {
+                anchor.month = month;
+                const auto prior = fixings_.get(anchor);
+                if (!prior) continue;
+                if (prior->vintage != Vintage::Substitute) break;
+                Error e = found.error();
+                e.message += ", the swap curve cannot project from a " + prior->publisher + " substitute for " +
+                             month.to_string();
+                return make_error(std::move(e));
+            }
         }
         const Decimal& value = projection_->levels[i];
         if (trace) {

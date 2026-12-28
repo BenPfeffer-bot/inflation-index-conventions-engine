@@ -53,7 +53,8 @@ public:
     Engine(IndexRegistry indices, FixingStore fixings, ConventionRegistry conventions, InstrumentRegistry instruments,
            CalendarSet calendars = {}, PublicationSet publications = {});
 
-    // A copy of this engine that reads `projection` for the months without a published fixing.
+    // A copy that reads `projection` only after the last non-flash month for the index and base.
+    // A bond whose latest eligible fixing is a substitute cannot use the shared projection.
     [[nodiscard]] Engine with_projection(Projection projection) const;
 
     // Reference index for an instrument at a date (SPEC §5.1).
@@ -114,6 +115,7 @@ private:
     CalendarSet calendars_;
     PublicationSet publications_;
     std::optional<Projection> projection_;
+    std::vector<Month> projection_history_;
 };
 
 // Convention fields read by each computation, in trace order.

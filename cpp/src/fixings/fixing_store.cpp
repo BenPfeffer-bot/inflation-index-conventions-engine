@@ -60,7 +60,7 @@ int stage(Vintage v) {
     return 5;
 }
 
-// Both orders are total over one bucket: (vintage, revision, publisher) is unique there,
+// The order is total over one bucket: (vintage, revision, publisher) is unique there,
 // and an unknown publication date sorts before every known one.
 // Chronological order: vintage stage, revision, publication date, publisher.
 bool earlier(const Fixing* a, const Fixing* b) {
@@ -116,6 +116,20 @@ Expected<void> FixingStore::add(Fixing f) {
 std::vector<Fixing> FixingStore::rows(const IndexId& index, const BaseId& base, const Month& month) const {
     const auto it = rows_.find(Key{index.str(), base.str(), month_key(month)});
     return it == rows_.end() ? std::vector<Fixing>{} : it->second;
+}
+
+std::vector<Month> FixingStore::non_flash_months(const IndexId& index, const BaseId& base) const {
+    std::vector<Month> months;
+    for (auto it = rows_.rbegin(); it != rows_.rend(); ++it) {
+        const auto& [key, bucket] = *it;
+        if (std::get<0>(key) != index.str() || std::get<1>(key) != base.str()) continue;
+        for (const auto& row : bucket) {
+            if (row.vintage == Vintage::Flash) continue;
+            months.push_back(row.ref_month);
+            break;
+        }
+    }
+    return months;
 }
 
 Expected<Fixing> FixingStore::get(const FixingQuery& q) const {

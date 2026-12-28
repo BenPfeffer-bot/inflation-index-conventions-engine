@@ -518,3 +518,48 @@ TEST(EdgeCases, ProjectionCannotReplaceTheOriginalSubstitute) {
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error().code, ErrorCode::MissingFixing);
 }
+
+TEST(EdgeCases, UnacceptedSubstituteBlocksProjectionForItsMonth) {
+    const auto eng = EngineBuilder()
+                         .index("TESTIDX", "B")
+                         .fixing("TESTIDX", "2024-01", "B", "100.02", Vintage::Substitute, 0, "", "MEF")
+                         .convention(ConvSpec{})
+                         .build()
+                         .with_projection(two_months_from("2024-01"));
+    auto result = eng.reference_index_for_convention(ConventionId("TEST_EI"), D("2024-04-01"));
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().code, ErrorCode::MissingFixing);
+}
+
+TEST(EdgeCases, OverlappingProjectionUsesTheLatestEligibleAnchor) {
+    ConvSpec spec;
+    spec.accepts_substitutes = R"(["MEF"])";
+    for (bool final : {false, true}) {
+        EngineBuilder builder;
+        builder.index("TESTIDX", "B")
+            .fixing("TESTIDX", "2024-01", "B", "105.12", Vintage::Substitute, 0, "", "MEF")
+            .convention(spec);
+        if (final) builder.fixing("TESTIDX", "2024-02", "B", "105.43");
+        const auto eng = builder.build().with_projection(two_months_from(final ? "2024-02" : "2024-01"));
+        const auto result = eng.reference_index_for_convention(ConventionId("TEST_EI"), D(final ? "2024-06-01" : "2024-05-01"));
+        EXPECT_EQ(result.has_value(), final);
+        if (result) {
+            EXPECT_TRUE(result->projected);
+            EXPECT_EQ(result->value.value.to_string(), "106.50000");
+        } else {
+            EXPECT_EQ(result.error().code, ErrorCode::MissingFixing);
+        }
+    }
+}
+
+TEST(EdgeCases, ExplicitProjectionCannotFillAGapBeforeALaterRelease) {
+    const auto eng = EngineBuilder()
+                         .index("TESTIDX", "B")
+                         .fixing("TESTIDX", "2024-03", "B", "105.12", Vintage::Substitute, 0, "", "MEF")
+                         .convention(ConvSpec{})
+                         .build()
+                         .with_projection(two_months_from("2024-01"));
+    auto result = eng.reference_index_for_convention(ConventionId("TEST_EI"), D("2024-04-01"));
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().code, ErrorCode::MissingFixing);
+}

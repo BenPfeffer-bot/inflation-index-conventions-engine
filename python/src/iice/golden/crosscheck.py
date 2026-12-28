@@ -42,7 +42,8 @@ def month_minus(d: dt.date, n: int) -> str:
 def crosscheck(data_dir: Path) -> tuple[list[dict], dict[str, int]]:
     fixings: dict[tuple[str, str], list] = {}
     for f in read_fixings(data_dir / "fixings" / f"{INDEX_ID}.csv"):
-        fixings.setdefault((f.ref_month, f.base), []).append(f)
+        if f.vintage != "substitute":
+            fixings.setdefault((f.ref_month, f.base), []).append(f)
     results = []
     counts = {"checked": 0, "first_ok": 0, "first_gap": 0, "missing": 0, "current_differs": 0}
     for path in sorted((data_dir / "golden" / "finanzagentur").glob("archiv_*.csv")):

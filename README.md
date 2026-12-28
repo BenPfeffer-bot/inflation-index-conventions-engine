@@ -229,7 +229,8 @@ projected. Keep `r.projected` beside the value when you store it or pass it on.
 
 - At a maturity of n years, the index is `I(base_month) x (1 + rate)^n`.
 - Between two maturities, the index grows at a constant monthly rate. The first stretch starts at the last
-  published fixing, so the series does not jump there.
+  available first publication of the index (ADR-0026). If a bond last used an issuer substitute,
+  the engine refuses to continue that series from the shared curve.
 - A published fixing always wins. The curve changes nothing on a date that published fixings cover.
 
 ### Limits

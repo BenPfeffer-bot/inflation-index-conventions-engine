@@ -53,7 +53,7 @@ def raw_ref(d: dt.date, fix: dict[tuple[str, str], str], base: str) -> Fraction 
 
 def analyse(data: Path) -> tuple[dict[str, int], list[str], list[str]]:
     fix = {(f.ref_month, f.base): f.value
-           for f in read_fixings(data / "fixings" / f"{INDEX_ID}.csv") if f.revision == 0}
+           for f in read_fixings(data / "fixings" / f"{INDEX_ID}.csv") if f.revision == 0 and f.vintage != "substitute"}
     basis: dict[tuple[str, str], str] = {}
     for p in (data / "instruments").glob("*.toml"):
         with open(p, "rb") as fh:

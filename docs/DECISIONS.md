@@ -341,8 +341,8 @@ Decision: B, the smaller one. The store, its policies and the fixings schema do 
   `fetch` and `status` take no curve.
 - `iice.swap_curve` computes in `Decimal` and hands the core one value per month, rounded to 6 decimals.
   I(base + 12n) = I(base) x (1 + s_n)^n, where I(base) is the first publication in the current base of the
-  index. The index is log-linear in months between points. The first segment starts at the last published
-  month, flash excluded, so the series has no jump there.
+  index. The index is log-linear in months between points. The first segment starts at the last available
+  first publication (ADR-0026).
 - A published fixing always wins. Published means held by the store: with old data the curve also replaces
   a fixing that is already out, and iice cannot see it. The trace therefore says « no published fixing in
   the data directory », and the README asks the desk to fetch first. A month after the last maturity is a
@@ -413,4 +413,10 @@ Under `FirstPublication`, take revision 0 of a provisional or final value. A fin
 can follow flash 0 from the same publisher. A revised value proves publication but cannot
 supply the original. Neither a substitute nor a projection can fill that gap. If there are
 no regular rows, a substitute from an accepted publisher must itself have revision 0.
-A curve may fill empty or flash-only months after the last non-flash row.
+A curve may fill empty or flash-only months after the last non-flash row. This boundary
+includes substitutes even when the convention rejects the publisher. Both the engine and the
+curve builder use the store's full history for the index and base, including releases that
+overlap a projection or fall beyond the last maturity. A shared curve uses
+the last available first publication of the index as its anchor. If a bond's latest eligible
+fixing is an issuer substitute, refuse projected levels for that bond until a regular fixing
+can anchor the curve again.
