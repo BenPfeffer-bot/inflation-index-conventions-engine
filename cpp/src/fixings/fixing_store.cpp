@@ -69,7 +69,7 @@ bool earlier(const Fixing* a, const Fixing* b) {
            std::tie(sb, b->revision, b->published_on, b->publisher);
 }
 
-// FirstPublication: the smallest revision among non-flash rows; ties (one
+// FirstPublication: the smallest revision among eligible rows; ties (one
 // revision 0 per vintage) go to the earlier vintage stage, then the earlier
 // publication date.
 bool first_published(const Fixing* a, const Fixing* b) {
@@ -143,24 +143,30 @@ Expected<Fixing> FixingStore::get(const FixingQuery& q) const {
     // only under LatestIncludingFlash, which then takes the latest substitute revision).
     const bool latest = q.policy == FixingPolicy::LatestIncludingFlash;
     const bool flash_eligible = latest && !flash.empty();
-    if (regular.empty() && !flash_eligible && !substitutes.empty()) {
+    if (q.policy != FixingPolicy::FirstPublication && regular.empty() && !flash_eligible && !substitutes.empty()) {
         return latest ? *substitutes.back() : *substitutes.front();
     }
 
     switch (q.policy) {
         case FixingPolicy::FirstPublication: {
-            if (regular.empty()) {
+            const auto& candidates = regular.empty() ? substitutes : regular;
+            if (candidates.empty()) {
                 return make_error(missing(q, flash.empty() ? "no non-flash value and no accepted substitute"
                                                            : "only a flash value exists and the policy does not name flash"));
             }
-            const Fixing* first = *std::min_element(regular.begin(), regular.end(), first_published);
-            // A final may follow a flash numbered zero. A revised row is never the original.
-            const bool follows_flash = first->revision == 1 && std::any_of(flash.begin(), flash.end(), [first](const Fixing* f) {
-                return f->revision == 0 && f->publisher == first->publisher;
-            });
-            if (first->vintage == Vintage::Revised || (first->revision > 0 && !follows_flash)) {
-                return make_error(missing(q, "only a revision is available, the first publication is missing"));
+            const Fixing* first = nullptr;
+            for (const Fixing* f : candidates) {
+                if (f->vintage == Vintage::Revised) continue;
+                // A final may be numbered 1 after the same publisher's flash 0.
+                if (f->revision != 0) {
+                    if (f->vintage != Vintage::Final || f->revision != 1) continue;
+                    if (!std::any_of(flash.begin(), flash.end(), [f](const Fixing* prior) {
+                            return prior->revision == 0 && prior->publisher == f->publisher;
+                        })) continue;
+                }
+                if (!first || first_published(f, first)) first = f;
             }
+            if (!first) return make_error(missing(q, "only a revision is available, the first publication is missing"));
             return *first;
         }
         case FixingPolicy::Final: {

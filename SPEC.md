@@ -161,8 +161,8 @@ HICPXT_EA,2026-01,2025=100,"101.23",final,0,EUROSTAT,2026-02-25,eurostat-hicp-ap
 - Query API: `store.get(index, month, base, policy)` where `policy` ∈
   - `FirstPublication`: the first non-flash value ever published. It is the contractual default
     for most linkers, to verify per convention. A revised row cannot supply the original.
-    If the lowest non-flash revision is positive, the first publication is missing, except
-    for revision 1 following the same publisher's flash 0.
+    Only revision 0 qualifies, including for accepted substitutes. A final numbered 1
+    also qualifies when the same publisher supplied flash 0.
   - `Final`: the first value tagged final, or an error if it is not yet final.
   - `LatestIncludingFlash`: the latest value, flash values included.
 - Flash values are never returned unless the policy names them explicitly.

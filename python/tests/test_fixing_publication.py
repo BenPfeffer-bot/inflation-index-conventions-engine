@@ -53,3 +53,28 @@ def test_publication_precision_in_rows(frozen_data, tmp_path, stamp):
     fixing, = store.rows("HICPXT_EA", "2026-01", base="2025=100")
     assert fixing.published_on == (dt.date(2026, 2, 25) if stamp else None)
     assert fixing.published_at == (dt.datetime.fromisoformat(stamp) if "T" in stamp else None)
+
+
+def test_revision_of_a_substitute_cannot_set_the_index_ratio(frozen_data, tmp_path):
+    data = shutil.copytree(frozen_data, tmp_path / "data")
+    path = data / "fixings" / "USCPI_U_NSA.csv"
+    rows = path.read_text(encoding="utf-8").replace(",substitute,0,", ",substitute,1,")
+    path.write_text(rows, encoding="utf-8")
+    engine = iice.Engine.from_data_dir(data)
+    with pytest.raises(iice.MissingFixing, match="first publication"):
+        engine.index_ratio("US91282CDC29", "2026-01-01")
+
+
+def test_only_eligible_publishers_participate_in_the_tie_break(frozen_data, tmp_path):
+    data = shutil.copytree(frozen_data, tmp_path / "data")
+    path = data / "fixings" / "HICPXT_EA.csv"
+    header = path.read_text(encoding="utf-8").splitlines()[0]
+    path.write_text(
+        f"{header}\n"
+        "HICPXT_EA,2026-01,2025=100,99.99,flash,0,EUROSTAT,,test,2026-11-30\n"
+        "HICPXT_EA,2026-01,2025=100,100.01,final,1,EUROSTAT,,test,2026-11-30\n"
+        "HICPXT_EA,2026-01,2025=100,100.02,final,1,AAA,,test,2026-11-30\n",
+        encoding="utf-8",
+    )
+    store = iice.Engine.from_data_dir(data).fixings
+    assert store.get("HICPXT_EA", "2026-01", base="2025=100").publisher == "EUROSTAT"
