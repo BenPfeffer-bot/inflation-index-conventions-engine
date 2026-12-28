@@ -63,6 +63,7 @@ it: with half-even, 12,396 golden rows differ (SPEC §13, Q5).
 | `aft-oatei-page` | AFT, OAT€is key figures page (opened in a browser because the site blocks automated clients) | https://www.aft.gouv.fr/en/oateuroi-key-figures |
 | `aft-oatei-coef` | AFT, OAT€i indexation coefficients up to 1 Jan 2027 (XLSX, linked from `aft-oatei-page`) | https://www.aft.gouv.fr/en/oateuroi-key-figures |
 | `aft-oatei-ipch` | AFT, long series of first-published HICP indices (XLSX, source Euroclear, linked from `aft-oatei-page`) | https://www.aft.gouv.fr/en/oateuroi-key-figures |
+| `mef-decree-101633` | MEF, decree 101633 of 19 December 2022, art. 16, pp. 10–12 | https://www.dt.mef.gov.it/export/sites/sitodt/modules/documenti_it/debito_pubblico/normativa_spalla_destra/Decreto-di-massima-per-le-aste-dei-Titoli-di-Stato-del-19.12.2022-n.-0101633-e-s.m.i.pdf |
 | `mef-btpei` | MEF Dipartimento del Tesoro, BTP€i page, §2.1–2.5 | https://www.dt.mef.gov.it/it/debito_pubblico/titoli_di_stato/quali_sono_titoli/btpei/ |
 | `mef-rebase-2025` | MEF, Nota sul ribasamento dell'indice IAPC 2025=100 | https://www.dt.mef.gov.it/export/sites/sitodt/modules/documenti_it/debito_pubblico/coefficienti_indicizzazione/BTPi-Nota-sul-ribasamento-dellIndice-IAPC-2025100.pdf |
 | `bund-ilb-2015` | Finanzagentur, Emissionsbedingungen ILB, 2 Jun 2015 | https://www.deutsche-finanzagentur.de/fileadmin/user_upload/Institutionelle-investoren/emissionsbedingungen/de/Emissionsbedingungen_ILB_2015_dt.pdf |
@@ -158,12 +159,17 @@ and were read visually.
 | Ratio rounding | T6→R5 | `mef-btpei` §2.1 | « troncato alla sesta cifra decimale e arrotondato alla quinta. » | VERIFIED |
 | Principal floor | par if CI < 1 at maturity (early redemption: ≤ 1) | `mef-btpei` §2.5 | « Qualora il valore del coefficiente [...] sia minore dell'unità, l'importo del capitale da rimborsare sarà pari al valore nominale » | VERIFIED |
 | Coupon floor | none stated | `mef-btpei` | — | UNVERIFIED |
-| Missing fixing | substitute index (Is), not adjusted later; formula not extracted | `mef-btpei` §2.4 | « si utilizzerà l'Indice Sostitutivo (Is) [...] non sono rettificati. » | trigger VERIFIED, formula UNVERIFIED |
+| Missing fixing | If Eurostat is late, IS(n) = IE(n−1) × (IE(n−1) / IE(n−13))^(1/12). Only supplied `substitute` rows from `MEF` are eligible. | `mef-decree-101633` art. 16, pp. 11–12 | « Il Ministero dell’Economia e delle Finanze provvede a rendere noti, [...] gli elementi necessari per il calcolo degli importi dovuti. » | VERIFIED. No rounding specified for IS. The engine never computes it (ADR-0007). |
 | Revised fixing | pre-revision index kept | `mef-btpei` §2.3 | « si continuerà ad utilizzare l'indice pubblicato prima della revisione. » | VERIFIED |
 | Rebasing 2015→2025 | CRB = IE Dec 2025 (2025=100) / IE Dec 2025 (2015=100, 128.89), unrounded; base IR × CRB then T6→R5; new CIs from 1 Mar 2026 | `mef-rebase-2025` §1–3 | « CRB è la chiave di ribasamento [...] presa senza arrotondamenti » / « ottenuto troncando il risultato alla sesta cifra decimale e arrotondando alla quinta cifra. » | VERIFIED |
 | Switch date | new coefficients from 1 March 2026 (one day before the AFT and the Finanzagentur) | `mef-rebase-2025` §3 | « dal 1° marzo 2026 in poi, sono ottenuti troncando alla sesta cifra decimale e arrotondando alla quinta » | VERIFIED |
 | Switch 2005→2015 | new coefficients from 1 Mar 2016, base IR × CRB with HICPxT December 2015 in base 2005 = 117.21. Earlier dates need 2005=100 fixings, which the store does not hold, so the engine refuses them | `mef-rebase-2015` point 3 | « dal 1° Marzo 2016 in poi » | VERIFIED |
 | Golden coverage | 31,697 MEF coefficients exact (20 bonds, 1,052 monthly CSV files, 2020-01-01 to 2026-12-31). Nothing is left out of those files. The MEF pages publish CSV files from 2020 only, so 2016-03-01 to 2019-12-31 has no golden row | `mef-coefficienti-b2015`; `mef-coefficienti-b2025` | — | — |
+
+Article 16 applies the substitute to interest and principal paid before Eurostat publishes the
+definitive index. Later payments use that index. Earlier payments stand. The engine selects from
+the supplied rows without a publication cutoff. To replay an earlier payment, supply the data
+available at that payment, since a regular fixing takes precedence over a substitute.
 
 ## DBR€i / OBL€i (Germany, Finanzagentur)
 

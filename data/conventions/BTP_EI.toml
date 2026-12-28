@@ -90,3 +90,10 @@ value = "error"
 source = "project-policy"
 status = "VERIFIED"
 note = "Issuer substitute exists (mef-btpei §2.4: « si utilizzerà l’Indice Sostitutivo (Is), calcolato mediante la seguente formula: IS m = IE m-1 * ( IE m-1 / IE m-13 ) 1/12 [...] Eventuali pagamenti effettuati sulla base dell’indice sostitutivo non sono rettificati. »). ADR-0007: substitutes are data, never computed automatically."
+
+[accepts_substitutes]
+value = ["MEF"]
+source = "mef-decree-101633"
+status = "VERIFIED"
+extract = "Il Ministero dell’Economia e delle Finanze provvede a rendere noti, [...] gli elementi necessari per il calcolo degli importi dovuti."
+note = "Article 16, pp. 11–12. If Eurostat is late, use the MEF substitute for payments before the definitive release. Subsequent payments use the definitive index. Earlier payments stand. Supply the published level as a fixing (ADR-0007)."

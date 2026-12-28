@@ -24,3 +24,9 @@ document = "MEF Dipartimento del Tesoro, Coefficienti di indicizzazione BTP€i,
 url = "https://www.dt.mef.gov.it/it/debito_pubblico/dati_statistici/coefficienti_di_indicizzazione_btpei/"
 section = "bond pages (outstanding and archivio), CSV files 2026; daily rows and footer « Il valore dell'Inflazione di Riferimento al tempo base [...] espresso in base 2025=100 ». Each file, URL and sha256 in data/golden/mef/manifest.csv"
 retrieved_on = "2026-12-01"
+
+[mef-decree-101633]
+document = "MEF Dipartimento del Tesoro, Decreto di massima per le aste dei Titoli di Stato, 19 December 2022, no. 101633, as amended"
+url = "https://www.dt.mef.gov.it/export/sites/sitodt/modules/documenti_it/debito_pubblico/normativa_spalla_destra/Decreto-di-massima-per-le-aste-dei-Titoli-di-Stato-del-19.12.2022-n.-0101633-e-s.m.i.pdf"
+section = "Title IV, article 16, pp. 10–12 (substitute formula on p. 11, payments and disclosure on p. 12)"
+retrieved_on = "2026-12-28"
