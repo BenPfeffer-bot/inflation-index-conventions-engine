@@ -256,6 +256,11 @@ PYBIND11_MODULE(_core, m) {
         .def_property_readonly("revision", [](const Fixing& f) { return f.revision; })
         .def_property_readonly("publisher", [](const Fixing& f) { return f.publisher; })
         .def_property_readonly("published_on", [](const Fixing& f) { return py_date(f.published_on); })
+        .def_property_readonly("published_at", [](const Fixing& f) -> py::object {
+            if (!f.published_at) return py::none();
+            static py::object cls = py::module_::import("datetime").attr("datetime");
+            return cls.attr("fromisoformat")(*f.published_at);
+        })
         .def_property_readonly("source_key", [](const Fixing& f) { return f.source.str(); })
         .def_property_readonly("retrieved_on", [](const Fixing& f) { return py_date(f.retrieved_on); })
         .def("__repr__", [](const Fixing& f) {

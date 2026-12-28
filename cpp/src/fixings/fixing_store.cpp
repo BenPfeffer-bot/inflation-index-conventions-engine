@@ -69,13 +69,13 @@ bool earlier(const Fixing* a, const Fixing* b) {
            std::tie(sb, b->revision, b->published_on, b->publisher);
 }
 
-// FirstPublication: the smallest revision among non-flash rows; ties (one
-// revision 0 per vintage) go to the earlier vintage stage, then the earlier
-// publication date.
-bool first_published(const Fixing* a, const Fixing* b) {
-    const int sa = stage(a->vintage), sb = stage(b->vintage);
-    return std::tie(a->revision, sa, a->published_on, a->publisher) <
-           std::tie(b->revision, sb, b->published_on, b->publisher);
+bool is_original(const Fixing& f, const std::vector<const Fixing*>& flash) {
+    if (f.vintage == Vintage::Revised) return false;
+    if (f.revision == 0) return true;
+    if (f.vintage != Vintage::Final || f.revision != 1) return false;
+    return std::any_of(flash.begin(), flash.end(), [&f](const Fixing* prior) {
+        return prior->revision == 0 && prior->publisher == f.publisher;
+    });
 }
 
 // A final and its revisions are one publication chain (python/src/iice/ingest/common.py _chain).
@@ -139,22 +139,25 @@ Expected<Fixing> FixingStore::get(const FixingQuery& q) const {
     std::sort(flash.begin(), flash.end(), earlier);
     std::sort(substitutes.begin(), substitutes.end(), earlier);
 
-    // Substitutes stand in only when the index itself has no eligible value (a flash counts
-    // only under LatestIncludingFlash, which then takes the latest substitute revision).
+    // A revision proves publication and rules out substitutes even if the original is missing.
+    // A flash counts as publication only under LatestIncludingFlash.
     const bool latest = q.policy == FixingPolicy::LatestIncludingFlash;
     const bool flash_eligible = latest && !flash.empty();
-    if (regular.empty() && !flash_eligible && !substitutes.empty()) {
+    if (q.policy != FixingPolicy::FirstPublication && regular.empty() && !flash_eligible && !substitutes.empty()) {
         return latest ? *substitutes.back() : *substitutes.front();
     }
 
     switch (q.policy) {
         case FixingPolicy::FirstPublication: {
-            if (regular.empty()) {
+            const auto& candidates = regular.empty() ? substitutes : regular;
+            if (candidates.empty()) {
                 return make_error(missing(q, flash.empty() ? "no non-flash value and no accepted substitute"
                                                            : "only a flash value exists and the policy does not name flash"));
             }
-            const Fixing* first = *std::min_element(regular.begin(), regular.end(), first_published);
-            return *first;
+            for (const Fixing* f : candidates) {
+                if (is_original(*f, flash)) return *f;
+            }
+            return make_error(missing(q, "only a revision is available, the first publication is missing"));
         }
         case FixingPolicy::Final: {
             for (const Fixing* f : regular) {

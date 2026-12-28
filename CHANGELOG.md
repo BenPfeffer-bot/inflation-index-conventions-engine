@@ -10,6 +10,11 @@ First public release.
 
 ### Engine
 
+- `FirstPublication` raises `MissingFixing` for a revision without its original, even when
+  a swap curve covers the month.
+- `Fixing.published_at` exposes the release instant in UTC when available. `published_on`
+  keeps the date.
+
 - The C++20 core is pure and deterministic. It uses no network and ships no market data.
   Values are exact decimals, `decimal.Decimal` in Python and never `float`.
 - Reference index and index ratio for each supported family. An optional audit trace,

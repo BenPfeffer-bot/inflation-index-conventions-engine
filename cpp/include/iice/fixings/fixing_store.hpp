@@ -33,10 +33,11 @@ struct Fixing {
     std::optional<Date> published_on;
     SourceKey source;
     std::optional<Date> retrieved_on;
+    std::optional<std::string> published_at;  // YYYY-MM-DDTHH:MM:SSZ, only when supplied
 };
 
 // Which published value a query selects (SPEC §4.3).
-//   FirstPublication      first non-flash value ever published
+//   FirstPublication      original non-flash value, never a revision
 //   Final                 the first value tagged final; error if not yet final
 //   LatestIncludingFlash  latest value, flash values included
 // Flash values are only ever returned by a policy that names them.
@@ -52,7 +53,7 @@ struct FixingQuery {
     BaseId base;
     Month month;
     FixingPolicy policy = FixingPolicy::FirstPublication;
-    // Publishers whose `substitute` rows may be used when no regular value exists.
+    // Publishers whose `substitute` rows may be used in the absence of regular rows, revisions included.
     std::vector<std::string> accepted_substitutes;
 };
 
@@ -63,7 +64,7 @@ public:
     // Fails with DataFormat on a duplicate (index, base, month, vintage, revision, publisher).
     Expected<void> add(Fixing f);
 
-    // MissingFixing{index, base, month, policy} when nothing matches.
+    // MissingFixing{index, base, month, policy} when no row qualifies, including a missing original.
     [[nodiscard]] Expected<Fixing> get(const FixingQuery& q) const;
 
     // All rows for an (index, base, month), in insertion order.

@@ -26,9 +26,9 @@ import re
 from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
 from itertools import pairwise
 from pathlib import Path
-from typing import NamedTuple, Optional, Union
+from typing import NamedTuple, Union
 
-from ._core import DataFormat, Engine, Error, Fixing, IoError, UnknownIndex
+from ._core import DataFormat, Engine, Error, IoError, MissingFixing, UnknownIndex
 
 FIELDS = ("index_id", "curve_date", "base_month", "maturity_years")
 RATE = "zc_rate_percent"
@@ -121,7 +121,7 @@ def project(engine: Engine, path: Union[str, os.PathLike[str]]) -> Projection:
     except UnknownIndex:
         refused = bad(index.line, "index_id", "unknown index")
     except Error:
-        refused = bad(base_month.line, "base_month", "the data directory has no published fixing for this month in the"
+        refused = bad(base_month.line, "base_month", "the data directory has no first publication for this month in the"
                                                      " current base of the index")
     if refused:
         raise refused
@@ -142,18 +142,24 @@ def project(engine: Engine, path: Union[str, os.PathLike[str]]) -> Projection:
         if not levels:
             raise bad(table.line + 1, "maturity_years", "the swap curve has no maturity")
 
-        def published(n: int) -> Optional[Fixing]:
+        # A revision without its original blocks projection for that month but cannot anchor the curve.
+        last, fixing, first = 0, start, 1
+        for n in range(max(levels), 0, -1):
+            ref = _add(month, n)
+            if not any(row.vintage != "flash" for row in engine.fixings.rows(index.value, ref)):
+                continue
+            first = max(first, n + 1)
             try:
-                return engine.fixings.get(index.value, _add(month, n))
-            except Error:
-                return None
-
-        last, fixing = next((n, f) for n in range(max(levels), -1, -1) if (f := published(n)))
+                fixing = engine.fixings.get(index.value, ref)
+            except MissingFixing:
+                continue
+            last = n
+            break
         curve = [(last, fixing.value), *((n, level) for n, level in sorted(levels.items()) if n > last)]
         projected = []
         for (m0, v0), (m1, v1) in pairwise(curve):
             growth = (v1 / v0).ln() / (m1 - m0)
             projected += [format((v0 * (growth * k).exp()).quantize(QUANTUM, ROUND_HALF_EVEN), "f")
-                          for k in range(1, m1 - m0 + 1)]
+                          for k in range(max(1, first - m0), m1 - m0 + 1)]
     source = f"swap curve of {day.isoformat()}, base month {month}, no seasonality"
-    return Projection(index.value, start.base, _add(month, last + 1), projected, source)
+    return Projection(index.value, start.base, _add(month, first), projected, source)

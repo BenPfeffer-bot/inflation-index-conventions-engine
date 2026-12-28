@@ -160,7 +160,10 @@ HICPXT_EA,2026-01,2025=100,"101.23",final,0,EUROSTAT,2026-02-25,eurostat-hicp-ap
   same month, where 0 is the first publication of that vintage.
 - Query API: `store.get(index, month, base, policy)` where `policy` ∈
   - `FirstPublication`: the first non-flash value ever published. It is the contractual default
-    for most linkers, to verify per convention.
+    for most linkers, to verify per convention. A revised row cannot supply the original.
+    Only revision 0 qualifies, including for accepted substitutes. A final numbered 1
+    also qualifies when the same publisher supplied flash 0. A revision proves publication,
+    so a missing original raises `MissingFixing` even with an accepted substitute or a curve.
   - `Final`: the first value tagged final, or an error if it is not yet final.
   - `LatestIncludingFlash`: the latest value, flash values included.
 - Flash values are never returned unless the policy names them explicitly.
@@ -174,7 +177,8 @@ HICPXT_EA,2026-01,2025=100,"101.23",final,0,EUROSTAT,2026-02-25,eurostat-hicp-ap
   automatically (ADR-0007).
 - If nothing matches, the error is `MissingFixing{index, base, month, policy}`.
 - The store has no cut by publication date. `published_on` is kept as data only (§15). It is a date
-  or a UTC instant `YYYY-MM-DDTHH:MM:SSZ`; the core keeps the date (ADR-0020).
+  or a UTC instant `YYYY-MM-DDTHH:MM:SSZ`. The core keeps the date in `Fixing.published_on`
+  and the full instant, when supplied, in `Fixing.published_at` (ADR-0026).
 
 ### 4.4 Conventions (`data/conventions/*.toml`)
 
@@ -359,14 +363,14 @@ maturity_years,zc_rate_percent
   rate between -100 and 100, with a decimal point or a decimal comma. Dates and months are written with or
   without dashes. Empty lines and lines that start with `#` are skipped.
 - `I(base_month + 12n) = I(base_month) x (1 + rate_n)^n`. The projected months start after the last month
-  with a published value that is not a flash. From that value to the first later point, and between points,
-  the index is log-linear in the number of months. Levels are computed in `Decimal` and rounded to
-  6 decimals, half-even. They are in the current base of the index. A level under 10^-6 or
+  with a non-flash row. The last available first publication anchors the curve. From that value
+  to the first later point, and between points, the index is log-linear in the number of months.
+  Levels are computed in `Decimal` and rounded to 6 decimals, half-even. They are in the current base of the index. A level under 10^-6 or
   above 10^9 is refused.
 - There is no seasonality and no extrapolation. A month after the last maturity raises `MissingFixing`.
-- The engine reads a projected level only when the store answers `MissingFixing`, so a published fixing
-  always wins. Published means held by the store: a fixing that is out but missing from the data directory is
-  projected too, and the trace says « no published fixing in the data directory ».
+- The engine reads a projected level only for a month with no non-flash row in the requested
+  index and base. A lone revision raises `MissingFixing` even with a curve. A fixing that is out
+  but missing from the data directory is projected too, and the trace says « no published fixing in the data directory ».
 - `Result.projected` carries the mark. `str(result)` and `result.value` are the number alone.
 - Swaps that start from an index interpolated between two months are not covered. A full date in
   `base_month` and a `USCPI_U_NSA` curve are refused.

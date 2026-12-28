@@ -277,7 +277,7 @@ Expected<std::string> read_file(const std::filesystem::path& path) {
     return ss.str();
 }
 
-// published_on is a date or a UTC instant YYYY-MM-DDTHH:MM:SSZ (ADR-0020); the store keeps the date.
+// published_on is a date or a UTC instant YYYY-MM-DDTHH:MM:SSZ (ADR-0026).
 // Anything else is returned whole, so that Date::parse rejects it.
 static std::string utc_instant_date(const std::string& s) {
     if (s.size() != 20 || s[10] != 'T' || s[13] != ':' || s[16] != ':' || s[19] != 'Z') return s;
@@ -337,9 +337,11 @@ Expected<std::vector<Fixing>> parse_fixings_csv(std::string_view text, std::stri
         f.publisher = cell(6);
         if (f.publisher.empty()) return err("publisher", "empty publisher");
         if (!cell(7).empty()) {
-            auto d = Date::parse(utc_instant_date(cell(7)));
+            const auto date = utc_instant_date(cell(7));
+            auto d = Date::parse(date);
             if (!d) return err("published_on", "invalid published_on: " + cell(7));
             f.published_on = *d;
+            if (date != cell(7)) f.published_at = cell(7);
         }
         if (cell(8).empty()) return err("source_key", "empty source_key");
         f.source = SourceKey(cell(8));

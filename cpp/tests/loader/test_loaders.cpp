@@ -727,3 +727,13 @@ TEST(LoaderCalendar, MissingCoverageHeader) {
     auto r = parse_business_calendar_csv("date,name,source_key\n2026-01-01,NY,s\n", CalendarId("X"), "x.csv");
     expect_data_error(r, "coverage");
 }
+
+TEST(LoaderFixings, OnlyAnExplicitTimeSetsThePublicationInstant) {
+    const auto rows = parse_fixings_csv(std::string(kFixHeader) +
+        "X,2026-01,B,100.00,final,0,P,2026-02-25T10:01:02Z,s,\n"
+        "X,2026-02,B,101.00,final,0,P,2026-03-18,s,\n", "inline.csv");
+    ASSERT_TRUE(rows.has_value()) << rows.error().what();
+    ASSERT_EQ(rows->size(), 2U);
+    EXPECT_EQ((*rows)[0].published_at, "2026-02-25T10:01:02Z");
+    EXPECT_FALSE((*rows)[1].published_at.has_value());
+}

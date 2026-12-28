@@ -399,3 +399,18 @@ day of the week. It does not verify that SIFMA listed the correct Friday.
 Good Friday may have a blank date only if the “Early Close” notice names that year's Good
 Friday, two days before Easter. A Thursday early close does not cover Friday.
 A change to this list or to a required name calls for a review of the source and parser.
+
+## ADR-0026. Preserve publication times and require the original fixing
+Status: Accepted (2026-12-28).
+
+A date alone cannot tell a caller whether a release preceded a trade on the same day.
+Keep the validated UTC string from the fixing file in an optional C++ `Fixing::published_at`
+and expose it as an aware Python `datetime`. This extends ADR-0020 without changing the CSV.
+A missing time stays unknown, even when the publication date is known. The store still selects
+by vintage, revision, date and publisher. The trace and `published_on` still use dates.
+
+Under `FirstPublication`, take revision 0 of a provisional or final value. A final numbered 1
+can follow flash 0 from the same publisher. A revised value proves publication but cannot
+supply the original. Neither a substitute nor a projection can fill that gap. If there are
+no regular rows, a substitute from an accepted publisher must itself have revision 0.
+A curve may fill empty or flash-only months after the last non-flash row.

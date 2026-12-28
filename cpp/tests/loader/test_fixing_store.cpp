@@ -186,3 +186,23 @@ TEST(FixingStoreAdd, RefusesARevisionRepeatedWithinTheFinalChain) {
     EXPECT_TRUE(s.add(row("2025-12", "128.91", Vintage::Revised, 2)).has_value());
     EXPECT_TRUE(s.add(row("2025-12", "128.90", Vintage::Flash, 1)).has_value());  // another chain
 }
+
+TEST(FixingStorePolicy, AnotherPublishersFlashDoesNotEstablishFirstPublication) {
+    FixingStore s;
+    ASSERT_TRUE(s.add(row("2026-01", "99.90", Vintage::Flash, 0, "", "A")).has_value());
+    ASSERT_TRUE(s.add(row("2026-01", "99.95", Vintage::Final, 1, "", "B")).has_value());
+    const auto first = s.get(query("2026-01", FixingPolicy::FirstPublication));
+    ASSERT_FALSE(first.has_value());
+    EXPECT_EQ(first.error().code, ErrorCode::MissingFixing);
+}
+
+TEST(FixingStorePolicy, OnlyAnOriginalFlashCanPrecedeAFinalNumberedOne) {
+    for (const auto& [flash_revision, stage] : {std::pair{0, Vintage::Provisional}, std::pair{1, Vintage::Final}}) {
+        FixingStore s;
+        ASSERT_TRUE(s.add(row("2026-01", "99.90", Vintage::Flash, flash_revision)).has_value());
+        ASSERT_TRUE(s.add(row("2026-01", "99.95", stage, 1)).has_value());
+        const auto first = s.get(query("2026-01", FixingPolicy::FirstPublication));
+        ASSERT_FALSE(first.has_value());
+        EXPECT_EQ(first.error().code, ErrorCode::MissingFixing);
+    }
+}
