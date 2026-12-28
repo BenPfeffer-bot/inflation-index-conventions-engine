@@ -1,9 +1,12 @@
 import shutil
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 import iice
+from iice.golden import aft, ratio_inputs
+from iice.ingest.validate import validate
 
 
 def with_substitute(frozen_data, tmp_path, publisher, *, revision=0, final=False):
@@ -42,3 +45,56 @@ def test_italy_rejects_a_substitute_revision_without_the_original(frozen_data, t
     engine = with_substitute(frozen_data, tmp_path, "MEF", revision=1)
     with pytest.raises(iice.MissingFixing, match="first publication"):
         engine.index_ratio("IT0005482994", "2026-04-01")
+
+
+@pytest.fixture
+def mef_data(frozen_data, tmp_path):
+    data = shutil.copytree(frozen_data, tmp_path / "data")
+    path = data / "fixings" / "HICPXT_EA.csv"
+    with path.open("a", encoding="utf-8") as file:
+        file.write("HICPXT_EA,2026-11,2025=100,103.50123,substitute,0,MEF,,mef-decree-101633,2026-12-01\n")
+    return data
+
+
+def test_mef_precision(mef_data):
+    assert validate(mef_data).errors == []
+
+
+@pytest.mark.parametrize("value", ["103.50123456789012345", "0.0000000000000000001"])
+def test_mef_substitute_must_fit_the_engine_decimal(mef_data, value):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    path.write_text(path.read_text(encoding="utf-8").replace("103.50123,", value + ","), encoding="utf-8")
+    assert any("decimal range" in message for message in validate(mef_data).errors)
+
+
+def test_a_shared_curve_cannot_continue_from_the_mef_substitute(mef_data, tmp_path):
+    curve = tmp_path / "curve.csv"
+    curve.write_text(
+        "index_id,HICPXT_EA\ncurve_date,20261201\nbase_month,202609\nmaturity_years,zc_rate_percent\n1,1.00\n",
+        encoding="utf-8",
+    )
+    engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
+    assert engine.reference_index("IT0005482994", "2027-01-15").value == Decimal("104.20249")
+    assert engine.reference_index("IT0005482994", "2027-02-01").value == Decimal("103.50123")
+    with pytest.raises(iice.MissingFixing, match="substitute"):
+        engine.reference_index("IT0005482994", "2027-03-01")
+    assert engine.reference_index("FR001400JI88", "2027-03-01").projected
+
+
+def test_eurostat_precision_still_applies_to_the_final(mef_data):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    with path.open("a", encoding="utf-8") as file:
+        file.write("HICPXT_EA,2026-11,2025=100,103.50123,final,0,EUROSTAT,,eurostat-hicp-api,2026-12-01\n")
+    assert any("the index publishes 2" in message for message in validate(mef_data).errors)
+
+
+def test_mef_substitute_does_not_change_french_or_german_reference_checks(tmp_path):
+    data = shutil.copytree(Path(__file__).resolve().parents[2] / "data", tmp_path / "data")
+
+    def counts():
+        return aft.ratio_inputs_report(data)[0], ratio_inputs.analyse(data)[0]
+
+    before = counts()
+    with (data / "fixings" / "HICPXT_EA.csv").open("a", encoding="utf-8") as file:
+        file.write("HICPXT_EA,2026-09,2025=100,103.50,substitute,0,MEF,,mef-decree-101633,2026-12-01\n")
+    assert counts() == before

@@ -15,7 +15,7 @@ Checks:
     (both round up iff the remainder below the 5th decimal is >= 0.000005); both are printed so
     the report states it per ISIN;
   - fixings/*.csv: header, index_id = file name, months, vintages, value strings > 0 with no more
-    decimals than the index's published_decimals, per chain (month, base, publisher, vintage, with
+    decimals than the index's published_decimals (except MEF substitutes), per chain (month, base, publisher, vintage, with
     `revised` in the chain of `final`, as merge_fixings numbers them) no revision seen twice and
     revisions contiguous from 0, no `revised` row at revision 0;
   - golden/*/*.csv: header, quantity, expected strings, one value per (instrument, date, quantity,
@@ -472,7 +472,11 @@ def validate(data: Path) -> Report:
                     # Fewer decimals is legitimate: older publications (BLS before 2007, INSEE) were less precise.
                     places = len(row["value"].partition(".")[2])
                     published = indices.get(row["index_id"], {}).get("published_decimals")
-                    if isinstance(published, int) and places > published:
+                    # Article 16 gives no rounding rule for the MEF substitute.
+                    mef = (row["index_id"], row["vintage"], row["publisher"]) == ("HICPXT_EA", "substitute", "MEF")
+                    if mef and (places > 18 or Decimal(row["value"].replace(".", "")) >= 2**63):
+                        rep.err(where, "substitute exceeds the decimal range of the engine")
+                    elif not mef and isinstance(published, int) and places > published:
                         rep.err(where, f"value {row['value']} has {places} decimals, the index publishes {published}")
                 if row["vintage"] not in VINTAGES:
                     rep.err(where, f"bad vintage {row['vintage']}")

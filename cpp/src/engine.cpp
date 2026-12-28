@@ -202,6 +202,17 @@ Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, 
                          projection_->first_month.plus_months(static_cast<int>(n) - 1).to_string();
             return make_error(std::move(e));
         }
+        // The shared index curve cannot start from a convention-specific substitute.
+        if (!q.accepted_substitutes.empty()) {
+            auto anchor = q;
+            anchor.month = projection_->first_month.plus_months(-1);
+            const auto prior = fixings_.get(anchor);
+            if (prior && prior->vintage == Vintage::Substitute) {
+                Error e = found.error();
+                e.message += ", the swap curve cannot project from a " + prior->publisher + " substitute";
+                return make_error(std::move(e));
+            }
+        }
         const Decimal& value = projection_->levels[i];
         if (trace) {
             trace->add("fixing", {{"index", q.index.str()},

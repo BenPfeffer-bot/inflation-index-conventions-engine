@@ -96,4 +96,4 @@ value = ["MEF"]
 source = "mef-decree-101633"
 status = "VERIFIED"
 extract = "Il Ministero dell’Economia e delle Finanze provvede a rendere noti, [...] gli elementi necessari per il calcolo degli importi dovuti."
-note = "Article 16, pp. 11–12. If Eurostat is late, use the MEF substitute for payments before the definitive release. Subsequent payments use the definitive index. Earlier payments stand. Supply the published level as a fixing (ADR-0007)."
+note = "Article 16, pp. 11–12. If Eurostat is late, use the MEF substitute for payments before the definitive release. Subsequent payments use the definitive index. Earlier payments stand. MEF discloses the calculation inputs. Only supply a substitute attributable to MEF (ADR-0007)."

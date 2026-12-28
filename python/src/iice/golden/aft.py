@@ -388,7 +388,7 @@ def ratio_inputs_report(data: Path) -> tuple[dict[str, int], list[str]]:
     from iice.ingest.common import read_fixings
 
     fix = {(f.ref_month, f.base): f.value
-           for f in read_fixings(data / "fixings" / "HICPXT_EA.csv") if f.revision == 0}
+           for f in read_fixings(data / "fixings" / "HICPXT_EA.csv") if f.revision == 0 and f.vintage != "substitute"}
     basis: dict[tuple[str, str], str] = {}
     for p in (data / "instruments").glob("FR*.toml"):
         with open(p, "rb") as fh:

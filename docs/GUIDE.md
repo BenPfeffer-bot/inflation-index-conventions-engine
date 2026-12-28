@@ -310,6 +310,12 @@ no USCPI_U_NSA fixing for 2025-10 (1982-84=100): no non-flash value and no accep
 <iice.Fixing USCPI_U_NSA 2025-10 (1982-84=100) = 325.604 substitute rev 0>
 ```
 
+For BTP€i the accepted publisher is `MEF`. Article 16 assigns disclosure of the calculation
+inputs to the ministry. Use a `substitute` row only for a level attributable to the ministry.
+Preserve its precision. The decree gives no rounding rule for this level. A shared swap curve
+cannot continue from a BTP€i substitute, so projected BTP€i queries raise `MissingFixing`
+until a regular fixing supplies the anchor.
+
 The TIPS convention accepts `US_TREASURY`, so a TIPS index ratio uses this value without the
 argument.
 
