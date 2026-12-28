@@ -162,7 +162,8 @@ HICPXT_EA,2026-01,2025=100,"101.23",final,0,EUROSTAT,2026-02-25,eurostat-hicp-ap
   - `FirstPublication`: the first non-flash value ever published. It is the contractual default
     for most linkers, to verify per convention. A revised row cannot supply the original.
     Only revision 0 qualifies, including for accepted substitutes. A final numbered 1
-    also qualifies when the same publisher supplied flash 0.
+    also qualifies when the same publisher supplied flash 0. A revision proves publication,
+    so a missing original raises `MissingFixing` even with an accepted substitute or a curve.
   - `Final`: the first value tagged final, or an error if it is not yet final.
   - `LatestIncludingFlash`: the latest value, flash values included.
 - Flash values are never returned unless the policy names them explicitly.
@@ -363,8 +364,8 @@ maturity_years,zc_rate_percent
   without dashes. Empty lines and lines that start with `#` are skipped.
 - `I(base_month + 12n) = I(base_month) x (1 + rate_n)^n`. The projected months start after the last month
   with a non-flash row. The last available first publication anchors the curve. From that value
-  to the first later point, and between points, the index is log-linear in the number of months. Levels are computed in `Decimal` and rounded to
-  6 decimals, half-even. They are in the current base of the index. A level under 10^-6 or
+  to the first later point, and between points, the index is log-linear in the number of months.
+  Levels are computed in `Decimal` and rounded to 6 decimals, half-even. They are in the current base of the index. A level under 10^-6 or
   above 10^9 is refused.
 - There is no seasonality and no extrapolation. A month after the last maturity raises `MissingFixing`.
 - The engine reads a projected level only for a month with no non-flash row in the requested

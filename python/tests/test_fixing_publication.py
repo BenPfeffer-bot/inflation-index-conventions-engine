@@ -81,8 +81,9 @@ def test_only_eligible_publishers_participate_in_the_tie_break(frozen_data, tmp_
     assert store.get("HICPXT_EA", "2026-01", base="2025=100").publisher == "EUROSTAT"
 
 
+@pytest.mark.parametrize("isin", ["FR001400JI88", "IT0005482994"])
 @pytest.mark.parametrize("stage", ["revised,1", "flash,0"])
-def test_swap_curve_only_projects_an_unpublished_month(frozen_data, tmp_path, stage):
+def test_swap_curve_only_projects_an_unpublished_month(frozen_data, tmp_path, stage, isin):
     data = shutil.copytree(frozen_data, tmp_path / "data")
     path = data / "fixings" / "HICPXT_EA.csv"
     header = path.read_text(encoding="utf-8").splitlines()[0]
@@ -101,13 +102,13 @@ def test_swap_curve_only_projects_an_unpublished_month(frozen_data, tmp_path, st
     projection = project(engine, curve)
     if stage == "flash,0":
         assert projection.first_month == "2026-01"
-        assert engine.index_ratio("FR001400JI88", "2026-03-02").projected
+        assert engine.index_ratio(isin, "2026-03-02").projected
     else:
         with pytest.raises(iice.MissingFixing, match="first publication"):
-            engine.index_ratio("FR001400JI88", "2026-03-02")
+            engine.index_ratio(isin, "2026-03-02")
         assert projection.first_month == "2026-02"
         assert len(projection.levels) == 11
-        assert engine.index_ratio("FR001400JI88", "2026-05-01").projected
+        assert engine.index_ratio(isin, "2026-05-01").projected
         curve.write_text(curve.read_text(encoding="utf-8").replace("202512", "202601"), encoding="utf-8")
         with pytest.raises(iice.DataFormat, match="first publication"):
             iice.Engine.from_data_dir(data, swap_curve=curve)
