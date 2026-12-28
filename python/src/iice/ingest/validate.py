@@ -466,7 +466,7 @@ def validate(data: Path) -> Report:
                     rep.err(where, "bad ref_month")
                 # Read as text: int, and Decimal without its C version, refuse more than 4300 digits.
                 digits = row["value"].replace(".", "").lstrip("0")
-                if not _DEC.match(row["value"]):
+                if not _DEC.fullmatch(row["value"]):
                     rep.err(where, "value is not a decimal string")
                 elif digits.startswith("-") or not any(map(int, digits)):
                     rep.err(where, f"value {row['value']} is not positive")
