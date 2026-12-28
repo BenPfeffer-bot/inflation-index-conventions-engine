@@ -265,7 +265,7 @@ def date_new_final(rows: list[Fixing], responses: dict[str, str], feed: str, now
             or sum(r.release_date == day for r in events) != 1):
         return rows
     base = "2025=100"  # in force since the January 2026 data
-    if any(f.revision > 0 and (f.ref_month, f.base) == (month, base) for f in rows):
+    if any(f.revision > 0 and f.vintage != "substitute" and (f.ref_month, f.base) == (month, base) for f in rows):
         return rows
     return [replace(f, published_on=instant) if (f.ref_month, f.base, f.vintage, f.published_on)
             == (month, base, "final", "") else f for f in rows]
