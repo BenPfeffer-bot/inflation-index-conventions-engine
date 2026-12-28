@@ -257,3 +257,26 @@ def test_error_names_the_later_month_that_bounds_the_projection(mef_data):
     for date, month in (("2027-01-01", "2026-10"), ("2027-02-01", "2026-11")):
         with pytest.raises(iice.MissingFixing, match=f"for {month} .* the swap curve projects only after 2026-11"):
             engine.reference_index("FR001400JI88", date)
+
+
+def test_a_mef_value_with_thousands_of_digits_is_reported(mef_data):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    rows = path.read_text(encoding="utf-8")
+    path.write_text(rows.replace("103.50123,", "9" * 4301 + ","), encoding="utf-8")
+    assert any("decimal range" in message for message in validate(mef_data).errors)
+    path.write_text(rows.replace("103.50123,", "0" * 4300 + "104.30,"), encoding="utf-8")
+    assert validate(mef_data).errors == []
+
+
+def test_blocked_projection_also_names_the_end_of_a_shorter_curve(mef_data, tmp_path):
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    rows = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    path.write_text("".join(row for row in rows if not row.startswith("HICPXT_EA,2026-10,")), encoding="utf-8")
+    curve = tmp_path / "curve.csv"
+    curve.write_text(
+        "index_id,HICPXT_EA\ncurve_date,20251201\nbase_month,202509\nmaturity_years,zc_rate_percent\n1,2.00\n",
+        encoding="utf-8",
+    )
+    engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
+    with pytest.raises(iice.MissingFixing, match="only after 2026-11, .* and nothing after 2026-09"):
+        engine.reference_index("FR001400JI88", "2027-01-01")
