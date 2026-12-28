@@ -118,6 +118,12 @@ Engine::Engine(IndexRegistry indices, FixingStore fixings, ConventionRegistry co
 
 Engine Engine::with_projection(Projection projection) const {
     Engine e = *this;
+    e.projection_history_.clear();
+    fixings_.for_each([&](const Fixing& f) {
+        if (f.index == projection.index && f.base == projection.base && f.ref_month < projection.first_month) {
+            e.projection_history_.insert(f.ref_month);
+        }
+    });
     e.projection_ = std::move(projection);
     return e;
 }
@@ -205,9 +211,11 @@ Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, 
         // The shared index curve cannot start from a convention-specific substitute.
         if (!q.accepted_substitutes.empty()) {
             auto anchor = q;
-            anchor.month = projection_->first_month.plus_months(-1);
-            const auto prior = fixings_.get(anchor);
-            if (prior && prior->vintage == Vintage::Substitute) {
+            for (const Month& month : projection_history_) {
+                anchor.month = month;
+                const auto prior = fixings_.get(anchor);
+                if (!prior) continue;
+                if (prior->vintage != Vintage::Substitute) break;
                 Error e = found.error();
                 e.message += ", the swap curve cannot project from a " + prior->publisher + " substitute";
                 return make_error(std::move(e));

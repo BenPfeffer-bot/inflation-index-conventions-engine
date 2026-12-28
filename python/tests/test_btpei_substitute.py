@@ -98,3 +98,17 @@ def test_mef_substitute_does_not_change_french_or_german_reference_checks(tmp_pa
     with (data / "fixings" / "HICPXT_EA.csv").open("a", encoding="utf-8") as file:
         file.write("HICPXT_EA,2026-09,2025=100,103.50,substitute,0,MEF,,mef-decree-101633,2026-12-01\n")
     assert counts() == before
+
+
+def test_unaccepted_row_cannot_hide_the_last_mef_substitute(mef_data):
+    curve = Path(__file__).resolve().parents[2] / "examples" / "desk_curve.csv"
+    path = mef_data / "fixings" / "HICPXT_EA.csv"
+    with path.open("a", encoding="utf-8") as file:
+        file.write("HICPXT_EA,2026-12,2025=100,105.34,substitute,0,ISDA,,test,2027-01-01\n")
+    engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
+    with pytest.raises(iice.MissingFixing, match="MEF substitute"):
+        engine.reference_index("IT0005482994", "2027-04-01")
+    with path.open("a", encoding="utf-8") as file:
+        file.write("HICPXT_EA,2026-12,2025=100,105.43,final,0,EUROSTAT,,test,2027-01-01\n")
+    engine = iice.Engine.from_data_dir(mef_data, swap_curve=curve)
+    assert engine.reference_index("IT0005482994", "2027-04-01").projected

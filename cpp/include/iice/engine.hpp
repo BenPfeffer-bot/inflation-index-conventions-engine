@@ -1,8 +1,10 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -114,6 +116,7 @@ private:
     CalendarSet calendars_;
     PublicationSet publications_;
     std::optional<Projection> projection_;
+    std::set<Month, std::greater<>> projection_history_;
 };
 
 // Convention fields read by each computation, in trace order.
