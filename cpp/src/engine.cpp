@@ -1,5 +1,7 @@
 #include "iice/engine.hpp"
 
+#include <algorithm>
+
 #include "iice/core/rounding.hpp"
 #include "iice/io/data_dir.hpp"
 
@@ -191,8 +193,23 @@ Expected<Engine::Level> Engine::fixing(const Convention& c, const BaseId& base, 
     FixingQuery q{c.index.value, base, m, c.fixing_policy.value, {}};
     if (c.accepts_substitutes) q.accepted_substitutes = c.accepts_substitutes->value;
     auto found = fixings_.get(q);
-    if (!found && projection_ && projection_->index == q.index && projection_->base == base && projection_->first_month <= m) {
-        if (!projection_history_.empty() && m <= projection_history_.front()) return make_error(found.error());
+    const bool curve = projection_ && projection_->index == q.index && projection_->base == base;
+    if (!found && curve && !projection_history_.empty() && m <= projection_history_.front()) {
+        Error e = found.error();
+        // An older gap stays out of the curve's reach: a later regular fixing anchors it after that month.
+        FixingQuery later{q.index, q.base, m, q.policy, {}};
+        const bool held_back = projection_->first_month <= m ||
+                               std::none_of(projection_history_.begin(), projection_history_.end(), [&](const Month& month) {
+                                   later.month = month;
+                                   return m < month && fixings_.get(later).has_value();
+                               });
+        if (held_back) {
+            e.message += ", and the swap curve projects only after " + projection_history_.front().to_string() +
+                         ", the last month with a non-flash value";
+        }
+        return make_error(std::move(e));
+    }
+    if (!found && curve && projection_->first_month <= m) {
         const auto i = static_cast<std::size_t>((m.ym() - projection_->first_month.ym()).count());
         const std::size_t n = projection_->levels.size();
         if (i >= n) {

@@ -563,3 +563,18 @@ TEST(EdgeCases, ExplicitProjectionCannotFillAGapBeforeALaterRelease) {
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error().code, ErrorCode::MissingFixing);
 }
+
+TEST(EdgeCases, BoundedProjectionNamesTheMonthThatBoundsIt) {
+    const auto eng = EngineBuilder()
+                         .index("TESTIDX", "B")
+                         .fixing("TESTIDX", "2024-03", "B", "105.12", Vintage::Substitute, 0, "", "MEF")
+                         .convention(ConvSpec{})
+                         .build()
+                         .with_projection(two_months_from("2024-01"));
+    const auto result = eng.reference_index_for_convention(ConventionId("TEST_EI"), D("2024-04-01"));
+    ASSERT_FALSE(result.has_value());
+    EXPECT_NE(result.error().what().find("2024-01 (B): no row in the fixing store, and the swap curve projects only "
+                                         "after 2024-03, the last month with a non-flash value"),
+              std::string::npos)
+        << result.error().what();
+}

@@ -369,7 +369,8 @@ maturity_years,zc_rate_percent
   above 10^9 is refused.
 - There is no seasonality and no extrapolation. A month after the last maturity raises `MissingFixing`.
 - The engine reads a projected level only after the last non-flash month in the requested
-  index and base, including substitutes from publishers the bond rejects. A lone revision
+  index and base, including substitutes from publishers the bond rejects. When that month keeps the
+  curve from filling a missing month, the error names it. A lone revision
   raises `MissingFixing` even with a curve. If the bond's latest eligible fixing is a substitute,
   projected levels raise `MissingFixing` until a regular fixing can anchor the curve again.
   For a projected month the trace says « no published fixing in the data directory », even
