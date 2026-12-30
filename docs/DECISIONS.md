@@ -55,10 +55,10 @@ for the missing October 2025 CPI-U, and Spain and Germany define 12-month-trend 
 announced value is what is contractually paid. Different instruments may use different
 substitutes for the same month.
 Decision: announced substitutes are stored as fixings with `vintage = substitute` and a
-`publisher`. A convention lists the publishers it accepts. Where issuer formulas are implemented,
-only an explicit call, `estimate_substitute(...)`, runs them. It returns a value tagged
-`estimated`, and `reference_index` never uses that value unless it is passed in. A missing
-fixing with no accepted substitute is always an error.
+`publisher`. A convention lists the publishers it accepts. No issuer fallback formula is
+implemented today. If one is added, only an explicit call will run it, and `reference_index` will
+never use its result unless that value is passed in. A missing fixing with no accepted substitute
+is an error, unless a swap curve projects it (ADR-0023).
 
 ## ADR-0008. Two US calendars, chosen per convention
 Status: Accepted (2026-11-30).
@@ -270,13 +270,14 @@ Decision:
   source gives their publication date, and the final's instant would date them too early. For a
   backtest, a wrong date is worse than an empty one. The back-cast may get its own date in
   February 2026 once a verifiable source states it. The engine keeps the date part.
+  Amended on 2026-12-28 by ADR-0026: it also keeps the UTC instant.
 Consequences: other repositories read one versioned file, with no calendar of their own. The time
 is a rule, not a per-row fact. A release Eurostat moves to another hour would be wrong until a
 source per row exists.
 
 ## ADR-0021. FRCPI_XT fixings carry the instant of the INSEE release that first published them
 Status: Proposed (2026-12-14).
-Context: OAT€i are indexed on FRCPI_XT (ADR-0017), and a French linker curve or backtest needs to
+Context: OATi are indexed on FRCPI_XT (ADR-0017), and a French linker curve or backtest needs to
 know when each value became public. `published_on` was empty on every FRCPI_XT row: `DATE_JO` is the
 Journal officiel date, two days or so after the INSEE release. The INSEE BDM SDMX service, read with
 `?includeHistory=true`, returns one DataSet per version of a series, stamped `validFromDate` in
@@ -378,7 +379,8 @@ Decision:
 - A value flagged estimated, forecast, imputed or provisional is not stored as a final.
 Consequences: only the newest final can be dated, until Eurostat next updates the dataset. A final first
 fetched later stays empty, and the publication time test reports it. A store built from nothing has at
-most its newest final dated; the dates of 2016-01..2026-10 come with the shipped file.
+most its newest final dated; the dates of 2016-01..2026-10 are in the repository's file,
+which the wheel does not ship (ADR-0017).
 
 ## ADR-0025. Confirm each holiday removal before rebuilding business calendars
 Status: Accepted (2026-12-24).

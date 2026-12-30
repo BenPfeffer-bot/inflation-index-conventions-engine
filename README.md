@@ -48,7 +48,9 @@ $ iice fetch all
 
 The package holds the definitions of the indices, conventions, bonds and calendars. It holds no index
 values. `iice fetch all` downloads those from the statistics offices and the issuers into your
-[data directory](#data-directory), with the BTP€i definitions, which the package leaves out.
+[data directory](#data-directory), with the BTP€i definitions, which the package leaves out. In a new data
+directory, a fetch can date at most the latest final HICPxT release, so your trace says `published unknown`
+where the one above says `published 2026-02-25`.
 
 ## Quick start
 

@@ -559,8 +559,8 @@ blocked sites are listed in §14.
 | US Treasury Fiscal Data | API `tips_cpi_data_detail` / `tips_cpi_data_summary` | yes | `ref_cpi` and `index_ratio` (5 dp) since May 2008 |
 | MoF Japan | `Ekeisuu{YYYYMMDD}.xls` (May 2023 onwards) | yes | Ref Index + coefficients (MoF says "for your information only") |
 | Tesoro Público | indexed issues page, `emisiones-indexadas` | yes | daily coefficients of the SPGB€i |
-| AFT | OAT€i and OATi coefficient files | **no (403)** | daily coefficients; frozen snapshot of 2026-12-01, repository only |
-| UK DMO | D10C (index ratios), D4O (RPI) | **no (anti-bot)** | daily ratios; the DMO says they are "not definitive"; frozen snapshot of 2026-12-01, repository only |
+| AFT | OAT€i and OATi coefficient files | **no (403)** | daily coefficients; frozen snapshot of 2026-12-01, repository and sdist only |
+| UK DMO | D10C (index ratios), D4O (RPI) | **no (anti-bot)** | daily ratios; the DMO says they are "not definitive"; frozen snapshot of 2026-12-01, repository and sdist only |
 
 Worked examples printed in the official texts become unit tests: TIPS 154.63333 and 1.00011
 (31 CFR 356), DMO 173.77419, TreasuryDirect CPI-U substitute 325.604, Finanzagentur rebased
@@ -643,5 +643,5 @@ reason given.
 | A test that `docs/CONVENTIONS.md` matches `data/conventions/*.toml` | Not written. The table is kept by hand. |
 | A test that recomputes every `base_reference_index` from the fixings | Not written. Base references are stored as published. The golden tests check every ratio that uses them. |
 | The convention fields `rebased_inputs` and `index_reference` | Not in the schema. No shipped convention needs them. The only family with a rebasing clause on unrounded notional figures is GILT_3M, and the RPI has a single base. |
-| Refreshed AFT and DMO golden files | Those sites refuse automated clients. Their files are frozen snapshots of 2026-12-01 in the repository and are not shipped (ADR-0017). |
+| Refreshed AFT and DMO golden files | Those sites refuse automated clients. Their files are frozen snapshots of 2026-12-01 in the repository and the sdist, and are not shipped in the wheel (ADR-0017). |
 | `FRCPI_XT` first publications attested by AFT | INSEE BDM alone feeds `FRCPI_XT`. The 336 rows once taken from an AFT file now carry an INSEE BDM source key, with the same values (ADR-0017). |

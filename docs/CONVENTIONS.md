@@ -19,6 +19,9 @@ it: with half-even, 12,396 golden rows differ (SPEC §13, Q5).
 
 ## Sources
 
+The tables below also cite a few keys that this list leaves out. Their documents are in
+`data/sources.toml` and in the files of `data/sources/`.
+
 | Key | Document | URL |
 |---|---|---|
 | `cfr-356` | 31 CFR Part 356 (eCFR, as of 2026-11-25), §356.2, §356.30, App. B §I.B, App. D | https://www.ecfr.gov/current/title-31/subtitle-B/chapter-II/subchapter-A/part-356 |
@@ -245,7 +248,7 @@ available at that payment, since a regular fixing takes precedence over a substi
 | RPI reform 2030 | CPIH methods in RPI from Feb 2030; no compensation | `hmt-rpi-2020` §12, §16 | « The government will not offer compensation to the holders of index-linked gilts. » | VERIFIED (as of 2020) |
 | Ratio inputs | ratio of the rounded (5 dp) reference index | `dmo-im-2026` §28–29; `dmo-d10c` | « Interpolated values for Ref Index Date should be rounded to the nearest 5th decimal place. » | VERIFIED by the issuer's figures (ADR-0011). On the 130 D10C rows where the two readings differ, the rounded reference is right 130 times and the unrounded one never |
 | First publications | the ONS never revises the RPI. The D10C reference RPI on the 1st of M equals the ONS RPI of M−3 on all 256 months 2005-07..2026-10. D4O gives 406.4 for January 2026, the same as the ONS | `ons-rpi-revisions`; `dmo-d10c`; `dmo-d4o` | « Once published, the Retail Prices Index (RPI) is never revised because of user expectations and because it is widely used for indexation. » | VERIFIED |
-| Golden coverage | 151,129 of 151,172 D10C index ratios and 7,771 reference values. 43 ratios are left out, on the last days of the 5 matured gilts (from the day after the ex-dividend date to the day before redemption). On those days D10C repeats the redemption ratio while the reference keeps moving | `dmo-d10c` | — | reason for the frozen ratio UNVERIFIED (no DMO text read on it) |
+| Golden coverage | 151,129 of 151,172 D10C index ratios, 7,771 reference values and the index ratio of the prospectus example. 43 D10C ratios are left out, on the last days of the 5 matured gilts (from the day after the ex-dividend date to the day before redemption). On those days D10C repeats the redemption ratio while the reference keeps moving | `dmo-d10c`; `dmo-prosp-2031` | — | reason for the frozen ratio UNVERIFIED (no DMO text read on it) |
 
 ## JGBi (MoF Japan)
 
@@ -254,8 +257,8 @@ available at that payment, since a regular fixing takes precedence over a substi
 | Index | Japan CPI, all items less fresh food | `mof-coef` note [1] | « the general consumer price index excluding fresh food. » | VERIFIED |
 | Lag | Ref on the **10th** of m = CPI of m-3 | `mof-coef` | « (1) If n=10, CPI [1] for the (m-3) th month » | VERIFIED |
 | Interpolation | daily linear between consecutive 10ths, actual days (for n<10, from the 10th of m-1 to the 10th of m) | `mof-coef` | « the number of days from the 11 th day of the (m−1) th month to the n th day of the m th month » | VERIFIED |
-| Ref index rounding | 3 dp (四捨五入, half-up) | `mof-coef`; `mof-notice-77` art. 2 | « 小数点以下第三位未満の端数があるときは、これを四捨五入する » | VERIFIED |
-| Coefficient rounding | 5 dp (四捨五入, half-up) | `mof-coef`; `mof-notice-77` art. 1 | « 小数点以下第五位未満の端数があるときは、これを四捨五入するものとする » | VERIFIED |
+| Ref index rounding | 3 dp (四捨五入, half-up) | `mof-coef`; `mof-notice-77` art. 3 | « 小数点以下第三位未満の端数があるときは、これを四捨五入する » | VERIFIED |
+| Coefficient rounding | 5 dp (四捨五入, half-up) | `mof-coef`; `mof-notice-77` art. 2 | « 小数点以下第五位未満の端数があるときは、これを四捨五入するものとする » | VERIFIED |
 | Coefficient | Ref(n) / Ref(10th of issue month; original issue for reopenings) | `mof-coef` note [2] | « calculated by dividing Ref index for the day by Ref index at the time of issuance (specifically, the 10th day of the issue month). » | VERIFIED |
 | Principal floor | issues from 2013 only | `mof-jgbi` | « The principal amount of JGBi issued in and after 2013 will be guaranteed at maturity (deflation floor). » | VERIFIED |
 | Coupon floor | none | `mof-jgbi` | « Deflation Floor has no effect on interests » | VERIFIED |

@@ -5,9 +5,12 @@ German inflation-linked Bund. You then read the audit trace line by line, look u
 behind the value, handle the errors that iice raises, and replay the issuers' own published
 figures.
 
-The test suite runs every example in this guide (`python/tests/test_guide.py`) against the
-repository data and compares the output shown here. Some values depend on the day you download
-the data, such as the latest published month. The examples show `...` in their place.
+The test suite runs the examples in this guide (`python/tests/test_guide.py`) against the
+repository data and compares the output shown here, except for those that need the network. Some
+values depend on the day you download the data, such as the latest published month. The examples
+show `...` in their place. In a new data directory, a fetch can date at most the latest final HICPxT
+release, so your trace in section 2 says `published unknown` where the example says
+`published 2026-02-25`. The repository data holds the earlier dates.
 
 ## 1. Install iice and download the data
 
@@ -90,9 +93,11 @@ index_ratio(DE0001030559, 2026-03-15)  convention DBR_EI
 
 The first line is the value. The trace below it lists every input and every step.
 
-- A `convention` line gives one field of the `DBR_EI` convention, its value, the key of the
-  official source, and its status. `docs/CONVENTIONS.md` lists each source key with its document
-  and the extract that supports the value.
+- A `convention` line gives one field of the `DBR_EI` convention, its value, the key of its
+  source, and its status. `docs/CONVENTIONS.md` gives the official extracts behind the convention, and
+  `data/sources.toml` gives the document behind each source key of this trace. The exception is
+  `missing_fixing = error`, marked `project-policy`. It is a rule of this project (ADR-0007), while
+  the terms of the bond define a substitute index.
 - The `rebase` line says that the index moved from base 2015=100 to base 2025=100 for
   settlements from 2 March 2026. This settlement uses base 2025=100.
 - The two `fixing` lines give the index values for December 2025 and January 2026, with their
@@ -310,9 +315,10 @@ no USCPI_U_NSA fixing for 2025-10 (1982-84=100): no non-flash value and no accep
 <iice.Fixing USCPI_U_NSA 2025-10 (1982-84=100) = 325.604 substitute rev 0>
 ```
 
-For BTP€i the accepted publisher is `MEF`. Article 16 assigns disclosure of the calculation
-inputs to the ministry. Use a `substitute` row only for a level attributable to the ministry.
-Preserve its precision. The decree gives no rounding rule for this level. The validator
+For BTP€i the accepted publisher is `MEF`. Article 16 of MEF decree no. 101633 of 19 December 2022
+(`mef-decree-101633` in `docs/CONVENTIONS.md`) assigns disclosure of the calculation inputs to the
+ministry. Use a `substitute` row only for a level attributable to the ministry. Preserve
+its precision. The decree gives no rounding rule for this level. The validator
 limits it to 15 decimal places, and its digits without the decimal point to `2**63 // 31`,
 to leave room for interpolation. A shared swap curve
 cannot continue from a BTP€i substitute, so projected BTP€i queries raise `MissingFixing`
