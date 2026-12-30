@@ -1,6 +1,6 @@
 # Bibliography of the OAT€i family (France, Agence France Trésor): source key -> document, URL,
 # section, retrieved_on. Légifrance pages answer HTTP 403 to plain HTTP clients; they were read
-# with a web-fetch tool. aft.gouv.fr refuses automated clients: its files were saved by hand from
+# with a web page reader. aft.gouv.fr refuses automated clients: its files were saved by hand from
 # the public page in a regular browser, and are parsed offline (iice.golden.aft).
 
 [jo-oatei-2038]
